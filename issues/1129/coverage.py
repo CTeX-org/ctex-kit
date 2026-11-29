@@ -3,12 +3,15 @@
 Extension A (U+3400-U+4DBF) and the 6763 hanzi of GB 2312 each font covers.
 
 Font files shipped with TeX Live are located with kpsewhich; Noto CJK fonts
-are located with fontconfig (fc-match). The character set is read with
-fc-query. Output is tab-separated (see coverage.tsv).
+are located with fontconfig (fc-match); fonts that are not in TeX Live are
+read from ./fonts/ (see README.md for the download URLs). The character set
+is read with fc-query. Output is tab-separated (see coverage.tsv).
 """
+import os
 import subprocess
 
-# (label, how to locate, query): "kpse" -> file name; "fc" -> fontconfig pattern
+# (label, how to locate, query): "kpse" -> file name; "fc" -> fontconfig pattern;
+# "file" -> path relative to this script
 FONTS = [
     ("FandolSong R",           "kpse", "FandolSong-Regular.otf"),
     ("FandolSong B",           "kpse", "FandolSong-Bold.otf"),
@@ -28,6 +31,11 @@ FONTS = [
     ("Noto Sans CJK SC R",     "fc",   "Noto Sans CJK SC:style=Regular"),
     ("Noto Sans CJK SC B",     "fc",   "Noto Sans CJK SC:style=Bold"),
     ("AR PL KaitiM GB",        "kpse", "gkai00mp.ttf"),
+    ("ChillKai",               "file", "fonts/ChillKai.ttf"),
+    ("Sotyr Fangsong",         "file", "fonts/SotyrFangsong-Regular.ttf"),
+    ("Insomnia FangSong Book", "file", "fonts/InsomniaFangSong-Book.ttf"),
+    ("Insomnia FangSong Bold", "file", "fonts/InsomniaFangSong-Bold.ttf"),
+    ("tkFangSong",             "file", "fonts/tkFangSong.ttf"),
 ]
 BLOCKS = [("URO", 0x4E00, 0x9FFF), ("ExtA", 0x3400, 0x4DBF)]
 
@@ -40,6 +48,8 @@ def locate(how, query):
     """Return (file, face index)."""
     if how == "kpse":
         return run("kpsewhich", query), 0
+    if how == "file":
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)), query), 0
     file, index = run("fc-match", "-f", "%{file}\n%{index}", query).split("\n")
     return file, int(index)
 
