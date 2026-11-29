@@ -1,0 +1,111 @@
+% Fandol versus the tentative plan of CTeX-org/ctex-kit#1129, side by side.
+% Compile with: xelatex -jobname=plan-specimen-A "\def\SET{A}\input{plan-specimen}"
+%               xelatex -jobname=plan-specimen-P "\def\SET{P}\input{plan-specimen}"
+% Set P needs Adobe's Source Han CN subset OTFs in ./fonts/ (see README.md).
+\documentclass[fontset=none,zihao=5]{ctexart}
+\usepackage[paperwidth=13cm,paperheight=15.6cm,margin=6mm]{geometry}
+\usepackage{xcolor,array}
+\pagestyle{empty}
+\setlength{\parindent}{2em}
+\ExplSyntaxOn
+\str_case:onF { \SET }
+  {
+    { A }
+      {
+        \def\SetName{Fandol（现状，fontset=fandol）}
+        \setCJKfamilyfont{song}{FandolSong-Regular.otf}[BoldFont=FandolSong-Bold.otf]
+        \setCJKfamilyfont{hei}{FandolHei-Regular.otf}[BoldFont=FandolHei-Bold.otf]
+        \setCJKfamilyfont{kai}{FandolKai-Regular.otf}[AutoFakeBold]
+        \setCJKfamilyfont{fang}{FandolFang-Regular.otf}[AutoFakeBold]
+        \def\SetFonts{宋：FandolSong~R/B；黑：FandolHei~R/B；楷：FandolKai；仿：FandolFang}
+        \tex_font:D \rawsong = "[FandolSong-Regular.otf]" \scan_stop:
+        \tex_font:D \rawhei  = "[FandolHei-Regular.otf]"  \scan_stop:
+        \tex_font:D \rawkai  = "[FandolKai-Regular.otf]"  \scan_stop:
+        \tex_font:D \rawfang = "[FandolFang-Regular.otf]" \scan_stop:
+      }
+    { P }
+      {
+        \def\SetName{暂定方案：思源宋黑 +~霞鹜文楷 +~朱雀仿宋}
+        \setCJKfamilyfont{song}{SourceHanSerifCN-Regular.otf}[Path=fonts/,BoldFont=SourceHanSerifCN-Bold.otf]
+        \setCJKfamilyfont{hei}{SourceHanSansCN-Regular.otf}[Path=fonts/,BoldFont=SourceHanSansCN-Bold.otf]
+        \setCJKfamilyfont{kai}{LXGWWenKaiGBLite-Regular.ttf}[AutoFakeBold]
+        \setCJKfamilyfont{fang}{LXGWZhuqueFangsong-Regular.ttf}[AutoFakeBold]
+        \def\SetFonts{宋：思源宋体~CN~R/B；黑：思源黑体~CN~R/B；楷：霞鹜文楷~GB~Lite；仿：朱雀仿宋}
+        \tex_font:D \rawsong = "[fonts/SourceHanSerifCN-Regular.otf]"   \scan_stop:
+        \tex_font:D \rawhei  = "[fonts/SourceHanSansCN-Regular.otf]"    \scan_stop:
+        \tex_font:D \rawkai  = "[LXGWWenKaiGBLite-Regular.ttf]"         \scan_stop:
+        \tex_font:D \rawfang = "[LXGWZhuqueFangsong-Regular.ttf]"       \scan_stop:
+      }
+  }
+  { \msg_fatal:nn { specimen } { unknown-set } }
+\ExplSyntaxOff
+\newcommand\song{\CJKfamily{song}}
+\newcommand\hei{\CJKfamily{hei}}
+\newcommand\kai{\CJKfamily{kai}}
+\newcommand\fang{\CJKfamily{fang}}
+% Guide lines: baseline (red), ink top/bottom of the Song "国" (blue).
+\newlength\facetop \newlength\facebot
+\newcommand\measureface[1]{%
+  \setbox0\hbox{#1国}\setlength\facetop{\ht0}\setlength\facebot{\dp0}}
+\newcommand\guided[2]{%
+  \leavevmode\rlap{%
+    \color{red!70}\rule{#1}{0.3pt}%
+    \hskip-#1\raisebox{\facetop}{\color{blue!60}\rule{#1}{0.3pt}}%
+    \hskip-#1\raisebox{-\facebot}{\color{blue!60}\rule{#1}{0.3pt}}}%
+  #2}
+% Print a hanzi if the font file has it, otherwise a grey placeholder box.
+% xeCJK switches the CJK font per character, so the test uses a font loaded
+% directly from the same file (\rawsong etc.) instead of the current font.
+\newcommand\tryglyph[2]{%
+  \iffontchar#1`#2 #2\else
+    \makebox[1em]{\color{black!35}\fboxsep=0pt\fboxrule=0.4pt\fbox{\rule{0pt}{0.72em}\hskip0.72em}}%
+  \fi}
+\newcommand\tryrow[2]{\def\tryfont{#1}\tryrowaux#2\relax}
+\def\tryrowaux#1{\ifx#1\relax\else\expandafter\tryglyph\tryfont{#1}\expandafter\tryrowaux\fi}
+\begin{document}
+\song
+\noindent{\hei\bfseries\SetName}\par
+\noindent{\footnotesize\SetFonts}\par
+\medskip
+\noindent
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{4.6cm}@{}}
+       & 常规 & 粗体 \\
+宋体 & {\song 天地玄黄，宇宙洪荒。国} & {\song\bfseries 天地玄黄，宇宙洪荒。国} \\
+黑体 & {\hei  天地玄黄，宇宙洪荒。国} & {\hei\bfseries  天地玄黄，宇宙洪荒。国} \\
+楷体 & {\kai  天地玄黄，宇宙洪荒。国} & {\kai\bfseries  天地玄黄，宇宙洪荒。国} \\
+仿宋 & {\fang 天地玄黄，宇宙洪荒。国} & {\fang\bfseries 天地玄黄，宇宙洪荒。国} \\
+\end{tabular}
+
+\noindent{\footnotesize 楷体和仿宋没有粗体字体文件，粗体一列用 xeCJK 的 AutoFakeBold 生成。}\par
+\medskip
+在正文中，{\bfseries 粗体}常用来标出关键词，{\kai 楷体}用于强调或引文，
+{\fang 仿宋}常见于代码与批注，{\hei 黑体}则多用于标题。同一行里混用几种
+字体时，{\kai 字面大小}和{\fang 上下位置}是否一致，会直接影响版面的
+{\hei 整齐程度}。TeX Live 2026、Unicode 15.1 这样的西文和数字也会夹在中文里。
+“引号”（括号）、顿号和句号连用时的标点挤压，同样依赖字体数据。
+
+\medskip
+\noindent{\footnotesize 红线为基线，蓝线为宋体“国”字墨迹的上沿和下沿：}\par
+\smallskip
+\noindent\measureface{\song}%
+\guided{\linewidth}{宋体国永{\kai 楷体国永}{\fang 仿宋国永}{\hei 黑体国永}{\bfseries 粗宋国永}Typeset}
+
+\bigskip
+\noindent
+{\fontsize{30pt}{36pt}\selectfont\measureface{\song}%
+\guided{\linewidth}{\song 国\kai 国\fang 国\hei 国\quad
+  \makebox[0pt][l]{\color{black!45}\song 国}{\color{red!80}\kai 国}%
+  \makebox[0pt][l]{\color{black!45}\song 国}{\color{blue!80}\fang 国}}}
+
+\noindent{\footnotesize 大字依次为宋、楷、仿、黑；右侧两组是宋体（灰）分别与楷体（红）、仿宋（蓝）重叠。}\par
+\medskip
+\noindent{\footnotesize 收字：下面各行是同一组字，字体里没有的字显示为灰色方框。}\par
+\smallskip
+\noindent
+\begin{tabular}{@{}ll@{}}
+宋体 & {\song\tryrow\rawsong{淼煊珺喆堃镕祎啰瞭龘靐麤灩}} \\
+黑体 & {\hei\tryrow\rawhei{淼煊珺喆堃镕祎啰瞭龘靐麤灩}} \\
+楷体 & {\kai\tryrow\rawkai{淼煊珺喆堃镕祎啰瞭龘靐麤灩}} \\
+仿宋 & {\fang\tryrow\rawfang{淼煊珺喆堃镕祎啰瞭龘靐麤灩}} \\
+\end{tabular}
+\end{document}
