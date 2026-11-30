@@ -29,6 +29,7 @@ xelatex  -jobname=mwe-xelatex mwe.tex
 | `pr/ellipsis-compare.png` | 对照图：修改前（LuaLaTeX）、修改后（LuaLaTeX）、XeLaTeX |
 | `pr/ellipsis-zoom.png` | 放大的宋体省略号，三列的顺序同上 |
 | `pr/measure.tex`、`pr/measure.py` | 测量省略号六个点的高度和间隔 |
+| `pr/compare-scripts.tex` | 逐字符比较一款字体在 `script=latn` 和 `script=hani` 下的字形、宽度和字距，用 LuaLaTeX 编译，结果在日志里 |
 
 “修改前”和“修改后”分别是在修复提交的父提交和修复提交上运行 `l3build unpack` 得到的 ctex，编译时用 `TEXINPUTS` 指过去：
 

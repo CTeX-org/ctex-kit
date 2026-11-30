@@ -1,0 +1,110 @@
+% 比较同一款字体在 script=latn 和 script=hani 下的排版结果。用 LuaLaTeX 编译，
+% 结果写在日志里，用 grep -a '^DIFF\|^TOTAL\|^SCRIPTS\|^ADJUSTED\|^PAIRS' 查看。
+%
+% 对每款字体输出：
+%   SCRIPTS   字体里登记了排版特性的 script
+%   DIFF      单个字符在两种 script 下得到的字形编号或宽度不同
+%   TOTAL     比较的字符数和不同的个数
+%   ADJUSTED  抽样的字符对里，有字距或位置调整的对数（两种 script 各一个数）
+%   PAIRS     抽样的字符对数和结果不同的对数
+%
+% 抽样范围是 U+0000–024F、U+2000–206F、U+3000–303F、U+FF00–FF5F 和
+% U+4E00–4E0F 里字体收了的字符，两两组合；不含数字和 U+2026、U+22EF，
+% 它们已经在 DIFF 里单独列出。
+\documentclass{article}
+\usepackage{luaotfload}
+\begin{document}
+\directlua{
+local glyph_id, kern_id = node.id("glyph"), node.id("kern")
+local function shape(id, ...)
+  local head, tail
+  for _, cp in ipairs{...} do
+    local n = node.new("glyph"); n.font = id; n.char = cp
+    if tail then tail.next = n; n.prev = tail else head = n end
+    tail = n
+  end
+  head = nodes.simple_font_handler(head)
+  local chars, out = font.getfont(id).characters, {}
+  for n in node.traverse(head) do
+    if n.id == glyph_id then
+      local c = chars[n.char]
+      out[\string#out+1] = string.format("g\csstring\%s/w\csstring\%.0f/x\csstring\%.0f/y\csstring\%.0f",
+        tostring(c and c.index), c and c.width or -1, n.xoffset, n.yoffset)
+    elseif n.id == kern_id then
+      out[\string#out+1] = string.format("k\csstring\%.0f", n.kern)
+    else
+      out[\string#out+1] = node.type(n.id)
+    end
+  end
+  node.flush_list(head)
+  return table.concat(out, "+")
+end
+local function adjusted(s)
+  return s:find("k", 1, true) or s:find("/x[^0]") or s:find("/y[^0]")
+end
+local function log(...) texio.write_nl("log", string.format(...)) end
+function compare(name)
+  local ia, ib = font.id("fa"), font.id("fb")
+  local fa = font.getfont(ia)
+  local scripts, list = {}, {}
+  for _, seq in ipairs(fa.resources.sequences or {}) do
+    for _, t in pairs(seq.features or {}) do
+      for k in pairs(t) do scripts[k] = true end
+    end
+  end
+  for k in pairs(scripts) do if k \string~= "*" then list[\string#list+1] = k end end
+  table.sort(list)
+  log("SCRIPTS \csstring\%s: \csstring\%s", name, table.concat(list, " "))
+  local cps, sample = {}, {}
+  for cp in pairs(fa.characters) do if cp < 0xF0000 then cps[\string#cps+1] = cp end end
+  table.sort(cps)
+  local skip = { [0x2026] = true, [0x22EF] = true }
+  for cp = 0x30, 0x39 do skip[cp] = true end
+  local nd = 0
+  for _, cp in ipairs(cps) do
+    local a, b = shape(ia, cp), shape(ib, cp)
+    if a \string~= b then
+      nd = nd + 1
+      log("DIFF \csstring\%s U+\csstring\%04X latn=\csstring\%s hani=\csstring\%s", name, cp, a, b)
+    end
+    if not skip[cp] and (cp < 0x250 or (cp >= 0x2000 and cp < 0x2070)
+        or (cp >= 0x3000 and cp < 0x3040) or (cp >= 0xFF00 and cp < 0xFF60)
+        or (cp >= 0x4E00 and cp < 0x4E10)) then
+      sample[\string#sample+1] = cp
+    end
+  end
+  log("TOTAL \csstring\%s chars=\csstring\%d diffs=\csstring\%d", name, \string#cps, nd)
+  local np, npd, nka, nkb = 0, 0, 0, 0
+  for _, c1 in ipairs(sample) do
+    for _, c2 in ipairs(sample) do
+      local a, b = shape(ia, c1, c2), shape(ib, c1, c2)
+      np = np + 1
+      if adjusted(a) then nka = nka + 1 end
+      if adjusted(b) then nkb = nkb + 1 end
+      if a \string~= b then
+        npd = npd + 1
+        if npd <= 20 then
+          log("PAIRDIFF \csstring\%s U+\csstring\%04X U+\csstring\%04X latn=\csstring\%s hani=\csstring\%s", name, c1, c2, a, b)
+        end
+      end
+    end
+  end
+  log("ADJUSTED \csstring\%s latn=\csstring\%d hani=\csstring\%d", name, nka, nkb)
+  log("PAIRS \csstring\%s sample=\csstring\%d pairs=\csstring\%d diffs=\csstring\%d", name, \string#sample, np, npd)
+end
+}
+% #1 是 luaotfload 的字体请求，如 name:Noto Serif CJK SC 或 file:FandolSong-Regular.otf
+\newcommand\comparefont[1]{%
+  \font\fa={#1:mode=node;script=latn;language=dflt;+kern;+liga} at 10pt
+  \font\fb={#1:mode=node;script=hani;language=dflt;+kern;+liga} at 10pt
+  \directlua{compare("\luaescapestring{#1}")}}
+\comparefont{name:Noto Serif CJK SC}
+\comparefont{name:Noto Sans CJK SC}
+\comparefont{file:FandolSong-Regular.otf}
+\comparefont{file:FandolHei-Regular.otf}
+\comparefont{file:FandolKai-Regular.otf}
+\comparefont{file:FandolFang-Regular.otf}
+\comparefont{name:AR PL KaitiM GB}
+\comparefont{file:LXGWZhuqueFangsong-Regular.ttf}
+x
+\end{document}
