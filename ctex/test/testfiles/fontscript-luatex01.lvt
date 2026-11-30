@@ -1,0 +1,215 @@
+% #1130: LuaLaTeX 下定义中文字体时默认带 Script=CJK。
+%
+% fontspec 在没有指定 Script 时使用拉丁文（latn）。思源宋体、思源黑体和
+% Noto CJK 的 locl 特性在 latn 下把 U+2026 换成西文省略号：宽 0.9em，三个点
+% 落在基线上。ctex 的 \setCJKmainfont 等命令是自己实现的，原先只补
+% NFSSEncoding 和 JFM，没有带上 luatexja-fontspec 默认就有的 Script=CJK。
+%
+% 本文件分两部分：
+%
+% 1. 用 Fandol 字体记录各个入口最终传给字体的 script。Fandol 在 latn 和 hani
+%    下的字形相同，所以这里比较的是字体属性，不是字形。
+% 2. 系统里有 Noto Serif CJK SC 时，实际排出省略号，核对字形没有被替换、
+%    宽度是 1em。没有这个字体的机器跳过这一步，基线里的文字不变。
+%
+% 判别力（已实测）：去掉 \@@_use_global_options:N 里的 Script = CJK 之后，
+% 第一部分所有没有显式指定 Script 的项都由 hani 变成 latn；装有
+% Noto Serif CJK SC 时第二部分报错。
+
+\input{regression-test}
+
+\ExplSyntaxOn
+\sys_if_engine_luatex:F
+  {
+    \START \TYPE { LuaTeX ~ Only. } \END
+    \file_input_stop:
+  }
+\ExplSyntaxOff
+
+\documentclass[fontset=fandol]{ctexart}
+
+\pagestyle{empty}
+
+% 没有指定 Script。
+\setCJKfamilyfont{plain}{FandolKai-Regular.otf}
+\newCJKfontfamily\testnewfamily{FandolHei-Regular.otf}
+
+% 字体命令的可选项里指定了 Script，以它为准。可选项在前在后两种写法都检查。
+\setCJKfamilyfont{latinpre}[Script=Latin]{FandolKai-Regular.otf}
+\setCJKfamilyfont{latinpost}{FandolKai-Regular.otf}[Script=Latin]
+
+% 替代字体不继承主字体的选项：主字体指定 Script=Latin，替代字体仍是默认值；
+% 替代字体自己的选项里指定时以它为准。
+\setCJKfamilyfont{alternate}{FandolSong-Regular.otf}[
+  Script = Latin ,
+  AlternateFont = {
+    {`天} {FandolHei-Regular.otf} ,
+    {`地} {FandolFang-Regular.otf} {Script=Latin} ,
+  } ,
+]
+
+% \defaultCJKfontfeatures 排在默认值后面，以它为准；字体命令的可选项又排在
+% \defaultCJKfontfeatures 后面。
+\defaultCJKfontfeatures{Script=Latin}
+\setCJKfamilyfont{default}{FandolFang-Regular.otf}
+\setCJKfamilyfont{defaultcjk}{FandolFang-Regular.otf}[Script=CJK]
+\defaultCJKfontfeatures{}
+
+\begin{document}
+
+\ExplSyntaxOn
+
+\box_new:N \l__ctex_test_box
+\tl_new:N \l__ctex_test_noto_tl
+
+% 排出 #2，从字形（glyph）节点读取字体的 script。LuaTeX-ja 可能把字形放进
+% 嵌套的盒子，所以逐层查找。
+\cs_new_protected:Npn \__ctex_test_script:nn #1#2
+  {
+    \hbox_set:Nn \l__ctex_test_box {#2}
+    \TYPE
+      {
+        #1 :~
+        \lua_now:e
+          {
+            local~glyph=node.id("glyph");
+            local~function~find(head)
+              for~n~in~node.traverse(head)~do~
+                if(n.id==glyph)then~
+                  return~font.getfont(n.font).properties.script;
+                elseif(n.head)then~
+                  local~s=find(n.head);
+                  if(s)then~return~s;end;
+                end;
+              end;
+            end;
+            tex.sprint(-2,
+              find(tex.box[\int_value:w \l__ctex_test_box].head)
+                or~"no~glyph");
+          }
+      }
+  }
+
+% 排出两个省略号，核对每个字形仍是 U+2026 且宽度等于字号。只在装有
+% Noto Serif CJK SC 时调用。
+\cs_new_protected:Npn \__ctex_test_assert_ellipsis:
+  {
+    \hbox_set:Nn \l__ctex_test_box { \CJKfamily { noto } …… }
+    \lua_now:e
+      {
+        local~glyph=node.id("glyph");
+        local~count=0;
+        local~function~check(head)
+          for~n~in~node.traverse(head)~do~
+            if(n.id==glyph)then~
+              local~f=font.getfont(n.font);
+              count=count+1;
+              if(n.char\c_tilde_str=0x2026~or~
+                 f.characters[n.char].width\c_tilde_str=f.size)then~
+                tex.error(
+                  "fontscript-luatex01:~ellipsis~replaced~by~the~Western~glyph"
+                );
+              end;
+            elseif(n.head)then~
+              check(n.head);
+            end;
+          end;
+        end;
+        check(tex.box[\int_value:w \l__ctex_test_box].head);
+        if(count\c_tilde_str=2)then~
+          tex.error("fontscript-luatex01:~expected~two~ellipsis~glyphs");
+        end
+      }
+  }
+
+% 第一次用到字体时的缓存信息不进基线。
+\OMIT
+\hbox_set:Nn \l__ctex_test_box
+  {
+    字 { \sffamily 字 } { \ttfamily 字 } { \bfseries 字 } { \itshape 字 }
+    { \CJKfamily { plain } 字 } { \testnewfamily 字 }
+    { \CJKfamily { latinpre } 字 } { \CJKfamily { latinpost } 字 }
+    { \CJKfamily { alternate } 字天地 }
+    { \CJKfamily { default } 字 } { \CJKfamily { defaultcjk } 字 }
+    { \CJKfontspec { FandolKai-Regular.otf } 字 }
+    { \CJKfontspec { FandolKai-Regular.otf } [ Script = Latin ] 字 }
+    { \CJKfamily { plain } \addCJKfontfeatures { Script = Latin } 字 }
+  }
+\fontspec_font_if_exist:nTF { Noto~Serif~CJK~SC }
+  {
+    \tl_set:Nn \l__ctex_test_noto_tl { installed }
+    \setCJKfamilyfont { noto } { Noto~Serif~CJK~SC }
+    \hbox_set:Nn \l__ctex_test_box { \CJKfamily { noto } …… }
+  }
+  { \tl_set:Nn \l__ctex_test_noto_tl { missing } }
+\TIMO
+
+\START
+
+\TEST{fontset~fonts~use~the~CJK~script}
+  {
+    \__ctex_test_script:nn { rmfamily } { 字 }
+    \__ctex_test_script:nn { sffamily } { \sffamily 字 }
+    \__ctex_test_script:nn { ttfamily } { \ttfamily 字 }
+    \__ctex_test_script:nn { bfseries } { \bfseries 字 }
+    \__ctex_test_script:nn { itshape  } { \itshape 字 }
+  }
+
+\TEST{user~fonts~use~the~CJK~script~by~default}
+  {
+    \__ctex_test_script:nn { setCJKfamilyfont  } { \CJKfamily { plain } 字 }
+    \__ctex_test_script:nn { newCJKfontfamily  } { \testnewfamily 字 }
+    \__ctex_test_script:nn { CJKfontspec       }
+      { \CJKfontspec { FandolKai-Regular.otf } 字 }
+  }
+
+\TEST{Script~in~the~font~options~takes~precedence}
+  {
+    \__ctex_test_script:nn { options~before~name }
+      { \CJKfamily { latinpre } 字 }
+    \__ctex_test_script:nn { options~after~name  }
+      { \CJKfamily { latinpost } 字 }
+    \__ctex_test_script:nn { CJKfontspec         }
+      { \CJKfontspec { FandolKai-Regular.otf } [ Script = Latin ] 字 }
+    \__ctex_test_script:nn { addCJKfontfeatures  }
+      { \CJKfamily { plain } \addCJKfontfeatures { Script = Latin } 字 }
+    \__ctex_test_script:nn { after~addCJKfontfeatures~group }
+      { \CJKfamily { plain } 字 }
+  }
+
+\TEST{alternate~fonts~do~not~inherit~the~base~font~options}
+  {
+    \__ctex_test_script:nn { base~font~with~Script=Latin }
+      { \CJKfamily { alternate } 字 }
+    \__ctex_test_script:nn { alternate~font~without~options }
+      { \CJKfamily { alternate } 天 }
+    \__ctex_test_script:nn { alternate~font~with~Script=Latin }
+      { \CJKfamily { alternate } 地 }
+  }
+
+\TEST{defaultCJKfontfeatures~takes~precedence~and~font~options~override~it}
+  {
+    \__ctex_test_script:nn { defaultCJKfontfeatures }
+      { \CJKfamily { default } 字 }
+    \__ctex_test_script:nn { font~options~over~defaultCJKfontfeatures }
+      { \CJKfamily { defaultcjk } 字 }
+  }
+
+\TEST{Noto~Serif~CJK~SC~keeps~the~CJK~ellipsis}
+  {
+    % 统一基线只说明检查在什么条件下执行，不把跳过写成通过。实际走了哪个
+    % 分支写在 \OMIT 区间里，只进日志，不进基线。
+    \OMIT
+    \iow_log:e
+      { fontscript-luatex01:~Noto~Serif~CJK~SC~is~\l__ctex_test_noto_tl }
+    \TIMO
+    \str_if_eq:VnT \l__ctex_test_noto_tl { installed }
+      { \__ctex_test_assert_ellipsis: }
+    \TYPE { ellipsis~glyph~check:~only~when~Noto~Serif~CJK~SC~is~installed }
+  }
+
+\ExplSyntaxOff
+
+\END
+
+\end{document}

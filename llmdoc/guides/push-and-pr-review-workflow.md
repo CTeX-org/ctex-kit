@@ -59,10 +59,11 @@ hook 等待期间也可能有协作者推进同一分支。若外层输出显示
 
 新分支第一次 push 时通常还没有 PR，hook 会以 rc 2 跳过 CI 与评论检查。创建 PR 后立即执行 `make check-pr-ci 2>&1`，同样不得接管道；按上述规则读取 rc、完整输出、评论和未解决 thread，并进入相同的修复、commit、push 循环。
 
-## 收尾链条：本地独立审计 → 资产归档 → 开 PR → check-pr-ci
+## 收尾链条：更新 llmdoc → 本地独立审计 → 资产归档 → 开 PR → check-pr-ci
 
 一次完整的收尾可以复用为模板（#1008 的实例）：
 
+0. **更新 llmdoc**：在开 PR 之前完成，和代码一起提交、一起推送，见后文「文档收尾」。
 1. **本地独立审计**：运行 close-local-code-review，在固定 commit 的隔离快照里做正式审查（见前文「正式的本地代码审查」一节的隔离要求）。
 2. **备份复现资产**：把 MWE、修复前后对照图、`.toc` 之类的中间产物存到 `gh-assets` 分支的 `issues/<n>/` 下，PR 正文用 `raw.githubusercontent.com` 的原始文件链接引用（不要贴 base64 或本地路径）。
 3. **开 PR**：确认目标分支——不是所有包都合到 `master`，例如 zhnumber 的目标分支是 `zhnumber/maintaining`，开错目标分支会让 CI 跑在错误的基线上。
@@ -72,4 +73,19 @@ hook 等待期间也可能有协作者推进同一分支。若外层输出显示
 
 ## 文档收尾
 
-代码 CI 全绿且全部审查意见处理完成后，运行 `llmdoc:update`，记录本轮新增的架构事实、工作流教训及落后于代码的文档。文档更新也必须 commit 并通过 `git push 2>&1` 推送，继续遵守同一 CI/评论闭环；只有文档提交的 hook 也给出终止成功报告，任务才算完成。
+llmdoc 的更新在**开 PR 之前**完成：本地验证通过后先运行 `llmdoc:update`，记录本轮新增的架构事实、工作流教训及落后于代码的文档，再把文档和代码一起提交、一起推送。这样 CI 和 bot 审查只需要走一轮。
+
+不要等 CI 全绿、审查结束后再单独推一次文档提交。每次 push 都会重新触发全部 CI 和一次 agentic review，只含文档的提交也不例外。#1130（PR #1132）就是先开 PR、CI 和审查都过了才补文档，结果多走了一轮。
+
+审查过程中如果出现新的值得记录的发现，随对应的修复提交一起补进 llmdoc，不要攒到最后。文档提交同样通过 `git push 2>&1` 推送，遵守同一 CI／评论闭环。
+
+### CI 报失败但没有任何步骤执行
+
+`check-pr-ci` 会把 `cancelled` 的 job 也列为失败。先看这个 job 有没有执行过步骤：
+
+```sh
+gh api repos/CTeX-org/ctex-kit/actions/jobs/<job-id> --jq '[.conclusion, (.steps|length)] | @tsv'
+gh api repos/CTeX-org/ctex-kit/check-runs/<job-id>/annotations --jq '.[] | .message'
+```
+
+步骤数为 0、注解是 “The job was not acquired by Runner of type hosted even after multiple attempts” 时，是 GitHub 的 runner（多见于 macOS）没有接走这个 job，与分支改动无关。此时 `gh run view --log-failed` 没有任何输出。用 `gh run rerun <run-id> --failed` 重跑，再运行 `make check-pr-ci 2>&1`。
