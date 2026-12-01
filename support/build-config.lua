@@ -323,9 +323,10 @@ end
 --   (a) `{\ExplFileDate}{<ver>}{\ExplFileDescription}` — xeCJK / ctex 为
 --       代表的 expl3-only 风格, 版本号显式写在大括号里 (与本文件 update_tag
 --       写入端对称).
---   (b) `\GetIdInfo $Id: <file> v<ver> <date> <author>$` — zhlineskip 等
---       传统 docstrip 风格, 版本号在 SVN keyword 串里 (允许字母后缀,
---       如 v1.0f).
+--   (b) `\GetIdInfo $Id: <file> <ver> <date> <author>$` — zhlineskip 等
+--       传统 docstrip 风格, 版本号在 SVN keyword 串里, 不带 v 前缀
+--       (`\GetIdInfo` 会自己补上), 允许字母后缀, 如 1.1a. 读取时也接受
+--       带 v 的旧写法.
 -- 失败返回 nil — 调用方可 fallback.
 function read_dtx_version(dtx_path)
   local f = io.open(dtx_path, "r")
