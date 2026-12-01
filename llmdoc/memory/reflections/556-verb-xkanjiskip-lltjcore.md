@@ -1,6 +1,6 @@
 ---
 name: 556-verb-xkanjiskip-lltjcore
-description: ctex #556 修复反思：LuaLaTeX 下 \verb 前 xkanjiskip 被吞掉，根因是禁用 ltj-latex 后漏掉 lltjcore 的 verb 补丁
+description: 'ctex #556 修复反思：LuaLaTeX 下 \verb 前 xkanjiskip 被吞掉，根因是禁用 ltj-latex 后漏掉 lltjcore 的 verb 补丁'
 type: reflection
 ---
 

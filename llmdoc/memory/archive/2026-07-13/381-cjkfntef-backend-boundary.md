@@ -1,6 +1,6 @@
 ---
 name: 381-cjkfntef-backend-boundary
-description: 反思: #381 通过真实包解析和嵌入字体区分 XeTeX 透明替换与 LuaTeX 不兼容边界
+description: 反思：#381 通过真实包解析和嵌入字体区分 XeTeX 透明替换与 LuaTeX 不兼容边界
 type: reflection
 ---
 

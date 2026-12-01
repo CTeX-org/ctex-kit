@@ -1,6 +1,6 @@
 ---
 name: "972-hyperref-end-annot-trusted-marker"
-description: "决策: #972 在顶层 Hy@EndAnnot 观察真实末尾 math 后发布专用 hyperref-default，区分可信输出边界与 #810 排除的陈旧普通 default"
+description: "决策：#972 在顶层 Hy@EndAnnot 观察真实末尾 math 后发布专用 hyperref-default，区分可信输出边界与 #810 排除的陈旧普通 default"
 metadata:
   type: decision
 ---
@@ -44,7 +44,7 @@ metadata:
 
 ## 实现引用
 
-- 实现：`xeCJK/xeCJK.dtx`（`\@@_patch_hyperref_annot:`、`hyperref-default` marker 及三条恢复路径），commit `20b3bce7`。
+- 实现：`xeCJK/xeCJK.dtx`（`\@@_patch_hyperref_annot:`、`hyperref-default` marker 及三条恢复路径），commit `45c1efd9`。
 - 回归：`xeCJK/testfiles/hyperref-ecglue01.lvt` / `.tlg`、`loading01.tlg`。
 - 架构：[[../../architecture/xecjk-architecture]]。
 - 反思：[[../archive/2026-07-13/972-hyperref-end-annot-trusted-marker]] 与 [[../reflections/809-810-hyperref-annot-ecglue]]。

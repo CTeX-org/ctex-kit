@@ -1,6 +1,6 @@
 ---
 name: "808-inline-code-verb-addon"
-description: "决策: #808 的真实需求是行内代码网格而非字体族级 CJKecglue；使用语义化局部命令组合 tt 字体与 xeCJKVerbAddon，不修改全部 texttt 的断行行为"
+description: "决策：#808 的真实需求是行内代码网格而非字体族级 CJKecglue；使用语义化局部命令组合 tt 字体与 xeCJKVerbAddon，不修改全部 texttt 的断行行为"
 metadata:
   type: decision
 ---

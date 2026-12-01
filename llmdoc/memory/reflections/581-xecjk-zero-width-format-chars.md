@@ -1,6 +1,6 @@
 ---
 name: 581-xecjk-zero-width-format-chars
-description: xeCJK #581 修复反思：零宽格式字符应在输入层忽略，避免进入 interchar 分类并触发错误的 CJKecglue
+description: 'xeCJK #581 修复反思：零宽格式字符应在输入层忽略，避免进入 interchar 分类并触发错误的 CJKecglue'
 type: reflection
 ---
 

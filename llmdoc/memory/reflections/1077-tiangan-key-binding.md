@@ -1,6 +1,6 @@
 ---
 name: 1077-tiangan-key-binding
-description: 记录 #1077 修复 zhnumber 里 Tn 键抄成绑定 GZn 目标变量的笔误（\zhnumsetup{T1=...} 改掉的是 \zhganzhi 而不是 \zhtiangan）；核心教训是这类复制粘贴笔误在逐组自查时完全自洽、只有把 Tn/Dn/GZn 三组键并排比对才能发现，以及 testfiles/ 此前完全没有覆盖 \zhtiangan／\zhdizhi／\zhganzhi 与这三组键，笔误才能长期潜伏
+description: '记录 #1077 修复 zhnumber 里 Tn 键抄成绑定 GZn 目标变量的笔误（\zhnumsetup{T1=...} 改掉的是 \zhganzhi 而不是 \zhtiangan）；核心教训是这类复制粘贴笔误在逐组自查时完全自洽、只有把 Tn/Dn/GZn 三组键并排比对才能发现，以及 testfiles/ 此前完全没有覆盖 \zhtiangan／\zhdizhi／\zhganzhi 与这三组键，笔误才能长期潜伏'
 metadata:
   type: feedback
 ---
@@ -9,7 +9,7 @@ metadata:
 
 ## 任务
 
-Issue #1077：`zhnumsetup{T1=我的甲}` 本应只改 `\zhtiangan{1}`（天干），实测却改掉了
+Issue #1077：`\zhnumsetup{T1=我的甲}` 本应只改 `\zhtiangan{1}`（天干），实测却改掉了
 `\zhganzhi{1}`（干支）的输出，`\zhtiangan{1}` 原样不变。报告者给出的 MWE（最小可复现
 示例）：
 
@@ -18,7 +18,7 @@ before: 甲     | 子     | 甲子
 after:  甲     | 我的子 | 我的甲      <- T1 改错了目标, D1 正常
 ```
 
-任务是定位根因、修复，并补上此前完全缺失的回归测试。已提交为 `7cd42cb4`。
+任务是定位根因、修复，并补上此前完全缺失的回归测试。已提交为 `f1cb5eb4`。
 
 ## 根因
 
@@ -130,7 +130,7 @@ GZ#1 .tl_set:N = \exp_not:c { l_@@_ganzhi_ #1 _tl }   <- 对（GZn 本该写这�
 - 测试：`zhnumber/testfiles/tiandi01.lvt`（新增，7 个 TEST）、
   `zhnumber/testfiles/tiandi01.tlg`、`zhnumber/testfiles/tiandi01.pdftex.tlg`
   （pdfTeX 专用基线）。
-- 提交：`7cd42cb4`。
+- 提交：`f1cb5eb4`。
 - 相关反思：[[1068-selectfont-resets-ccglue]]（同属「守卫/绑定看似完整实则未生效或
   接错目标」一类，本次是对称的另一种情况：「接上了但接错了目标」而非「没接上」）、
   [[1008-zhnum-counter-options-expansion]]（同一包，pdftex 需要独立基线、可展开报错

@@ -56,7 +56,7 @@ key 随之改变，PR 侧 cache miss、直接全新安装拿到当前上游版�
 ### 4. 临时验证 worktree 建在 `/tmp` 而非项目 `./tmp`
 
 `/tmp/mbase` 用完后已不存在，本次反思写作时想复核当时的对比过程已无法复核。这条规则
-本身早已在个人记忆里（临时测试文件放项目 `./tmp`），本次又踩了一次。
+本身早已在个人记忆里（临时测试文件放项目 `./tmp`），本次又违反了一次。
 
 ## Root Cause
 
@@ -125,6 +125,6 @@ key 随之改变，PR 侧 cache miss、直接全新安装拿到当前上游版�
 - **同一根因在 doc 路径不触发任何退出码**：编译 exit 0、PDF 页数与体积正常，只在正文
   里散落泄漏文本。因此本反思讨论的判别手段（`.tlg` diff、缓存 key 与创建时间对比）在
   doc 路径上都不适用，那条路径只能靠前置预防加目视检查。两条路径的表现差异与各自的
-  判别方式，见 `reference/build-and-test.md` 的「CI 侧的临时 workaround」一节。
+  判别方式，见 `reference/build-and-test.md` 的「已撤除：`scripts/sync-l3backend.sh`」一节。
 - 反思 [[1054-l3backend-defense-scope-and-kpse-lsr]] 另记 kpse `!!` 树与 ls-R 的机制，
   以及本反思「注入类实验必须有可核实的生效判据」的否命题形式（反证失败不等于假设错误）。

@@ -1,12 +1,12 @@
 ---
 name: 382-dash-width-punct-if-right-and-cmap-metrics
-description: 反思: xeCJK #382 破折号宽度修复中 2018 原型的 Missing number 坑（punct_if_right 遗漏 PoZheHao）、ResetPunctClass 状态恢复陷阱、以及"同 feature 不同渲染下 fontcharwd 恒定"作为 cmap-blind 度量诊断证据的方法
+description: '反思：xeCJK #382 破折号宽度修复中 2018 原型的 Missing number 问题（punct_if_right 遗漏 PoZheHao）、ResetPunctClass 状态恢复陷阱、以及"同 feature 不同渲染下 fontcharwd 恒定"作为 cmap-blind 度量诊断证据的方法'
 type: reflection
 ---
 
 ## 任务
 
-为 Issue #382 / PR #944（commit `8f67da87`，分支 `issue-382-dash-width`）记录修复过程中的关键教训：破折号宽度不符合 CLReq 两个汉字宽的要求，修复涉及压缩公式重构（三路取大 kern + margin 全份补偿）与新增 `PoZheHao` 字符类支持 OpenType 合字。
+为 Issue #382 / PR #944（commit `65e6ce24`，分支 `issue-382-dash-width`）记录修复过程中的关键教训：破折号宽度不符合 CLReq 两个汉字宽的要求，修复涉及压缩公式重构（三路取大 kern + margin 全份补偿）与新增 `PoZheHao` 字符类支持 OpenType 合字。
 
 ## 关键发现 1：`\@@_punct_if_right:N` 遗漏新字符类是"复用现有二元判断函数添加新分类"这类修改的典型陷阱
 
@@ -14,7 +14,7 @@ type: reflection
 
 `\@@_punct_if_right:N` 原本只判断字符类是否等于 `FullRight`。当破折号被划入 `PoZheHao` 类后，这个判断对 U+2014 会返回假——即便在语义上 U+2014 依然应该被当作全角右标点处理。表现出来的失败场景是"标点 + 破折号"相邻（如"爱。——测"），下游代码按"不是全角右标点"的假设去查缓存表的键（形如 `dim/glue/left/—/tl` 一类由字符对拼接而成的属性表键），但因为分类判断错误，实际查的键并不存在对应的写入路径，最终报 `Missing number`（TeX 试图对一个空/未定义的宏值做数值运算时的典型错误）。
 
-**这不是本次修复第一次踩这个坑**：commit message 与回归测试注释都明确提到，"2018 年该功能原型"就已经在同样的位置栽过。也就是说，即使有历史教训在前，"新增字符类时需要审计所有既有的按类判断函数"这条规则也没有被自动记住或写进任何检查清单——直到这次事故重演才被再次确认为通用规则。回归测试 `dashwidth01.lvt` 中专门有一条 `\TEST{em-dash after full stop}` 用例，测试用例的注释直接写明"2018 prototype of PoZheHao failed here with Missing number"，把这条教训显式固化到了可执行断言里。
+**这不是本次修复第一次遇到这个问题**：commit message 与回归测试注释都明确提到，"2018 年该功能原型"就已经在同样的位置出过错。也就是说，即使有历史教训在前，"新增字符类时需要审计所有既有的按类判断函数"这条规则也没有被自动记住或写进任何检查清单——直到这次事故重演才被再次确认为通用规则。回归测试 `dashwidth01.lvt` 中专门有一条 `\TEST{em-dash after full stop}` 用例，测试用例的注释直接写明"2018 prototype of PoZheHao failed here with Missing number"，把这条教训显式固化到了可执行断言里。
 
 **可推广的规则**：给字符分类体系新增一个类时，不能只关注"这个类本身该怎么处理"，必须反向搜索代码库里所有对旧类（本例是 `FullRight`）做**直接数值相等判断**（而非走字符类语义查询接口）的位置，逐一确认新类是否也该被这些判断接受。
 
@@ -52,7 +52,7 @@ xeCJK 所有标点尺寸都通过 `\fontcharwd` 与 `\XeTeXglyphbounds n \XeTeXc
 
 ## 可复用教训汇总
 
-- 新增字符类时，必须反向审计所有对旧类做直接数值判断（而非走语义接口）的函数，`\@@_punct_if_right:N` 这类判断函数是首要审计对象；历史上已经踩过的坑（如 2018 原型）如果没有被写进可执行的回归测试，会在功能重做时原样重演。
+- 新增字符类时，必须反向审计所有对旧类做直接数值判断（而非走语义接口）的函数，`\@@_punct_if_right:N` 这类判断函数是首要审计对象；历史上已经出过的问题（如 2018 原型）如果没有被写进可执行的回归测试，会在功能重做时原样重演。
 - 字符类归属如果依赖某个可开关选项，且系统里存在"批量重新声明字符类"的公开命令（如 `\xeCJKResetPunctClass`），必须用持久状态变量记录用户选项状态，并在这类命令尾部主动恢复，不能假设一次性声明能长期生效。
 - 开关型选项的"关闭时恢复基线"逻辑，如果涉及多个字符对象，禁止假设对称恢复；必须对每个对象核实其原始历史分类（如 U+2015 自 v3.3.3 起不在 `FullRight`），并用开→关往返测试验证。
 - 判断某条度量获取路径是否感知某个 OpenType 特性（是否 feature-blind），最直接的方法是保持字体不变、只切换该特性开关，对比测量结果是否变化——恒定不变即为"此路径不感知该特性"的证据，无需深入 shaping 引擎实现。

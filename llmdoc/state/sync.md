@@ -1,6 +1,6 @@
 # llmdoc Sync State
 
-- watermark-commit: 6d7c9aa931889de08427fcdcd0527a79f900b368
-- watermark-subject: fix(xeCJK): 线型命令的正文只有注册盒子时，两侧文字之间与直接输入一样补 \CJKecglue (#1091)
-- updated-at: 2026-09-29T08:45:52Z
-- updated-by: 协调者（#1091 rebase 到 origin/master 后更新文档中的提交号）
+- watermark-commit: a008d204a5d6322190bf89da0fbea2e5bac1569d
+- watermark-subject: fix(zhlineskip): 订正 \GetIdInfo 版本号里多写的 v，并记录 #1124 的排查 (#1126)
+- updated-at: 2026-12-01T04:41:18Z
+- updated-by: 协调者（全库审校：按 `master` 的这个提交核对文档中的现状陈述）

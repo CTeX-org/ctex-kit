@@ -1,6 +1,6 @@
 ---
 name: 1005-xcjkecglue-right-boundary-recovery
-description: 记录 PR #1005 修复 #1003 时发现的右边界状态缺口，包括盒子内部过期的 spacefactor、post-transparent 边界后缀移动、节点证据、changelog 检查和并行测试误报
+description: '记录 PR #1005 修复 #1003 时发现的右边界状态缺口，包括盒子内部过期的 spacefactor、post-transparent 边界后缀移动、节点证据、changelog 检查和并行测试误报'
 metadata:
   type: feedback
 ---
@@ -11,7 +11,7 @@ metadata:
 
 在 #999 的 capture/register 框架上增加公共能力，修复 #1003 中 `xCJKecglue=true` 时的两类普通命令差异：嵌套盒子或中西混合盒子以大写西文字母结束后，右侧源码空格没有换成 `CJKecglue`；`\null` 前存在显式 `\hskip` 时，零尺寸盒子遮住了可恢复的右边界。PR #1005 关联 #992，但不关闭它；合并后关闭 #1003。
 
-实现提交为 e6ce56b4，changelog 提交为 b15474ca；42d58e11 和 7f6ed5e4 根据 Bot 的小建议补充两层节点检查的说明。
+实现提交为 68106993，changelog 提交为 0221f4c7；02d9a16a 和 bce5c403 根据 Bot 的小建议补充两层节点检查的说明。
 
 ## Expected vs Actual
 

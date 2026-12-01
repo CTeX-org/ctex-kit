@@ -1,4 +1,4 @@
-# 决策: hyperref driverfallback 按加载状态分支处理 (#715)
+# 决策：hyperref driverfallback 按加载状态分支处理（#715）
 
 ## 问题
 

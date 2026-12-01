@@ -12,7 +12,7 @@
 
 ulem 的 `\UL@end` 定界符中包含 `*` 字符（ASCII，属于 Default 字符类）。在 ulem 处理结束时，`*` 被排版到最后一个 hbox 段中，触发 XeTeX 的 Default->Boundary interchar class 转换。这将全局变量 `\g__xeCJK_last_node_tl` 从 `CJK` 污染为 `default`。
 
-随后 `\reset@color`（color pop whatsit 后调用）读取被污染的值，插入了 default 类型的 kern pair (`\kern -0.00002 \kern 0.00002`) 而非 CJK 类型 (`\kern -0.00011 \kern 0.00011`)。后续 CJK->CJK 间距检测走到 ecglue 分支，产生多余的 3.33pt 间距。
+随后 `\reset@color`（color pop whatsit 后调用）读取被污染的值，插入了 default 类型的 kern pair（`\kern -0.00002 \kern 0.00002`）而非 CJK 类型（`\kern -0.00011 \kern 0.00011`）。后续 CJK->CJK 间距检测走到 ecglue 分支，产生多余的 3.33pt 间距。
 
 ## 方案
 
@@ -41,17 +41,17 @@ ulem 的 `\UL@end` 定界符中包含 `*` 字符（ASCII，属于 Default 字符
 ## 测试覆盖
 
 `xeCJK/testfiles/fntef-color01.lvt`：原 Test 8（信息性记录）拆分为 Test 8-12（PASS/FAIL 断言），分别覆盖：
-- Test 8: `\textcolor{\CJKunderline{...}}` 后续间距
-- Test 9: `\textcolor{\CJKsout{...}}` 后续间距
-- Test 10: `\textcolor{\CJKunderwave{...}}` 后续间距
-- Test 11: `\textcolor{\CJKunderdblline{...}}` 后续间距
-- Test 12: 多种 fntef 效果组合
+- Test 8：`\textcolor{\CJKunderline{...}}` 后续间距
+- Test 9：`\textcolor{\CJKsout{...}}` 后续间距
+- Test 10：`\textcolor{\CJKunderwave{...}}` 后续间距
+- Test 11：`\textcolor{\CJKunderdblline{...}}` 后续间距
+- Test 12：多种 fntef 效果组合
 
 ## 文件变更
 
-- `xeCJK/xeCJK.dtx`: 3 行核心修复 + `\changes` 条目 + CheckSum 11360->11368
-- `xeCJK/testfiles/fntef-color01.lvt`: 测试强化
-- `xeCJK/testfiles/fntef-color01.tlg`: 基线更新
+- `xeCJK/xeCJK.dtx`：3 行核心修复 + `\changes` 条目 + CheckSum 11360->11368
+- `xeCJK/testfiles/fntef-color01.lvt`：测试强化
+- `xeCJK/testfiles/fntef-color01.tlg`：基线更新
 
 ## 归属
 

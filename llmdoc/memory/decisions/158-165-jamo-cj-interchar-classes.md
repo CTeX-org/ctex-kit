@@ -1,6 +1,6 @@
 ---
 name: "158-165-jamo-cj-interchar-classes"
-description: "决策: Hangul Jamo 按 L/V/T 状态转移区分音节内 shaping 与音节间 CJKglue；日文 CJ 用默认 normal、可选 strict 的独立类增加行首禁则而不改变字距"
+description: "决策：Hangul Jamo 按 L/V/T 状态转移区分音节内 shaping 与音节间 CJKglue；日文 CJ 用默认 normal、可选 strict 的独立类增加行首禁则而不改变字距"
 metadata:
   type: decision
 ---

@@ -1,6 +1,6 @@
 ---
 name: "553-mixed-font-spacing-class-not-planned"
-description: "决策: #553 的 CJK 字体 + Default 间距在 XeTeX 上技术可行，但混合类会破坏 xeCJK 的 CJK/非 CJK 二分；当前推荐显式局部字体命令，不提供数字特例并以 not planned 关闭"
+description: "决策：#553 的 CJK 字体 + Default 间距在 XeTeX 上技术可行，但混合类会破坏 xeCJK 的 CJK/非 CJK 二分；当前推荐显式局部字体命令，不提供数字特例并以 not planned 关闭"
 metadata:
   type: decision
 ---

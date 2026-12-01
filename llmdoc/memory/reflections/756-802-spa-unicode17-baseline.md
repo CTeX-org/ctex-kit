@@ -1,7 +1,7 @@
 # 756 / 802 / baseline coupling Reflection
 
 ## Task
-- 记录本轮与 PR #756、Issue #802 以及 ctex `config-contrib` 基线联动相关的可复用维护经验，避免以后在字体加载、Unicode 区块同步和跨包回归验证上重复踩坑。
+- 记录本轮与 PR #756、Issue #802 以及 ctex `config-contrib` 基线联动相关的可复用维护经验，避免以后在字体加载、Unicode 区块同步和跨包回归验证上重复出错。
 
 ## Expected vs Actual
 - Expected outcome.

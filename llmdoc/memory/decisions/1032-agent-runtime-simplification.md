@@ -49,4 +49,4 @@
 - 反思：[[1025-agentic-local-runtime-toolchain]]（记录三层隔离的建立过程，已被本决策取代）
 - 反思：[[1030-1031-composite-action-semantics]]（记录复合 Action 两处缺陷，是本决策否决三层隔离的直接触发原因）
 - Stable：`llmdoc/reference/build-and-test.md` agentic 工作流小节
-- PR：#1032（提交 bc2bacdb）
+- PR：#1032（提交 fac7130b）

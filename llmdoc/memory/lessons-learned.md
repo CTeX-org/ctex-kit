@@ -6,8 +6,8 @@
 **Source**: `llmdoc/memory/reflections/997-xpinyin-fallback-measure-box.md`
 
 ### 引用统计数字前先确认量的就是所声称的那件事
-**Rule**: 把「某个计数在改动前后一致」当作证据写出来之前，先检查度量口径是否真的对应所声称的性质：正则的字符类、统计范围（全文／单文件／某几个文件）、按行还是按出现次数，任何一处偏差都会让数字与结论脱节。数字看着自洽不等于它在量你说的东西；口径写错时结论可能仍然成立，但证据是假的，复核者复现不出来。
-**Why**: #1008 的一次提交声称「汉字紧接西文／反引号的出现数与重排前一致（189 → 189）」，用以证明重排没有丢 CJK／西文之间的空格。拆开那 189 处后，**其中拉丁字母 0 处**——那个字符类一次也没匹配到我声称在数的东西，数出来的全是 Markdown 标记和标点；该计数在重排后也并非不变。按对应缺陷本身的口径（汉字紧接拉丁字母）重新核对，结论确实成立，但那句统计与结论毫无关系。教训不在具体数字，而在「先确认口径，再引用数字」这一步被跳过了：此后连续两轮盲审都在这段统计叙述里找出新的不准确处，直到把它压缩成一条原则加一个可复现的关键事实才稳定下来。
+**Rule**: 把「某个计数在改动前后一致」当作证据写出来之前，先检查统计方式是否真的对应所声称的性质：正则的字符类、统计范围（全文／单文件／某几个文件）、按行还是按出现次数，任何一处偏差都会让数字与结论脱节。数字看着自洽不等于它在量你说的东西；统计方式写错时结论可能仍然成立，但证据是假的，复核者复现不出来。
+**Why**: #1008 的一次提交声称「汉字紧接西文／反引号的出现数与重排前一致（189 → 189）」，用以证明重排没有丢 CJK／西文之间的空格。拆开那 189 处后，**其中拉丁字母 0 处**——那个字符类一次也没匹配到我声称在数的东西，数出来的全是 Markdown 标记和标点；该计数在重排后也并非不变。按对应缺陷本身的统计方式（汉字紧接拉丁字母）重新核对，结论确实成立，但那句统计与结论毫无关系。教训不在具体数字，而在「先确认统计方式，再引用数字」这一步被跳过了：此后连续两轮盲审都在这段统计叙述里找出新的不准确处，直到把它压缩成一条原则加一个可复现的关键事实才稳定下来。
 **Source**: `llmdoc/memory/reflections/1008-zhnum-counter-options-expansion.md`
 
 ### 复用既有判据前先确认它的名字与实际语义边界是否一致
@@ -37,7 +37,7 @@
 
 ### 「某个变异能让整份文件变红」不等于「某一项用例覆盖了它所声称的失败方式」
 **Rule**: 判断单项用例有没有判别力，必须单独让**那一项**所声称的失败方式发生，再看是不是**那一项**的输出变了；多项共处一个文件时，红可以全部来自别的项。给某一项写下「它能拦住 X」之前，构造只破坏 X 的变异（必要时把其余项临时注掉），确认它确实变红。做不到就如实记为覆盖缺口，不要在文档里给出一个未经单项验证的判别力承诺。
-**Why**: #997 的修复是「已处于后备字体状态就跳过字体重选，否则保持原有重选」，看似有两种失败方式，于是第 3 项被写成「专门固定条件写反成总是跳过」，并给出读数 `x0.0`。独立审查复跑推翻了这一整套：把条件取反确实变红，但产物与无条件重选逐字节相同、不是独立的失败方式（探针实测互换后两个分支都会走到——第 1、2 项走跳过分支、第 3 项走重选分支；产物相同的原因是第 3 项那次重选本身是无操作，而非条件恒成立）；而真正的「总是跳过」（函数体置空，或 hook 里不再调用）实测 **5/5 全绿，产物与基线逐字节相同**，`x0.0` 从未复现。同一教训在 `pinyin-scope01.lvt` 已有一次实例（整文件变红误导了单项判别力判断），本轮又踩一次。**紧接着还犯了对称的错误**：纠正时把话说成「第 3 项没有判别力」，而增量审查换一个变异（保持条件结构、只让重选切到错误的 CJK 族）证明只有第 3 项变红——它是那一种失败方式的唯一防线。所以否定性断言要限定到实际验证过的那个失败方式，不要外推成「该项没有判别力」。
+**Why**: #997 的修复是「已处于后备字体状态就跳过字体重选，否则保持原有重选」，看似有两种失败方式，于是第 3 项被写成「专门固定条件写反成总是跳过」，并给出读数 `x0.0`。独立审查复跑推翻了这一整套：把条件取反确实变红，但产物与无条件重选逐字节相同、不是独立的失败方式（探针实测互换后两个分支都会走到——第 1、2 项走跳过分支、第 3 项走重选分支；产物相同的原因是第 3 项那次重选本身是无操作，而非条件恒成立）；而真正的「总是跳过」（函数体置空，或 hook 里不再调用）实测 **5/5 全绿，产物与基线逐字节相同**，`x0.0` 从未复现。同一教训在 `pinyin-scope01.lvt` 已有一次实例（整文件变红误导了单项判别力判断），本轮又犯一次。**紧接着还犯了对称的错误**：纠正时把话说成「第 3 项没有判别力」，而增量审查换一个变异（保持条件结构、只让重选切到错误的 CJK 族）证明只有第 3 项变红——它是那一种失败方式的唯一防线。所以否定性断言要限定到实际验证过的那个失败方式，不要外推成「该项没有判别力」。
 **Source**: `llmdoc/memory/reflections/997-xpinyin-fallback-measure-box.md`
 
 ### 回答「当前用什么字体排版」要读 `\fontname\font`，不是 NFSS 参数
@@ -123,7 +123,7 @@
 
 ### 后台 agent 的输出文件「没变化」不等于「还在跑」
 **Rule**: 判断后台 agent 是否存活，不能看它的输出文件有没有变化——文件恒定既可能是在思考，也可能是早已死亡。没有完成通知就一律按「未产出结论」处理，不要在任何面向用户的产物（PR 描述、回复、报告）里写「正在跑」。要等结果就阻塞等待，不要一边推进一边猜。
-**Why**: #550 启动的第四次全范围终审 agent 启动后即死亡，输出文件恒为 135 字节。我把「文件未变化」读成「仍在运行」，据此三次声称「第四次终审正在跑」，还把这句写进了 PR 描述。实际那轮从未产出任何结论——本地盲审的覆盖终点是 `dac5fa30`，其后两个提交只经过 PR bot review。是用户指出「哪有？现在没有任何 sub-agent 在跑着」才发现。
+**Why**: #550 启动的第四次全范围终审 agent 启动后即死亡，输出文件恒为 135 字节。我把「文件未变化」读成「仍在运行」，据此三次声称「第四次终审正在跑」，还把这句写进了 PR 描述。实际那轮从未产出任何结论——本地盲审的覆盖终点是 `1738c09d`，其后两个提交只经过 PR bot review。是用户指出「哪有？现在没有任何 sub-agent 在跑着」才发现。
 **Source**: `llmdoc/memory/reflections/550-xpinyin-pinyin-query.md`
 
 ### 改文档时结论性的章节要跟着叙事性的章节一起改
@@ -178,8 +178,8 @@
 
 ### 不要把自己环境或工具链的状态当成被观察对象的性质
 **Rule**: 判断「外部数据长什么样」或「某个工具的行为是什么」时，要排除自己引入的中间步骤与残留状态。统计脚本里的正规化、构建目录里的上一轮产物、环境变量指向的旧文件，都会让观察到的现象不属于被观察对象。做结论前先问：这个现象是它的性质，还是我的环境造成的？
-**Why（其二）**: #550 还因此写错了一条构建结论——「漏掉 `unpacksuppfiles` 时 unpack 不报错」。实际 `build/` 干净时它以退出码 1 加 `! Cannot find file` 明确失败；我观察到的「静默产出空表」来自 `build/` 里上一轮的残留产物，而我据此在文档里写了「不要只看退出码」这条反向指导。排查生成式构建的问题前先 `rm -rf build/`。
 **Why**: #550 调研阶段每次统计 Unihan 拼音都调了 Python 的 `unicodedata.normalize('NFD', ...)`，于是认为数据是分解形式，据此写了「遇到组合符就取声调」的 Lua 代码。实跑后输出与输入完全一样：`zhōng` 只有 5 个码位，`ō` 是单独的 U+014D，数据本身是预组合形式。`texlua` 也没有正规化函数，最终改用显式对照表。
+**Why（其二）**: #550 还因此写错了一条构建结论——「漏掉 `unpacksuppfiles` 时 unpack 不报错」。实际 `build/` 干净时它以退出码 1 加 `! Cannot find file` 明确失败；我观察到的「静默产出空表」来自 `build/` 里上一轮的残留产物，而我据此在文档里写了「不要只看退出码」这条反向指导。排查生成式构建的问题前先 `rm -rf build/`。
 **Source**: `llmdoc/memory/reflections/550-xpinyin-pinyin-query.md`
 
 ### 变异实验后先确认变异真的进了生成产物，再解读绿色
@@ -271,7 +271,7 @@ Curated cross-task rules distilled from archived memory.
 
 ### 正式审查必须与实现上下文隔离
 **Rule**: 主代理的实现检查只算自检。正式 code review 必须启动不继承主代理设计与实现对话的新子代理，只提供仓库规则、公开目标、完整 base/head SHA、范围和必要公开证据；报告须记录隔离方式、允许输入和固定范围。增量审查可读取上一份正式报告取得截止点，但不能继承主对话。
-**Why**: PR #1009 的 `bb14d1a3..2092edad` 审查虽由独立子代理完成，报告却没有记录上下文隔离方式，不能证明审查者未继承实现假设；后续 llmdoc 增量审查因此把“新会话、受限输入、报告留痕”补成可审计校验。
+**Why**: PR #1009 的 `bb14d1a3..78b5287b` 审查虽由独立子代理完成，报告却没有记录上下文隔离方式，不能证明审查者未继承实现假设；后续 llmdoc 增量审查因此把“新会话、受限输入、报告留痕”补成可审计校验。
 **Source**: `llmdoc/memory/reflections/1002-inline-math-boundary.md`
 
 ### APPROVE 总评不覆盖详情中的 finding
@@ -300,14 +300,14 @@ Curated cross-task rules distilled from archived memory.
 **Rule**: 使用临时 MWE 验证工作树生成的 TeX 宏包时，把日志中的实际文件路径列为证据；文件名、输出目录名和运行命令都不能证明加载的是当前实现。这条检查**必须写成每次运行都执行的固定动作**，不能指望「出错会提醒我」：不指定 `TEXINPUTS`、或者它指向的目录不存在时，`xelatex` 既不报错也不警告，而是静默回落到系统安装的同名宏包，编译照样成功、读数照样是一组像样的数字。也就是说这条失效没有任何主动信号，只有主动核对日志里的 `Package:` 行才看得见。
 **Why**: #1012 的一次实验实际加载了 TeX Live 中的旧版 `xeCJKfntef.sty`，却把图片标成修复后结果。核对日志确认加载 `xeCJK/build/unpacked/xeCJKfntef.sty` 后，视觉证据才与固定提交对应。这条教训在 #1026、#1047 之后于 #1057 又一次出现（第一次跑 MWE 加载的是系统 TeX Live 的 v3.10.4 而非工作树的 v3.10.5，是后来 `grep` 日志才发现的），共同点都是「以为自己在测工作树」。#1057 结论未被带偏纯属运气——两版在那条路径上行为恰好相同；若不同，判断方向会完全相反。
 
-**子情形（#1085）：同一仓库内工作树里 commit 出来的 `.sty` 也会落后于 `.dtx`，不止 TEXINPUTS 指向系统安装宏包这一种情况。** 用工作树里既有的 `xeCJK/xeCJK.sty`（一个旧的构建产物）复现问题，得到过「当前 master 已修复」这个方向相反的结论；真相是那个 `.sty` 落后于当前 `.dtx`。这种情形不能用 `\GetIdInfo$Id:` 版本戳判断——该戳只由 `l3build tag` 回写，不随普通编辑更新，`.sty` 内容与它是否反映当前代码是两件独立的事。用 `.sty` 复现前应先 `l3build unpack` 从当前 `.dtx` 干净解包。
+**子情形（#1085）：同一仓库内工作树里留存的 `.sty`（未纳入版本控制的旧构建产物）也会落后于 `.dtx`，不止 TEXINPUTS 指向系统安装宏包这一种情况。** 用工作树里既有的 `xeCJK/xeCJK.sty`（一个旧的构建产物）复现问题，得到过「当前 master 已修复」这个方向相反的结论；真相是那个 `.sty` 落后于当前 `.dtx`。这种情形不能用 `\GetIdInfo$Id:` 版本戳判断——该戳只由 `l3build tag` 回写，不随普通编辑更新，`.sty` 内容与它是否反映当前代码是两件独立的事。用 `.sty` 复现前应先 `l3build unpack` 从当前 `.dtx` 干净解包。
 **Source**: `llmdoc/memory/reflections/1012-fntef-decoration-overlap.md`, `llmdoc/memory/reflections/1057-fntef-nest-linebreak.md`, `llmdoc/memory/reflections/1085-hfill-post-transparent-relocate.md`
 
 ### 诊断行尾 glue 问题先用 `\hbox to` 隔离 `\par` 的 `\unskip`
 **Rule**: 排查 xeCJK 边界恢复中涉及行尾 glue 的问题时，先用 `\setbox0=\hbox to <宽>{...}` 固定宽度、不经过段落断行算法，隔离掉 `\par`／`\parfillskip`／`\rightskip` 的干扰，再看节点序；确认机制后才把场景放回真实段落复核视觉效果。
 **Why**: #1085 排查 `\hfill CJK文字 \hfill\null\par` 时，段落模式下 LaTeX 的 `\par` 在行尾会自己 `\unskip`，叠加在 xeCJK 行为之上，使节点日志一度看起来像「fill 彻底消失」；只有先隔离 `\par` 才看清真相是「顺序错乱 + `\par` 的 `\unskip` 二次作用」两件事叠加，不是 fill 丢失。
 
-**反过来也要检查（#1091）**: 改动命令末尾要不要重放 marker 这类右边界处理时，要专门把命令放在段末验证。ulem 每段装饰线后面都跟一个负的像素补偿 glue，它能留下来依赖后面还有非 glue 节点；#1091 R1 起初在正文以内容结尾时干脆不重放 marker，段末的 `\par` 就把这个 glue 当行尾 glue 删掉，线多出一个像素。最终改排一个零宽 kern 代替 marker，并用段末自然宽度与 `\hbox` 的比对（`fntef-entry-space01` TEST 13，R5 前编号为 TEST 12）固定下来。
+**反过来也要检查（#1091）**: 改动命令末尾要不要重放 marker 这类右边界处理时，要专门把命令放在段末验证。ulem 每段装饰线后面都跟一个负的像素补偿 glue，它能留下来依赖后面还有非 glue 节点；#1091 R1 起初在正文以内容结尾时干脆不重放 marker，段末的 `\par` 就把这个 glue 当行尾 glue 删掉，线多出一个像素。最终改排一个零宽 kern 代替 marker，并用段末自然宽度与 `\hbox` 的比对（`fntef-entry-space01` TEST 14，R5 前编号为 TEST 12）固定下来。
 **Source**: `llmdoc/memory/reflections/1085-hfill-post-transparent-relocate.md`, `llmdoc/memory/reflections/1091-fntef-ulem-terminator-entry-space.md`
 
 ### PDF 绘图回归要分开固定尺寸、节点、坐标和外观
@@ -385,7 +385,7 @@ Curated cross-task rules distilled from archived memory.
 
 ### 改完文件要验证产物，不能信脚本自己打印的「已改」
 **Rule**: 用脚本批量改源码后，判据是 `grep` 生成产物（`.sty`/`.def`）或 `git diff`，不是脚本的输出。脚本里用绝对路径或开头显式 `cd`，不要依赖上一条命令遗留的工作目录。
-**Why**: #1069 改 `\setpinyin` 时，heredoc 脚本 assert 通过并打印「已改」，但 `l3build unpack` 出来的 `.sty` 毫无变化：shell 工作目录被重置到仓库根，而根下躺着一份更早跑偏留下的 `xpinyin.dtx` 副本，编辑落在了那份副本上。这也在仓库根留下一个未跟踪的陈旧 `.dtx`，若随手提交，就会多出一份与真实源码不同步的副本。同一条判据在「变异要确认真的进了产物」里已有先例。
+**Why**: #1069 改 `\setpinyin` 时，heredoc 脚本 assert 通过并打印「已改」，但 `l3build unpack` 出来的 `.sty` 毫无变化：shell 工作目录被重置到仓库根，而根目录下有一份更早误操作留下的 `xpinyin.dtx` 副本，编辑落在了那份副本上。这也在仓库根留下一个未跟踪的陈旧 `.dtx`，若随手提交，就会多出一份与真实源码不同步的副本。同一条判据在「变异实验后先确认变异真的进了生成产物，再解读绿色」里已有先例。
 **Source**: `llmdoc/memory/reflections/1069-pinyin-u-umlaut-input.md`
 
 ### 「同步两张表」的判断条件要问「表载入了吗」，不是「这条记录已存在吗」
@@ -405,7 +405,7 @@ Curated cross-task rules distilled from archived memory.
 
 ### 复现依赖生成物时，先确认手上那份生成物是新的
 **Rule**: 复现涉及 `.ins`／`.sty`／`.def` 一类由源码生成的文件时，改完源码要先重新生成再取，否则测的是旧逻辑。手工重造这类文件同样危险——容易漏掉分块（如 docstrip install 段的第二块）而引出无关的失败。
-**Why**: PR #1051 排查升级缺陷时我连续踩了三次：手工用正则截 install 段只取到第一块（漏了含 `\endbatchfile` 的第二块）、缺 `\input docstrip` 引导、以及改完 `.dtx` 后没重跑 `l3build unpack` 就用旧 `xpinyin.ins` 测试，得到「修复无效」的错误结论。真正的判据出现在改用仓库生成的 `.ins` 之后。
+**Why**: PR #1051 排查升级缺陷时我连续出错三次：手工用正则截 install 段只取到第一块（漏了含 `\endbatchfile` 的第二块）、缺 `\input docstrip` 引导、以及改完 `.dtx` 后没重跑 `l3build unpack` 就用旧 `xpinyin.ins` 测试，得到「修复无效」的错误结论。真正的判据出现在改用仓库生成的 `.ins` 之后。
 **Source**: `llmdoc/memory/reflections/1069-pinyin-u-umlaut-input.md`
 
 ### 回写第二张表时，写入值必须服从那张表自己的编码约定（逐条核对，不止一条）
@@ -420,7 +420,7 @@ Curated cross-task rules distilled from archived memory.
 
 ### rebase 冲突里「双方各自在同一长行追加」要按三方重建，不能靠脚本反复追加
 **Rule**: `llmdoc/index.md` 这类单行极长的索引，rebase 时两侧常各自在同一行末尾追加不同内容。逐轮用脚本「公共前缀 + 对侧尾巴」拼接会在多次 `rebase --continue` 中把同一段追加**累积复制多次**。正确做法是三方重建：取 merge-base 版本、算出各侧相对它的追加、各拼一次。合并后必做两项校验：①对每个条目确认 master 侧内容仍是当前行的前缀；②对整行检查重复子串（最短查到 40 个字）。
-**Why**: #1069 分支 rebase onto master（53 个提交、6 个 llmdoc 文件双侧修改）时我写了个「追加型自动合并」脚本喂给 `rebase --continue` 循环。它对单次冲突正确，但每轮都把我这一侧的追加内容重新接一次——最终 `build-and-test.md` 那行同一段重复 7 次、`lessons-learned.md` 那行重复 16 次（20489 字，是应有长度的 4.5 倍），`package-architecture.md` 那行的 `xpinyin -> xeCJK` 说明重复 3 次且第一份仍指向已删除的 `xpinyin/MAINTAINING.md`。CI 全绿（这些是散文，不进编译），由 PR 上的自动审查作为小问题指出。三方重建后长度回到 8272／4269。**顺带暴露另一类**：我这一侧的追加与 master 的追加各自包含同一条「LaTeX2e 命令钩子机制」规则，属真实内容重叠，需要人工判断保留哪一份——这种是脚本无论如何都判不出来的。PR #1051 再次 rebase 时，两侧不只追加：master 还改了同一行的措辞（#1093），于是改为按词切分后交给 `git merge-file` 三方合并，并按词核对原提交新增的片段都在结果里。另外，修补文档里的残缺文字前，先对照 rebase 前的版本确认残缺是不是这次引入的（这次 `index.md` 的 4 段残文在 rebase 前就已存在）。
+**Why**: #1069 分支 rebase onto master（53 个提交、6 个 llmdoc 文件双侧修改）时我写了个「追加型自动合并」脚本交给 `rebase --continue` 循环。它对单次冲突正确，但每轮都把我这一侧的追加内容重新接一次——最终 `build-and-test.md` 那行同一段重复 7 次、`lessons-learned.md` 那行重复 16 次（20489 字，是应有长度的 4.5 倍），`package-architecture.md` 那行的 `xpinyin -> xeCJK` 说明重复 3 次且第一份仍指向已删除的 `xpinyin/MAINTAINING.md`。CI 全绿（这些是散文，不进编译），由 PR 上的自动审查作为小问题指出。三方重建后长度回到 8272／4269。**顺带暴露另一类**：我这一侧的追加与 master 的追加各自包含同一条「LaTeX2e 命令钩子机制」规则，属真实内容重叠，需要人工判断保留哪一份——这种是脚本无论如何都判不出来的。PR #1051 再次 rebase 时，两侧不只追加：master 还改了同一行的措辞（#1093），于是改为按词切分后交给 `git merge-file` 三方合并，并按词核对原提交新增的片段都在结果里。另外，修补文档里的残缺文字前，先对照 rebase 前的版本确认残缺是不是这次引入的（这次 `index.md` 的 4 段残文在 rebase 前就已存在）。
 **Source**: `llmdoc/memory/reflections/1069-pinyin-u-umlaut-input.md`, `llmdoc/memory/reflections/xpinyin-maintaining-rebase-wording-unihan18.md`
 
 ### PR 以 rebase 方式合入时，分支里写的 sync watermark 会失效
@@ -435,7 +435,7 @@ Curated cross-task rules distilled from archived memory.
 
 ### 变异的报红规模按「哪些断言变红」记，不要写成 diff 的确切行数
 **Rule**: 记录变异实验的结果时，写清哪些断言（标签）变红；不要写 diff 的行数。同一批断言在 context diff 里每格占两行，行数还随呈现方式与工具变化，是最容易失效又最容易被后来者当事实引用的那种数字。清点「应当变红」的断言时，要排除那些按设计不该被这个变异影响的格子。
-**Rule (补)**: 报告变异结果时必须写清**改了哪一行**。同一句「某变异下红 N 项」在变异范围不同的两人手里必然对不上。另外，一段文字里不要同时给出规则和违反该规则的示例——后来者无法判断哪个才是要遵守的。
+**Rule（补）**: 报告变异结果时必须写清**改了哪一行**。同一句「某变异下红 N 项」在变异范围不同的两人手里必然对不上。另外，一段文字里不要同时给出规则和违反该规则的示例——后来者无法判断哪个才是要遵守的。
 **Why**: #1069 我在 `build-and-test.md` 写「去掉折叠后 `pinyin-tone01` 红 24 行」。独立审查复算成 26 行（13 个断言 × 2），我复算是 24（12 个断言 × 2）——差异来自 `NU-umlaut-caps` 那一格：它断言 `\pinyin{NÜ3}` 与 `\pinyin{NV3}` 相等，而去掉 `ü`→`v` 之后 `Ü`→`V` 仍生效、两侧同为字面 `NV3`，**按设计就不该变红**（它是另一个变异的判据）。两个数都只在各自的计数方式下成立，说明这个量本身不适合作为记录对象。这已是本项目多次「因写确切数字而失效」的又一例。
 **Source**: `llmdoc/memory/reflections/1069-pinyin-u-umlaut-input.md`
 
@@ -465,7 +465,7 @@ Curated cross-task rules distilled from archived memory.
 **Source**: `llmdoc/memory/reflections/1008-zhnum-counter-options-expansion.md`
 
 ### `.tlg` 基线不要冻结报告文本里的绝对行号
-**Rule**: 当用例的观察量不是警告文本本身时，把警告抑制掉，别让它进基线。`l3build` 归一化的是 `on line %d*`、`on input line %d*`（`l3build-check.lua:210,211`）、`at lines %d*--%d*`（`:217`）与行首的 `l.%d+ `（`:144`）；单数形式的 `detected at line %d`（`\hbox to` 的 Overfull 报告用的就是它）不在其中，进基线就冻结了一个绝对源码行号，任何无关的行数变动都会让该用例失败。抑制 Overfull 要用 `\hfuzz`，不是 `\hbadness`——后者只管 Underfull 警告的阈值。
+**Rule**: 当用例的观察量不是警告文本本身时，把警告抑制掉，别让它进基线。`l3build` 归一化的是 `on line %d*`、`on input line %d*`、`at lines %d*--%d*` 与行首的 `l.%d+ `（都在 `l3build-check.lua` 的 `normalize` 函数里）；单数形式的 `detected at line %d`（`\hbox to` 的 Overfull 报告用的就是它）不在其中，进基线就冻结了一个绝对源码行号，任何无关的行数变动都会让该用例失败。抑制 Overfull 要用 `\hfuzz`，不是 `\hbadness`——后者只管 Underfull 警告的阈值。
 **Why**: #1037 的 TEST 6 观察量只有 `\badness`，却把 `Overfull ... detected at line 149` 冻进了基线；在 `.lvt` 里插入一行注释即失败。注释里原本还写着 `\hbadness=10000` 抑制 Overfull，实测无效：默认值与 `\hbadness=10000` 都照样输出，只有 `\hfuzz=100pt` 消掉，且三种设置下 `\badness` 不变。
 **Source**: `llmdoc/memory/reflections/1037-ulem-word-front-ecglue.md`
 
@@ -481,7 +481,7 @@ Curated cross-task rules distilled from archived memory.
 
 ### 校验侧的语法必须与写入侧一致（含前缀剥离等所有规范化步骤）
 **Rule**: 校验提取某个值时用的模式，不能比写入该值的代码更严格——这包括**写入侧做过的每一步规范化**。写入侧剥了 `v` 前缀、校验侧不剥，等价于两侧对「同一个版本号」的定义不同：合法输入会通过前一道校验却在后一道校验被拒，而给出的修复提示照做不会有任何变化。同一份配置里已有正确写法时（如 `zhlineskip` 那条），照抄另一条更要逐项核对。
-**Why**: #1041 三次踩到同一类坑：(1) release 校验假定三段式数字，两段式 `3.11` 过 PR 校验却在 release 报空 stamp；(2) `read_dtx_version` 的 `[%d%.]+` 拒绝 `3.11a` / `0.0-beta`（后者是 release.yml 注释自己列为合法的写法），而 `uploadconfig.version` 是 `l3build upload` 的必填字段；(3) xeCJK case 的 `LUA_VER` 不剥 `v` 前缀，而写入侧 `update_tag` 有 `target:gsub("^v","")`——`version = "v3.10.5"` 时 PR 校验放行、release 校验拒绝。
+**Why**: #1041 三次遇到同一类问题：（1）release 校验假定三段式数字，两段式 `3.11` 过 PR 校验却在 release 报空 stamp；（2）`read_dtx_version` 的 `[%d%.]+` 拒绝 `3.11a` / `0.0-beta`（后者是 release.yml 注释自己列为合法的写法），而 `uploadconfig.version` 是 `l3build upload` 的必填字段；（3）xeCJK case 的 `LUA_VER` 不剥 `v` 前缀，而写入侧 `update_tag` 有 `target:gsub("^v","")`——`version = "v3.10.5"` 时 PR 校验放行、release 校验拒绝。
 **Source**: `llmdoc/memory/reflections/1041-xecjk-version-gate.md`
 
 ### 项目的语言约定要在动手前读、收尾时按词表自查
@@ -496,7 +496,7 @@ Curated cross-task rules distilled from archived memory.
 
 ### 把崩溃改成静默返回，往往比崩溃更糟
 **Rule**: 修「函数在某输入下崩溃」时，别直接改成静默返回。崩溃难读但可见；静默成功会让调用者以为操作生效。要给出可操作的提示再返回。
-**Why**: #1041 我把「未设 `version` 的包漏掉 CLI 参数时 `attempt to concatenate a nil value`」改成静默 `return content`，于是 `cd xpinyin && l3build tag` 打印 `Tagging`、退出 0、什么也不改。这正好违反了我在同一个 PR 里提升的「参数被忽略时要显式告警」规则——只给另一条路径加了告警，却漏了这六个包最可能犯的手滑。
+**Why**: #1041 我把「未设 `version` 的包漏掉 CLI 参数时 `attempt to concatenate a nil value`」改成静默 `return content`，于是 `cd xpinyin && l3build tag` 打印 `Tagging`、退出 0、什么也不改。这正好违反了我在同一个 PR 里写下的「参数被有意忽略时要显式告警，不要静默丢弃」规则——只给另一条路径加了告警，却漏了这六个包最可能出现的失误。
 **Source**: `llmdoc/memory/reflections/1041-xecjk-version-gate.md`
 
 ### 覆盖矩阵要以「入口枚举」为准对账
@@ -555,8 +555,8 @@ Curated cross-task rules distilled from archived memory.
 **Source**: `llmdoc/memory/reflections/1008-zhnum-counter-options-expansion.md`
 
 ### 论证性叙述里每多一个精确数字，就多一处要维护、也多一处会出错的地方
-**Rule**: 写论证性叙述（尤其统计口径类描述）时，精确数字只保留支撑结论所必需的那几个；能用一条原则加一个可复现的关键事实说清的，不要铺展成分解表——数字本身需要维护，且每一个都是独立的可能出错的地方。与「引用统计数字前先确认量的就是所声称的那件事」互补：那条讲口径要对准所声称的性质，这条讲数量要少。
-**Why**: #1008 的一段统计叙述做了十一个精确数字断言，连续三轮盲审每轮都在其中找出新的不准确处（口径写错、分解加不起来 6+104≠189、单文件与多文件范围混用）；每轮补一版更细的数字后，下一轮又有新的可挑之处。真正让它稳定下来的是把整段压缩成「一条原则 + 一个可复现关键事实」（那 189 处里拉丁字母 0 处）。
+**Rule**: 写论证性叙述（尤其是讲统计方式的描述）时，精确数字只保留支撑结论所必需的那几个；能用一条原则加一个可复现的关键事实说清的，不要铺展成分解表——数字本身需要维护，且每一个都是独立的可能出错的地方。与「引用统计数字前先确认量的就是所声称的那件事」互补：那条讲统计方式要对准所声称的性质，这条讲数量要少。
+**Why**: #1008 的一段统计叙述做了十一个精确数字断言，连续三轮盲审每轮都在其中找出新的不准确处（统计方式写错、分解加不起来 6+104≠189、单文件与多文件范围混用）；每轮补一版更细的数字后，下一轮又有新的可挑之处。真正让它稳定下来的是把整段压缩成「一条原则 + 一个可复现关键事实」（那 189 处里拉丁字母 0 处）。
 **Source**: `llmdoc/memory/reflections/1008-zhnum-counter-options-expansion.md`
 
 ### 往既有文档追加内容前先看现有条目的写法，照着写
@@ -618,7 +618,7 @@ Curated cross-task rules distilled from archived memory.
 **Rule**: 注释或文档里声称某断言有判别力时，必须真的执行过「重新引入缺陷 → 看到测试失败」这一步。照抄句式而不复跑，比不写更糟——它会让后来者放弃复核。
 **Why**: #1037 的 TEST 9 第一版用 `\bfseries` 的写法断言并写了「判别力已实测」，实际上这种写法根本不走被测路径，撤销修复后测试仍通过。同一任务里 TEST 6 第一版用 `\hbox to` 宽度也是恒真断言。两次都是在未验证的情况下认为断言成立。**#1085 是同一失效模式在「测试标题/注释」这一具体载体上的又一次出现**：TEST 18（finite `\hskip 30pt`）最初标题写「keeps a finite non-interword glue in place」、注释写「the `\null` must not jump in front of it」，都是先写故事化描述、后被判别力验证证伪——撤掉修复重跑后发现该测试**不在** diff 里，finite glue 在新旧逻辑下都照常搬运，`\null` 确实前移，但 30pt 无伸缩、位置错了也无视觉影响，不是 bug，与最初写的说法方向相反。判别力验证要先区分「这条测试测的是 bug」还是「测的是未变行为」，测试标题与注释必须按实测结果写。
 **Source**: `llmdoc/memory/reflections/1037-ulem-word-front-ecglue.md`, `llmdoc/memory/reflections/1043-halign-alignment-tab-in-boundary-args.md`, `llmdoc/memory/reflections/1057-fntef-nest-linebreak.md`, `llmdoc/memory/reflections/1085-hfill-post-transparent-relocate.md`
-**Why (#1069 又一次，表现更隐蔽)**: 为「`Ü` 折成 `V` 而不是 `v`」写的断言用的输入是 `\pinyin{Nü3}`——里面的 `ü` 是**小写**，走的是 `ü`→`v` 那条规则，根本碰不到 `Ü` 那条。断言名（`N-umlaut-3`）与注释（「大写声母：Ü 折成 V」）看起来都对得上，只有输入里那个字符不对，于是 `Ü`→`v` 的变异全绿。补上 `\pinyin{NÜ3}` 与 `\pinyin{NV3}` 的对照后，同一变异只让这一格变红。**检查方式是问「如果这条规则不存在，这个输入的结果会变吗」，而不是看注释写了什么。**
+**Why（#1069 又一次，表现更隐蔽）**: 为「`Ü` 折成 `V` 而不是 `v`」写的断言用的输入是 `\pinyin{Nü3}`——里面的 `ü` 是**小写**，走的是 `ü`→`v` 那条规则，根本碰不到 `Ü` 那条。断言名（`N-umlaut-3`）与注释（「大写声母：Ü 折成 V」）看起来都对得上，只有输入里那个字符不对，于是 `Ü`→`v` 的变异全绿。补上 `\pinyin{NÜ3}` 与 `\pinyin{NV3}` 的对照后，同一变异只让这一格变红。**检查方式是问「如果这条规则不存在，这个输入的结果会变吗」，而不是看注释写了什么。**
 
 ### 按根因枚举象限，而不是按复现样例收工
 **Rule**: 确认根因后，把根因写成一句判据，然后枚举所有满足该判据的场景并逐一验证。复现样例消失、全套测试通过、新用例有判别力，都不能证明根因的其他象限已覆盖。同时避免把只在一条路径上验证过的结论写成全局断言。
@@ -665,6 +665,7 @@ Curated cross-task rules distilled from archived memory.
 ### 说「哪些形式汇入某入口」时读内核定义把分支数清全
 **Rule**: 描述某公开命令有几种形式最终汇入同一内部入口时，打开内核定义把 `\@ifnextchar` 的分支逐条数完，不要凭常用形式推断。
 **Why**: #1029 我在四份文档里写 `\savebox` 有「三种形式」汇入 `sbox `，漏掉了 picture 形式 `(x,y)[pos]`——`latex.ltx` 的 `\@isavepicbox` 末尾同样是 `\sbox#1{...}`。适配器实际覆盖面比文档所述更宽，属于把自己的成果说小了。
+**Source**: `llmdoc/memory/reflections/1029-sbox-global-prefix.md`
 
 ### 修正一处错误说法后，全仓搜索同一说法的所有副本
 **Rule**: 改掉一句被证伪的描述时，用关键短语在整个 `llmdoc/` 里搜一遍，把摘要索引（`index.md`）和其他文档里的同一说法一并改掉。索引类文件常常复述正文结论，最容易漏。
@@ -697,7 +698,6 @@ Curated cross-task rules distilled from archived memory.
 **Rule**: 用尺寸、计数一类聚合量作判据时，被测的那一件事必须是该量的**唯一**变化来源。若盒子里还有别的内容，无关内容的贡献会让比较在缺陷下仍然成立。做法是把被观察的对象单独装进一个盒子，并同时对两个方向取证（与「应当相同」的基准比等，与「应当不同」的基准比不等）；基准要另取一个未受影响的对象，不能拿两个都已退化的值互比。
 **Why**: #265／PR #977 给 `\disablepinyin*` 补退组恢复的用例时，把禁用分组和组后要观察的字放进同一个盒子再比总高。把局部赋值改成 `\bool_gset_false:N`（禁用泄漏到组外、组后那个字也不再注音）后，该盒子仍然更高（8.46454pt vs 8.39754pt）——多出的高度来自盒子里的其他内容而非拼音，`>` 比较照报通过。改为单独装进盒子并双向比对后，变异才真的变红。
 **Source**: `llmdoc/memory/decisions/265-disable-pinyin-inside-xpinyin.md`
-**Source**: `llmdoc/memory/reflections/1029-sbox-global-prefix.md`, `llmdoc/memory/reflections/1091-fntef-ulem-terminator-entry-space.md`
 
 ### 每项测试用独立的盒子／寄存器，否则读到的是上一项的遗留值
 **Rule**: 断言全局赋值是否生效时，每一项必须使用各自独立的盒子或寄存器。共用一个全局对象时，前一项留下的值会被后一项读到，测试看似通过却什么都没断言。写完后应改变该项的内容重新生成基线，确认读数随之变化。
@@ -752,7 +752,7 @@ Curated cross-task rules distilled from archived memory.
 
 ### l3build 测试里不能用 \showbox，它会静默截断其后所有用例
 **Rule**: `support/build-config.lua` 把 `checkopts` 设为 `-halt-on-error`，而 `\showbox` 会抛出 `! OK.`，编译因此立刻终止：该行之后的 `\TEST` 全部不执行，`.tlg` 也只记到那一行，但 `l3build check` 仍然报绿。需要把盒子内容写进基线时，用 `\loggingoutput` 配合 `\box` 加 `\clearpage`（见 `command-boundary-math02.lvt`、`verb-ecglue02.lvt`），并在文件层设好 `\showboxbreadth`／`\showboxdepth`。
-**Why**: #1026 有一版 `fntef-shrink01` 用 `\showbox` 打印装饰盒子，之后新增的用例从未运行过而 check 一直全绿；在 `\END` 前插一个探针 `\TEST` 并确认它没有进入日志，才暴露出这一点。`verb-ecglue02.lvt` 早已把这个坑写成注释，说明它会反复出现。
+**Why**: #1026 有一版 `fntef-shrink01` 用 `\showbox` 打印装饰盒子，之后新增的用例从未运行过而 check 一直全绿；在 `\END` 前插一个探针 `\TEST` 并确认它没有进入日志，才暴露出这一点。`verb-ecglue02.lvt` 早已把这个问题写成注释，说明它会反复出现。
 **Source**: `llmdoc/memory/reflections/1026-ulem-literal-body-outer-shrink.md`
 
 ### 断言强度要匹配所声称的行为，宽度相等不等于结构相同
@@ -887,7 +887,7 @@ Curated cross-task rules distilled from archived memory.
 
 ### 测量类用例一律用具名 box 寄存器
 **Rule**: `.lvt` 里存放宽度测量结果时用 `\newbox` 具名寄存器，不要用 `\setbox0`--`\setbox15`——被测命令用掉哪个 scratch 寄存器不在你的控制范围内。
-**Why**: l3doc 的 `\meta` 内部经 `\ensuremath` 排尖括号会占用 `\box10`、`\box11`，#1046 最初用 `\setbox10`／`\setbox11` 读到 `0.0pt` 与被污染的 `108.87561pt`，一度被误判成实现缺陷——失败表现看起来像被测代码有问题，而不像测试自己有问题。#1029 的「每项测试用独立寄存器」是同一类，但那次是自己的用例之间互相覆盖。
+**Why**: l3doc 的 `\meta` 内部经 `\ensuremath` 排尖括号会占用 `\box10`、`\box11`，#1046 最初用 `\setbox10`／`\setbox11` 读到 `0.0pt` 与被污染的 `108.87561pt`，一度被误判成实现缺陷——失败表现看起来像被测代码有问题，而不像测试自己有问题。#1029 的「每项测试用独立的盒子／寄存器」是同一类，但那次是自己的用例之间互相覆盖。
 **Source**: `llmdoc/memory/reflections/1046-1047-meta-anchor-font-context.md`, `llmdoc/memory/reflections/1029-sbox-global-prefix.md`
 
 ### 判断测试失败归属要在同一环境跑 master 并逐字节比对
@@ -978,7 +978,7 @@ Curated cross-task rules distilled from archived memory.
 **Rule**: 用替代版本的文件（宏包、依赖、配置等）临时覆盖某个路径来做对照实验时，必须有一个独立于实验结论的判据，能核实注入本身确实生效，而不是仅凭实验结果推断。没有这个判据，「注入没生效、测的还是旧版本」与「注入生效了、新版本确实不行」在结果上会完全相同，容易把环境错误误判为结论。
 **Why**: #1048/#1050 中两次尝试用新版 l3backend 替换测试环境都放错了位置（先后误写进会被 `cleandir` 清空的 `testdir`、试图通过 `TEXINPUTS` 覆盖但被 l3build 写死的设置盖过），两次都得到「仍然报错」的结果，若不核实测试目录里实际文件的日期戳，会顺势得出「新版本也修不好」这个错误结论。
 
-**否命题情形：「反证失败」不等于「假设错误」。** 上面那条问的是「实验做成了吗」，这条问的是「这个环境有能力区分两种结论吗」。做反证或对照实验时，若结果是「仍然失败」或「未复现」，先证伪两件事再采纳结论：一是**装置无效**（探针／注入本身没起作用），二是**环境不具备复现前提**（无论假设真假，这个环境都给出同一个结果）。#1054 的实例：第一次就正确判断出 `mktexlsr` 缺失是根因，随后在本地做「去掉 `mktexlsr` 看是否失败」的反证，没能复现，据此撤回了一个**正确的**修复，绕两条弯路后靠 CI 日志才重新确认。真实原因是本地 `TEXMFHOME`（`~/texmf`）不在 `TEXMFDBS` 里、不带 `!!` 前缀，走磁盘搜索，不受 ls-R 约束——这个环境改不改 `mktexlsr` 都不会失败。另一个同族实例是 #1043 的坏探针（见 `reference/coding-conventions.md:118-125`）：`\char_value_catcode:n` 加了 `\the` 前缀读出废数据，「实验有输出」被当成「实验有效」。
+**否命题情形：「反证失败」不等于「假设错误」。** 上面那条问的是「实验做成了吗」，这条问的是「这个环境有能力区分两种结论吗」。做反证或对照实验时，若结果是「仍然失败」或「未复现」，先证伪两件事再采纳结论：一是**装置无效**（探针／注入本身没起作用），二是**环境不具备复现前提**（无论假设真假，这个环境都给出同一个结果）。#1054 的实例：第一次就正确判断出 `mktexlsr` 缺失是根因，随后在本地做「去掉 `mktexlsr` 看是否失败」的反证，没能复现，据此撤回了一个**正确的**修复，绕两条弯路后靠 CI 日志才重新确认。真实原因是本地 `TEXMFHOME`（`~/texmf`）不在 `TEXMFDBS` 里、不带 `!!` 前缀，走磁盘搜索，不受 ls-R 约束——这个环境改不改 `mktexlsr` 都不会失败。另一个同族实例是 #1043 的坏探针（见 `reference/coding-conventions.md:182-189`）：`\char_value_catcode:n` 加了 `\the` 前缀读出废数据，「实验有输出」被当成「实验有效」。
 **Source**: `llmdoc/memory/reflections/1048-1050-upstream-l3backend-pgf-baseline-drift.md`, `llmdoc/memory/reflections/1054-l3backend-defense-scope-and-kpse-lsr.md`, `llmdoc/memory/reflections/1043-halign-alignment-tab-in-boundary-args.md`, `llmdoc/memory/reflections/1067-ulem-brace-group-ecglue-shrink.md`
 
 **用于驳回他人 finding 时，举证责任更重（#1067）**: 同一条 blocking 被 bot 审查报了两轮。第一轮我用 `CJKecglue={0pt minus 1pt}` 实测「oracle／plain／braced 三者 badness 都是 37」，据此回复「经实测不成立」——那个写法没真正生效，是上面「装置无效」的又一个实例。第二轮 bot 给出 `CJKecglue={\hskip 0pt minus 1pt}` 才复现（直接输入 18、分组写法 1000000），finding 是对的。**接受一条错的 finding，代价是多改一点无害代码；驳回一条对的 finding，代价是缺陷留在仓库里，而且驳回理由会写进回复与提交信息、变成后来者信赖的「已验证」结论。** 所以实测结果与 finding 相反时，第一反应应当是「我的用例真的复现了对方描述的条件吗」（打印实际取到的值确认选项生效），而不是「对方错了」。
@@ -1009,7 +1009,7 @@ Curated cross-task rules distilled from archived memory.
 **Source**: `llmdoc/memory/reflections/1054-l3backend-defense-scope-and-kpse-lsr.md`
 
 ### 排查上游问题前先查本仓库 `llmdoc/` 是否已有根因记录
-**Rule**: 怀疑某个失败源于第三方宏包或上游机制时，先在本仓库 `llmdoc/architecture/` 与相关反思里搜索是否已经记录过同一类问题的根因链，再决定是否需要直接去读上游源码。本仓库对已知的上游问题通常已经做过一次调研并沉淀成文档；跳过这一步直接读上游源码，等于重新做一遍已经做过的工作，还可能在对外沟通中给出「根因未定位」这类不准确的中间结论。
+**Rule**: 怀疑某个失败源于第三方宏包或上游机制时，先在本仓库 `llmdoc/architecture/` 与相关反思里搜索是否已经记录过同一类问题的根因链，再决定是否需要直接去读上游源码。本仓库对已知的上游问题通常已经做过一次调研并写成文档；跳过这一步直接读上游源码，等于重新做一遍已经做过的工作，还可能在对外沟通中给出「根因未定位」这类不准确的中间结论。
 
 **适用范围不止于「排查」，同样适用于「写文档与写记忆」**：往个人或项目记忆文件（如 `CLAUDE.md`）写入某条规则之前，先查 `llmdoc/` 是否已有该内容，有则对齐而不是重写。否则新写的版本很可能比既有记录弱，还多出一处需要同步的副本。
 **Why**: #1048/#1050 排查 `cleveref02/03` 的 4 个 `.tlg` diff 时，第一版评论判定为「根因未定位」，走的是直接读上游 `latex2e-first-aid-for-external-files.ltx` 源码这条路；而 `llmdoc/architecture/cleveref-patch.md` 早就把根因链（LaTeX firstaid 的 `\firstaid@cref@updatelabeldata` 缺 appendix 特判、上游 `latex2e#2049` 明确不修）记录完整，直接查阅即可。#1054 是同一条规则换了对象的复发：把推送纪律写进 `CLAUDE.md` 时，llmdoc 里已有三份记录（`guides/push-and-pr-review-workflow.md`、`memory/decisions/repo-push-hook-discipline.md`、`reference/repo-git-conventions.md`），而新写的版本缺 `post-push: ✔ push succeeded` 这个明确判据、也缺 rc 75 的语义（CI 已过但存在未确认 review 活动或未解决 thread）。**第三个实例把对象从「文档」换成「代码实现」**：#1068 分析 `\selectfont` 重置用户 `kanjiskip` 时，第一版结论是「`auxiii` 分支缺少 `ctex_if_ccglue_touched:` 守卫，应当新写」，据此设计了两套在 kernel 层新增等价逻辑的方案；`grep -n "ctex_if_ccglue_touched"` 全仓一搜就能看到该守卫早已存在于 `ctex-engine.dtx` 的 engine 层（三引擎各有实现），只是被 docstrip 条件 `%<*pdftex|xetex>` 挡在 LuaTeX／upTeX 之外——真实修法是删两行守卫标记，不是新写代码。发现「某处缺少某个检查」时，先在全仓搜索该检查是否已在别处存在，再决定是调用既有实现还是新写一份；否则会得到两份语义重复、日后可能分叉的实现。

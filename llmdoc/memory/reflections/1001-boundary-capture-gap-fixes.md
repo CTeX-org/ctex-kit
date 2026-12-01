@@ -1,6 +1,6 @@
 ---
 name: 1001-boundary-capture-gap-fixes
-description: 记录 PR #1001 修复 #996、#998、#1000 时发现的问题，包括 pending 跨盒子泄漏、盒子可见内容判断、嵌套 marker 传递、管道掩盖退出码，以及测试驱动引用已删除变量
+description: '记录 PR #1001 修复 #996、#998、#1000 时发现的问题，包括 pending 跨盒子泄漏、盒子可见内容判断、嵌套 marker 传递、管道掩盖退出码，以及测试驱动引用已删除变量'
 metadata:
   type: feedback
 ---
@@ -11,7 +11,7 @@ metadata:
 
 分支 `fix-996-998-1000-boundary-capture` 在 #999 的 capture/register 框架上处理 #992 中剩余的三个问题：#996 为 Boundary→CJK 补上与 Boundary→Default 相同的源码空格检查，并阻止 pending 越过盒子分组；#998 处理 `\mbox{$x$}`、`\mbox{\vrule}` 等不触发 interchar 转换的内容；#1000 恢复 siunitx 单位命令左侧丢失的源码空格。
 
-实现与基线提交为 085f4f86、14336c4d、c8c803bf、a1df81ef。本地审查随后发现 `\mbox{中\mbox{$x$}}` 仍会保留错误的 CJK 末类别，19fedf48 补上了嵌套盒子之间的 marker 传递。
+实现与基线提交为 dd4c464e、aef70a1b、7a8c939a、167ca25b。本地审查随后发现 `\mbox{中\mbox{$x$}}` 仍会保留错误的 CJK 末类别，4ede327f 补上了嵌套盒子之间的 marker 传递。
 
 ## Expected vs Actual
 

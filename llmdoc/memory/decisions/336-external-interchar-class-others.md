@@ -1,6 +1,6 @@
 ---
 name: "336-external-interchar-class-others"
-description: "决策: #336 的 CJK URL 断行需求由既有 Others 兼容层覆盖；外部 class 在导言区结束前定义 Default transition 即可派生 CJK transitions，不新增通用字符类继承 API"
+description: "决策：#336 的 CJK URL 断行需求由既有 Others 兼容层覆盖；外部 class 在导言区结束前定义 Default transition 即可派生 CJK transitions，不新增通用字符类继承 API"
 metadata:
   type: decision
 ---

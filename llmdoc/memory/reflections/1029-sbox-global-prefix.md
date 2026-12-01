@@ -1,6 +1,6 @@
 ---
 name: 1029-sbox-global-prefix
-description: 记录 #1029 中 \sbox/\savebox 挂在 cmd/sbox/before 钩子上导致 \global 前缀被静默吃掉、algorithm2e ruled 标题消失的根因，以及把它缩到不含本包的五行 LaTeX 复现的过程
+description: '记录 #1029 中 \sbox/\savebox 挂在 cmd/sbox/before 钩子上导致 \global 前缀被静默吃掉、algorithm2e ruled 标题消失的根因，以及把它缩到不含本包的五行 LaTeX 复现的过程'
 metadata:
   type: feedback
 ---
@@ -51,7 +51,7 @@ algorithm2e 的触发路径：`\algocf@makecaption@ruled` 用 `\global\sbox\algo
 ## Missing Docs or Signals
 
 - 在本次修复之前，`xecjk-architecture.md` 只记录了 `\sbox` 的 suspend/resume 隔离机制本身，没有说明「命令本身就是一条赋值语句」这类命令为什么不能用通用 `AddToHook` 注册——这条约束不是 xeCJK 特有的，是 LaTeX 命令钩子机制的通用陷阱，值得作为一条独立的机制边界记录，而不是只出现在 `\sbox` 这一个具体案例的注释里。
-- `experiment/boundary-register` 面向专家用户开放了注册入口，但在这次修复之前没有提醒用户「如果你要注册自己的‘保存盒子’类命令（命令本身即赋值语句），通用注册会踩同一个坑」。本次已在 `xeCJK.dtx` 用户手册对应段落补了一句提醒，需要 recorder 同步到 `xecjk-architecture.md`（如果该文档以后要收录这类接口限制清单）。
+- `experiment/boundary-register` 面向专家用户开放了注册入口，但在这次修复之前没有提醒用户「如果你要注册自己的‘保存盒子’类命令（命令本身即赋值语句），通用注册会遇到同样的问题」。本次已在 `xeCJK.dtx` 用户手册对应段落补了一句提醒，需要 recorder 同步到 `xecjk-architecture.md`（如果该文档以后要收录这类接口限制清单）。
 - `build-and-test.md` 目前列出的 `boundary-register-api01/02` 等测试条目里没有 `\sbox` 这条注册策略专用适配器的入口，本次新增的 `boundary-sbox-global01` 尚未被主文档引用（仅在本反思和 CHANGELOG 中提及）。
 
 ## Promotion Candidates

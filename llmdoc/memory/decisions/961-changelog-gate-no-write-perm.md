@@ -11,7 +11,7 @@ zhnumber）的 `CHANGELOG.md`。核心问题：如何保证这批生成的 `CHAN
 
 1. **CI 在打 tag 时生成 CHANGELOG.md 并直接 commit** —— 需要 write 权限。
    Liam 否决："CI 不宜给 write 权限"。
-2. **退而提议 tag 前本地手跑生成再提交** —— 流程不闭环：`make tag` 只能在
+2. **退而提议 tag 前本地手动生成再提交** —— 流程不闭环：`make tag` 只能在
    master 上打 git tag，不能顺带改文件；而生成 `CHANGELOG.md` 属于内容
    改动，必须走分支 + PR 走查评审，两个动作的时机对不上。
 
@@ -51,6 +51,9 @@ UTF-16LE + CRLF，会让字节级 diff 检查必然失败）。生成 `CHANGELOG
 
 ## 未参与范围
 
+> **后续：** 下面是 #961 合入时的范围。xpinyin 已在 #1041 补写 `\changes` 并加入
+> `CHANGELOG_PKGS`，现在共 6 个包。
+
 `CJKpunct`/`jiazhu`/`xCJK2uni`/`xpinyin` 4 个含 dtx 的包目前没有写任何
 `\changes` 条目，不在 `CHANGELOG_PKGS` 范围内。补写 `\changes` 后只需把
 包名加入 `Makefile` 的 `CHANGELOG_PKGS` 一行（单一事实源，workflow 经
@@ -70,5 +73,5 @@ Liam 曾质疑"单纯罗列 `\changes` 是否是恰当的 CHANGELOG 形态"（vs
   `llmdoc/guides/release-workflow.md`「`scripts/extract-changes.py` 参数
   语义」小节
 - PR：#961（myhsia，生成脚本 `all` 模式 + CHANGELOG.md 初版），同分支
-  追加 commit c2919872（Liam，`check-changelog.yml` + `-o` 参数 +
+  追加 commit b8c85dac（Liam，`check-changelog.yml` + `-o` 参数 +
   Makefile + README）

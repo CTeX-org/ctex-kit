@@ -46,22 +46,21 @@ ctex 不是引擎级实现，而是代理层——它把底层排版能力委托
 | 支撑宏包 | `ctexsize.sty`, `ctexheading.sty`, `ctexpatch.sty`, `ctexhook.sty`, `ctexcap.sty` | 各自标签 |
 | 引擎定义 | `ctex-engine-{pdftex,xetex,luatex,uptex,aptex}.def` | `pdftex`, `xetex` 等 |
 | 字体集 | `ctex-fontset-{windows,mac,macnew,macold,ubuntu,fandol,adobe,founder,hanyi}.def` | `fontset,<name>` |
-| 方案 | `ctex-scheme-{plain,chinese}.def` + 类变体 | `scheme,<name>` |
+| 方案 | `ctex-scheme-{plain,chinese}.def` + 类变体 | `scheme,generic,<name>`；类变体为 `scheme,<class>,<name>` |
 | 标题 | `ctex-heading-{article,book,report,beamer}.def` | `heading,<class>` |
-| 后端配置 | `ctexbackend.cfg` | `config` |
+| 后端配置 | `ctexbackend.cfg` | `backend` |
 
 ## 分层加载架构
 
 ### 加载链
 
 ```
-ctexart.cls
+ctexart.cls                (与 ctex.sty 由同一份源码生成，不载入 ctex.sty)
   → 加载标准类 (article.cls)
-  → 加载 ctex.sty
-    → ctex-engine-*.def      (引擎检测与后端初始化)
-    → ctex-fontset-*.def     (OS/字体检测)
-    → ctex-scheme-*.def      (方案选择)
-    → ctex-heading-*.def     (标题定制)
+  → ctex-engine-*.def      (引擎后端初始化)
+  → 标题定制               (文档类内直接包含；ctex.sty 的 heading 选项与 ctexheading.sty 载入 ctex-heading-*.def)
+  → ctex-scheme-*.def      (方案选择)
+  → ctex-fontset-*.def     (OS/字体检测)
 ```
 
 这不是静态 `\input` 序列，而是由运行期选项和引擎检测驱动的条件加载。核心加载宏是 `\ctex_file_input:n`，提供安全的文件输入语义。
@@ -70,7 +69,7 @@ ctexart.cls
 
 1. **类包装层**：`ctexart.cls` 等先加载对应标准类，再附加中文配置层
 2. **引擎层**：第一个运行期分流点，决定底层字体设定与字符边界机制
-3. **字体集层**：把"中文主字体/无衬线/等宽"落实到具体操作系统字体名
+3. **字体集层**：把“中文主字体/无衬线/等宽”落实到具体操作系统字体名
 4. **方案层**：组织 plain/chinese 等文档样式的参数默认值
 5. **标题层**：为章节编号和题头格式做最终类级定制
 
@@ -102,13 +101,13 @@ section .meta:nn = { ctex / section } { #1 }
 
 ### 核心不变量
 
-ctex 不用一套底层实现覆盖所有引擎，而是把统一接口建立在多后端适配之上。引擎检测使用 `\sys_if_engine_pdftex:TF`、`\sys_if_engine_uptex:TF` 等 expl3 原语。
+ctex 不用一套底层实现覆盖所有引擎，而是把统一接口建立在多后端适配之上。引擎检测使用 `\sys_if_engine_pdftex:TF`、`\sys_if_engine_uptex:TF` 等 expl3 条件函数。
 
 ### LuaTeX 路线的特殊约束
 
-ctex 通过 `\@namedef{ver@ltj-latex.sty}{}` 主动屏蔽 `ltj-latex`，避免与 ctex 在 LaTeX 层重复接管同一批接口。
+ctex 通过 `\ctex_disable_package:n { ltj-latex }` 主动屏蔽 `ltj-latex`，避免与 ctex 在 LaTeX 层重复接管同一批接口。
 
-**副作用**：`ltj-latex` 被屏蔽时，`lltjcore.sty` 也一起缺席。后者携带对 LaTeX 原生命令的兼容补丁（如 `\verb` 的 `\null` → `\vadjust{}` 修正）。自 v2.5.12 起，ctex 在 LuaTeX 引擎适配中显式移植了 `lltjcore` 的关键补丁。
+**副作用**：`ltj-latex` 被屏蔽时，`lltjcore.sty` 也一起缺席。后者携带对 LaTeX 原生命令的兼容补丁（如 `\verb` 的 `\null` → `\vadjust{}` 修正）。自 v2.6.0 起，ctex 在 LuaTeX 引擎适配中显式移植了 `lltjcore` 的关键补丁。
 
 ### LuaTeX 下中文字体的默认选项（#1130）
 
@@ -136,7 +135,7 @@ fontspec 对同名选项以后出现的为准，所以用户在第 2、3 层写�
 
 传统 `CJKfntef` 会载入 `CJK.sty`，其字体族协议与 ctex 的 LuaTeX-ja 后端冲突，会使 `\setCJKmainfont` 的结果依赖加载顺序。`ctex/ctex-engine.dtx:878` 因而在 `\RequirePackage{luatexja}` 前处理两种状态：包已加载则 critical 中止，包未加载则通过 `\@@_disable_package_aux:nnnn` 注册禁载 warning，并推荐 `lua-ul`。
 
-这不是所有 Unicode 引擎共享的禁令。XeTeX 下 `xeCJK/xeCJK.dtx:1896` 会把同名请求替换成兼容的 `xeCJKfntef`；LuaTeX 的 `lua-ul` API 不同，不能采用同样的透明替换。兼容策略以“实际后端协议和 API 是否同构”为准，而不是以宏包名字是否相同为准。
+这不是所有 Unicode 引擎共享的禁令。XeTeX 下 `xeCJK/xeCJK.dtx:2212` 会把同名请求替换成兼容的 `xeCJKfntef`；LuaTeX 的 `lua-ul` API 不同，不能采用同样的透明替换。兼容策略以“实际后端协议和 API 是否同构”为准，而不是以宏包名字是否相同为准。
 
 ### pdfTeX 路线的 UTF-8 字符处理
 
@@ -168,13 +167,13 @@ pdfTeX 下 ctex 通过 CJK 宏包处理中文字符。UTF-8 编码的多字节�
 
 `fontset=mac` 在运行时路由到 `macnew` 或 `macold`：
 
-- 快速路径：检查 `/System/Library/Fonts/Menlo.ttc`
+- 快速路径：检查 `/System/Library/Fonts/PingFang.ttc`
 - 后备路径：读取 `SystemVersion.plist` 主版本号
 - `macnew` 内部还按引擎二次分支：XeTeX 用 `\fontspec_font_if_exist:nTF`，LuaTeX 用 Lua 扫描 AssetData 目录
 
 ### 引擎分支宏
 
-`\ctex_fontset_case:nnn` 在字体集文件内提供三路引擎分支（XeTeX/LuaTeX/其他）。
+`\ctex_fontset_case:nnn` 在字体集文件内提供三路引擎分支（pdfTeX／upTeX／XeTeX 与 LuaTeX）；`\ctex_fontset_case:nnnn` 再把 pdfTeX 按输出 PDF 还是 DVI 分成两路。
 
 ### ubuntu 字库仿宋 fallback
 
@@ -204,7 +203,7 @@ pdfTeX 下 ctex 通过 CJK 宏包处理中文字符。UTF-8 编码的多字节�
 
 #### `letterpress` 的语义边界（#871 文档勘误）
 
-`letterpress` 仅是历史上多种金属活字字号约定中**一种**严格倍数体系（初号/二号/五号/七号 ×2 等比；一号/四号 ×2；三号/六号/八号 ×2），并**不是**唯一定义。`ctex.dtx` 的字号映射表（标准字号 ↔ 字号名）与中文字号表附近的说明文档都明确提示：默认 `word` 字号与 `letterpress` 字号在「初号/二号/五号/七号」六个尺寸上数值不同，用户切换字号体系时这些字号会变化。该提示通过 #871 的文档补丁加入，对应 `ctex.dtx` `\changes` v2.6.0 2026/06/23。
+`letterpress` 仅是历史上多种金属活字字号约定中**一种**严格倍数体系（初号/二号/五号/七号 ×2 等比；一号/四号 ×2；三号/六号/八号 ×2），并**不是**唯一定义。`ctex.dtx` 的字号映射表（标准字号 ↔ 字号名）与中文字号表附近的说明文档都明确提示：默认 `word` 字号与 `letterpress` 字号在「一号/二号/六号/小六/七号/八号」六个字号上数值不同，用户切换字号体系时这些字号会变化。该提示通过 #871 的文档补丁加入，对应 `ctex/ctex-kernel.dtx` 的 `\changes`（v2.6.0，2026/06/23）。
 
 ### 冻结语义
 
@@ -318,7 +317,7 @@ SJTUBeamer 等下游对 `\CTEX@...` 私有变量的直接访问，而不让 ctex
 竖直模式下保存并恢复 `\prevdepth`，就地放置时输出例程也不改主竖直列表的 `\prevdepth`。于是紧跟
 标题、就地放置的 `[h]` 浮动体之后的第一行仍不加行间胶，与浮动体的距离比 `fixskip=false` 少一段行间胶。
 
-v2.6.6 的修法（`1ab213e4`）：
+v2.6.6 的修法（`777fb492`）：
 
 - `\CTEX@fixheadingskip` 记下当时的 `\prevdepth` 和 `\@afterheading` 的执行次数，并置全局标记；
   `\CTEX@setheadingskip` 清除标记。
@@ -338,7 +337,7 @@ v2.6.6 的修法（`1ab213e4`）：
 而且都不清 `@nobreak`。`titlesec` 接管的标题不经过 `\CTEX@setheadingskip`，不会清除标记。LaTeX 的
 `\addpenalty` 等代码直接比较 `\prevdepth = -1000pt`，所以也不能换成 ctex 私有的值。ctex 标题先
 调用 `\CTEX@fixheadingskip`，再调用 `\@afterheading`，因此紧跟 ctex 标题时次数差为 1，中间隔着别的
-标题时大于 1。只凭全局标记、`@nobreak` 和 -1000pt 判断的第一版（`5c35e236`）在 `ctexbook` +
+标题时大于 1。只凭全局标记、`@nobreak` 和 -1000pt 判断的第一版（`97d22270`）在 `ctexbook` +
 `titlesec` 下相对 v2.6.5 回退。
 
 已知限制见 `llmdoc/memory/doc-gaps.md`“fixskip”两节：标题后直接 `\nointerlineskip`，或 `\hrule`
@@ -406,7 +405,7 @@ ctex 使用 `experiment/` 命名空间暴露尚未在所有引擎间拥有完全
 | 接口 | 说明 |
 |------|------|
 | `experiment/font-size-system` | 字号数据源选择 |
-| `experiment/CJKecglue` | 统一跨引擎 CJKecglue：XeTeX→xeCJK CJKecglue，LuaTeX/upTeX→xkanjiskip，pdfTeX→warning |
+| `experiment/CJKecglue` | 统一跨引擎 CJKecglue：XeTeX→xeCJK CJKecglue，LuaTeX/upTeX/ApTeX→xkanjiskip，pdfTeX→warning |
 | `experiment/halfright-prebreakpenalty` | xeCJK 专属：HalfRight 类行首禁则 |
 
 ### 设计哲学

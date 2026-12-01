@@ -1,6 +1,6 @@
 ---
 name: 910-verb-null-hbox-drain
-description: 反思 xeCJK #910 中 \verb 入口 \null 0×0 hbox 遮蔽 marker，drain 模式与 #880 同型但需要专用 _verb 版本保留 last_node_tl 以避免破坏 ctex 模式下 verb 内 CJK 字体与外部 CJK 之间的 CJKglue
+description: '反思 xeCJK #910 中 \verb 入口 \null 0×0 hbox 遮蔽 marker，drain 模式与 #880 同型但需要专用 _verb 版本保留 last_node_tl 以避免破坏 ctex 模式下 verb 内 CJK 字体与外部 CJK 之间的 CJKglue'
 metadata:
   type: feedback
 ---
@@ -11,7 +11,7 @@ metadata:
 
 修复 xeCJK issue #910：l3doc 的 `\verb|...|` 与 shortvrb 的 `|...|` 之前 `\CJKecglue` 丢失，例如 `啊啊 \verb|\begin{document}| 啊啊` 中 `啊` 与 `\verb` 之间的中西文边界间距不出现。同 issue 还涉及 `\meta` 的尾部空格异常，按用户决策本次只处理 `\verb` / shortvrb，`\meta` 另起 follow-up。
 
-实现为 `xeCJK.dtx` 中新增 `\@@_patch_verb:` 段（commit `d6e28be1` → `d0cf09a1` 版本号 → `32553705` 改用 `_verb` 专用 drain），新增回归测试 `xeCJK/testfiles/verb-ecglue01.lvt`。`make check-ctex` 4 engine × 3 config 全绿，xeCJK `l3build check` 86/86 PASS。
+实现为 `xeCJK.dtx` 中新增 `\@@_patch_verb:` 段（commit `e8813a91` → `4abc40cf` 版本号 → `32553705` 改用 `_verb` 专用 drain），新增回归测试 `xeCJK/testfiles/verb-ecglue01.lvt`。`make check-ctex` 4 engine × 3 config 全绿，xeCJK `l3build check` 86/86 PASS。
 
 ## Expected vs Actual
 
@@ -21,10 +21,10 @@ metadata:
 
 ## What Went Wrong
 
-1. **混淆 drain 通用版与 verb 适用版的语义差异**。`\@@_drain_ecglue:` (#880) 的 else 分支 `\tl_gclear:N \g_@@_last_node_tl` 是给"math 模式吃掉 marker、tl 与节点状态不一致"的场景做防御，目的是不让 tl 残留误导下游 `\@@_recover_glue_whatsit:` default 分支。但 `\verb` 不进 math 模式，入口前 `\g_@@_last_node_tl` 是合法状态，**主动 clear 会破坏 ctex 模式下 verb 内 CJK 字体延续到外部 CJK 字体走 CJK→CJK interchar 路径所需要的 tl 状态**。
+1. **混淆 drain 通用版与 verb 适用版的语义差异**。`\@@_drain_ecglue:`（#880）的 else 分支 `\tl_gclear:N \g_@@_last_node_tl` 是给"math 模式吃掉 marker、tl 与节点状态不一致"的场景做防御，目的是不让 tl 残留误导下游 `\@@_recover_glue_whatsit:` default 分支。但 `\verb` 不进 math 模式，入口前 `\g_@@_last_node_tl` 是合法状态，**主动 clear 会破坏 ctex 模式下 verb 内 CJK 字体延续到外部 CJK 字体走 CJK→CJK interchar 路径所需要的 tl 状态**。
 2. **过度相信「hbox 同型，修复方式就同型」**。结构上 `\null` 与 `\HD@target` 都是 0×0 hbox 遮蔽 marker，但 `\HD@target` 是普通调用方控制序列（patch 后可以 wrap save/replay），`\verb` 是分隔符扫描宏（patch 后只能在原命令前下文做事）。**遮蔽节点类型决定修复点**，但**调用方控制序列的语义（参数读取模式）**决定 fixed-point patch 是 save/replay 还是 drain。
 3. **错用 expl3 条件变体**。中间一次把 patch 改成 `\xeCJK_if_last_node:T { ... }`——这个变体没定义，**TF 才是定义版本**。报错信息散在 `.log` 中，没看错误就直接 `l3build check` 跑，导致 `verb-ecglue01` 和 `verb01` 同时报 `Undefined control sequence`，差点回退整个修复。诊断时间被这条假阳性消耗了 20+ 分钟，应该先 `\show \verb` 看 patch 是否生效。
-4. **`\verb` 的回归测试位置陷阱再次踩中**。第一稿测试把 `\verb|X|` 放在 `\TEST{ ... }{...}` 第二参数里，LaTeX 立刻报 `\verb illegal in argument`——这是 [[556-verb-xkanjiskip-lltjcore]] 已经记录过的陷阱（"`\verb` 不能直接放进宏参数"），但写测试时没翻反思就重复犯错。
+4. **`\verb` 的回归测试位置陷阱再次遇到**。第一稿测试把 `\verb|X|` 放在 `\TEST{ ... }{...}` 第二参数里，LaTeX 立刻报 `\verb illegal in argument`——这是 [[556-verb-xkanjiskip-lltjcore]] 已经记录过的陷阱（"`\verb` 不能直接放进宏参数"），但写测试时没翻反思就重复犯错。
 
 ## Root Cause
 
@@ -46,9 +46,9 @@ metadata:
 
   | 调用方语义 | 例子 | 可用模式 |
   |---|---|---|
-  | 普通无参/受参控制序列（patch 体可 wrap） | `\HD@target` (#873)、`\set@color` (#807/#831)、`\Hy@BeginAnnot` (#809/#810) | save/replay 或 drain |
-  | 分隔符扫描宏（patch 体只能在原命令前下文） | `\verb` (#910)、`\Url@FormatString` (#880) | **仅 drain** |
-  | math 模式吃掉 marker | `\Url@FormatString` (#880)、`\__codedoc_meta_original:n`（拟 #910 后续） | **仅 drain** |
+  | 普通无参/受参控制序列（patch 体可 wrap） | `\HD@target`（#873）、`\set@color`（#807/#831）、`\Hy@BeginAnnot`（#809/#810） | save/replay 或 drain |
+  | 分隔符扫描宏（patch 体只能在原命令前下文） | `\verb`（#910）、`\Url@FormatString`（#880） | **仅 drain** |
+  | math 模式吃掉 marker | `\Url@FormatString`（#880）、`\__codedoc_meta_original:n`（拟 #910 后续） | **仅 drain** |
 
   即：遮蔽节点类型决定了 `\@@_check_for_glue:` 探测失败的根因，调用方语义决定了能在哪个时机注入修复。
 
@@ -72,7 +72,7 @@ metadata:
 
 ## 相关引用
 
-- 实现位置：`xeCJK/xeCJK.dtx` 中 `\@@_drain_ecglue_verb:` / `\@@_patch_verb:` 段（commits `d6e28be1` 主修复 + `d0cf09a1` 版本号 + `32553705` 专用 drain）。
+- 实现位置：`xeCJK/xeCJK.dtx` 中 `\@@_drain_ecglue_verb:` / `\@@_patch_verb:` 段（commits `e8813a91` 主修复 + `4abc40cf` 版本号 + `32553705` 专用 drain）。
 - 回归测试：`xeCJK/testfiles/verb-ecglue01.lvt` / `.tlg`。
 - 同方向对照反思：[[873-880-meta-url-hbox-math-boundary]]（hbox / math 遮蔽两类）、[[556-verb-xkanjiskip-lltjcore]]（ctex luatex 下 `\verb` 同源问题与测试参数禁忌）。
 - 决策记录：[[../decisions/873-880-fixed-point-vs-default-narrowing]]（"修复位置由被遮蔽的节点类型决定"，本轮补一个隐藏维度——调用方扫描语义）。

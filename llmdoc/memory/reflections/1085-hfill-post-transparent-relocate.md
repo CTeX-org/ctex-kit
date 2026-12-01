@@ -1,6 +1,6 @@
 ---
 name: 1085-hfill-post-transparent-relocate
-description: 记录 #1085 修复 xeCJK post-transparent 边界恢复把 \hfill 无限阶填充 glue 误当候选搬运、致使 \null 排到 fill 之前破坏居中的问题；核心教训是陈旧构建产物 xeCJK.sty 导致方向性误判、复用带守卫函数未重验新调用点前置条件、\par 自身 \unskip 污染诊断需用 \hbox to 隔离、测试注释没实测就写具体，以及自动分析根因方向对但代码定位错
+description: '记录 #1085 修复 xeCJK post-transparent 边界恢复把 \hfill 无限阶填充 glue 误当候选搬运、致使 \null 排到 fill 之前破坏居中的问题；核心教训是陈旧构建产物 xeCJK.sty 导致方向性误判、复用带守卫函数未重验新调用点前置条件、\par 自身 \unskip 污染诊断需用 \hbox to 隔离、测试注释没实测就写具体，以及自动分析根因方向对但代码定位错'
 metadata:
   type: feedback
 ---

@@ -1,6 +1,6 @@
 ---
 name: 1092-siunitx-range-auto-stream
-description: 记录 #1092 修复 siunitx 区间、列表等命令左侧缺 \CJKecglue 时，第一版固定 Default 首尾被审查推翻、改为 auto stream 加 \siunitx_print_math:n 补报的过程，以及命令清单、可配置首尾、逐项回退比较和缺字用例四条教训
+description: '记录 #1092 修复 siunitx 区间、列表等命令左侧缺 \CJKecglue 时，第一版固定 Default 首尾被审查推翻、改为 auto stream 加 \siunitx_print_math:n 补报的过程，以及命令清单、可配置首尾、逐项回退比较和缺字用例四条教训'
 metadata:
   type: feedback
 ---
@@ -13,8 +13,8 @@ metadata:
 
 根因与 #1000 相同：siunitx 在宏内部进入数学模式。源码直接写 `中$30$` 时，xeCJK 在 CJK→Boundary 处向后查看到 `$`，在 `\mathon` 之前补 `\CJKecglue`；汉字后面是宏时，只留下一对 kern 标记，随后宏内部的 `\mathon` 盖住了这对标记。每个 siunitx 排版命令都是独立的顶层入口，不经过 `\qty` 等命令的 cmd hook，所以要逐个注册。
 
-- 第一版 `ee4d5112`：把 17 个命令都注册为固定 Default 首尾的 `stream`。
-- 第二版 `f83102bc`（审查方给出原型，已采纳；另有 `a3d2dc61` 只调整 `\changes` 的断行）：17 个命令改为 `auto` stream，并包装 siunitx 公开函数 `\siunitx_print_math:n`：不在数学模式时，先调用 `\@@_boundary_capture_class:n { default }`，再调用原函数。数学段不触发 interchar 转换，需要补报 Default；文本段由 interchar 转换报告实际类别。siunitx v2（`[=v2]`）没有这个函数，用 `\cs_if_exist:NT` 跳过；v2 直接写 `$...$`，由公式边界处理报告类别，实测结果正确。
+- 第一版 `20b342c1`：把 17 个命令都注册为固定 Default 首尾的 `stream`。
+- 第二版 `f05ab3c7`（审查方给出原型，已采纳；另有 `c7ca7451` 只调整 `\changes` 的断行）：17 个命令改为 `auto` stream，并包装 siunitx 公开函数 `\siunitx_print_math:n`：不在数学模式时，先调用 `\@@_boundary_capture_class:n { default }`，再调用原函数。数学段不触发 interchar 转换，需要补报 Default；文本段由 interchar 转换报告实际类别。siunitx v2（`[=v2]`）没有这个函数，用 `\cs_if_exist:NT` 跳过；v2 直接写 `$...$`，由公式边界处理报告类别，实测结果正确。
 
 ## Expected vs Actual
 
@@ -42,7 +42,7 @@ metadata:
 - 没有一条明文规则要求在选择 `stream` 的固定首尾模式之前，先确认输出首尾不可配置。`xecjk-architecture.md` 兼容补丁表里 siunitx 那一行写的是“固定 Default 首尾”，容易被当成可以照搬的先例。
 - 没有说明给第三方宏包注册命令时，应按上游的公开命令清单逐个核对（例如 grep `siunitx.sty` 中的 `\NewDocumentCommand`）。
 - 文本 oracle 与公式 oracle 的差别没有记录：`xCJKecglue=false` 且命令两侧有源码空格时，已注册命令两端报告了固定类别，源码空格会变成 `\CJKecglue`，结果与裸写 `$5$` 不同。所以 product、complex、ang 用首尾字符相同的文本作为 oracle。
-- 维护者决定没有落到稳定文档：issue 中提供的、用户自己注册这些命令的规避写法，升级后会因为 `boundary-register-conflict` 报错。保持报错，只在 `\changes` 和 CHANGELOG 中写明需要删去这些注册。
+- 维护者的决定没有写进稳定文档：issue 中提供的、用户自己注册这些命令的规避写法，升级后会因为 `boundary-register-conflict` 报错。保持报错，只在 `\changes` 和 CHANGELOG 中写明需要删去这些注册。
 - 已知遗留没有登记：输出为空时（`\numlist{}`、`\ang{;;}`、`\unit{}`），只有“汉字 空格 命令 空格 汉字”这一种写法出错，多出两枚 `\CJKecglue`（默认间距下 6.66pt），而直接输入是两个汉字直接相接。原因是命令内部没有字符，入口与出口各补一次。与 master 相比，`\unit{}` 是改进（master 上四种空格组合都错）；`\numlist{}` 与 `\ang{;;}` 是变差（master 上只在 `xCJKecglue=false` 时差一枚）。复核时审查方指出了这一点，第一次登记时误写成“与 `\unit{}` 的既有行为相同”。
 
 ## Promotion Candidates

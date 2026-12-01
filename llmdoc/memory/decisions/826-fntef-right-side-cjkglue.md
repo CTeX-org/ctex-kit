@@ -1,4 +1,4 @@
-# 决策: #826 xeCJKfntef 右侧 CJKglue 恢复
+# 决策：#826 xeCJKfntef 右侧 CJKglue 恢复
 
 > **状态：已由 #992 / PR #999 替代。** 本文记录旧 fntef pending/filter
 > 算法的历史理由；当前实现由 `stream-ulem` 观察实际首尾类别，以统一
@@ -39,7 +39,7 @@ xeCJKfntef 的内容在 ulem 的 hbox 中排版，不在主 hlist 上。当 hbox
 - **用 boolean flag 控制 `\l_@@_last_skip` 赋值**：`\g_@@_ulem_pending_bool` 确保只有已知会产生多余 inter-word glue 的场景才保存 `\lastskip`，防止对 `\l_@@_last_skip` 的状态污染影响后续正常 glue 路径
 - **`\g_@@_ulem_pending_bool` 的三个 set 点**：
   1. `\@@_ulem_group_end:n`：fntef 的 ulem hbox 关闭时全局置真（覆盖 `\CJKsout`、`\CJKunderline` 等）
-  2. `\@@_under_symbol_auxii:nnnnnn`：着重号独立模式（`\CJKunderdot`、`\CJKunderdbldot`）不走 ulem group，末尾单独设置（commit `61242df8`）
+  2. `\@@_under_symbol_auxii:nnnnnn`：着重号独立模式（`\CJKunderdot`、`\CJKunderdbldot`）不走 ulem group，末尾单独设置（commit `91b78b14`）
   3. `\xeCJK_CJK_and_Boundary:w`：CJK→Boundary handler 中当 peek token 是 catcode 2（显式 `}`）时设置（归属 #831）
 - **只处理 finite glue**：排除 listings 等插入的 fil 级 glue，避免破坏其列对齐
 - **glueshrink 检查排除 `\quad`**：`\quad` 等无 shrink component 的显式空距不应被移除并替换为 CJKglue；只有带 shrink 的 inter-word space 才是意外 glue

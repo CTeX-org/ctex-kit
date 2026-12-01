@@ -1,18 +1,18 @@
 ---
 name: weekly-issue-heredoc-indent
-description: 记 test.yml 定时失败自动开 issue 时 GitHub Actions run 块 heredoc 的两个缩进坑（YAML 剥基准缩进、sed 会误伤 diff 深缩进），以及没实测就写反向注释两次
+description: 记 test.yml 定时失败自动开 issue 时 GitHub Actions run 块 heredoc 的两个缩进问题（YAML 剥基准缩进、sed 会误伤 diff 深缩进），以及没实测就写反向注释两次
 metadata:
   type: feedback
 ---
 
-# 反思：给 test.yml 加定时失败自动开 issue 时的两个 heredoc 缩进坑
+# 反思：给 test.yml 加定时失败自动开 issue 时的两个 heredoc 缩进问题
 
 ## 任务
 
 给 `.github/workflows/test.yml` 加 `file-issue-on-schedule-failure` job：定时任务失败时用
 `gh issue create --body "$BODY"` 开 issue，`$BODY` 是含失败包清单、diff 正文、排查入口的多行
-markdown，用 `cat <<EOF ... EOF` 构造。功能本身顺利实现（提交 `5f5591fb`），本反思只记录构造
-heredoc 时踩的两个缩进陷阱，以及在没实测前把注释写成与实际相反的两次错误。
+markdown，用 `cat <<EOF ... EOF` 构造。功能本身顺利实现（提交 `3bfaabfd`），本反思只记录构造
+heredoc 时遇到的两个缩进陷阱，以及在没实测前把注释写成与实际相反的两次错误。
 
 ## 预期与实际
 
@@ -34,7 +34,7 @@ workflow 里 `run:` 脚本整体在 YAML 源码中缩进 10 空格。YAML 的 `|
   （≥4 空格缩进在 GFM 里会变成代码块）。
 
 正确做法：heredoc 内容行（含列表续行）都顶着基准缩进写，与其他内容行同级，YAML 剥基准后正好
-顶格进入 body。验证方法必须是`python3 -c "import yaml; ..."` 解析出 `run:` 脚本的真实文本，
+顶格进入 body。验证方法必须是 `python3 -c "import yaml; ..."` 解析出 `run:` 脚本的真实文本，
 逐行看 `repr()`，确认剥基准后的实际缩进——不能靠肉眼看 YAML 源，因为源里的缩进和 shell 实际
 收到的文本不是一回事。
 
@@ -74,7 +74,7 @@ body 的 `.diff` 正文里，LaTeX 节点 diff 行（如 `.....\special{pdf:...}
 
 `llmdoc/reference/build-and-test.md` 与仓库里其他 CI 相关文档此前没有记录「YAML 块标量剥
 基准缩进」这条通用行为——此前的 workflow 改动大多是纯 shell 逻辑或简单字符串拼接，没有涉及
-多行 heredoc，所以这个坑第一次在本仓的 CI 编写里出现。验证 workflow shell 逻辑此前的通用方法
+多行 heredoc，所以这个问题第一次在本仓的 CI 编写里出现。验证 workflow shell 逻辑此前的通用方法
 （本仓已有：提取 `run:` 文本喂 bash 实跑）没有专门强调「YAML 解析」这一步对缩进语义的必要性，
 容易被简化成「跑一下看报错」而漏掉缩进这种不报错、只在渲染时才显现的问题。
 
@@ -109,7 +109,7 @@ body 的 `.diff` 正文里，LaTeX 节点 diff 行（如 `.....\special{pdf:...}
 ## 相关
 
 - 实现：`.github/workflows/test.yml` 的 `file-issue-on-schedule-failure` job（提交
-  `5f5591fb`）。
+  `3bfaabfd`）。
 - 文档：`llmdoc/reference/build-and-test.md` 「定时失败自动开 Issue 哨兵」一节。
 
 ## 追加：PR #1087 code review 阶段暴露的两个边界问题（离线验证只测了正常输入）

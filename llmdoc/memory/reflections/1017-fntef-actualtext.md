@@ -1,6 +1,6 @@
 ---
 name: 1017-fntef-actualtext
-description: 记录 #1017 隔离 xeCJKfntef 装饰内容的 PDF 文本语义时，对空 ActualText、tagging 暂停、文本与视觉双重验证及 CI 依赖闭环的认识
+description: '记录 #1017 隔离 xeCJKfntef 装饰内容的 PDF 文本语义时，对空 ActualText、tagging 暂停、文本与视觉双重验证及 CI 依赖闭环的认识'
 type: reflection
 ---
 
@@ -145,5 +145,5 @@ CI 安装清单、离线检查和稳定文档中。只修改最先看到的文�
 - 既有知识：[[../../architecture/xecjk-architecture.md]]、
   [[../../reference/build-and-test.md]]、[[465-fntef-font-state-and-underdot-space.md]]、
   [[826-fntef-boolean-flag-iteration.md]]。
-- 审查范围：`b22206eee90b3181fce822d650f3976d2b643daa..db80727ddd3804ccc7db60c6febe315209cc39b8`；
+- 审查范围：`b22206eee90b3181fce822d650f3976d2b643daa..82e758e95850bcd36536299c4d03de6899ce771e`；
   首轮、两次增量、最终全范围审查和终局收据保存在 `.code-review/`。

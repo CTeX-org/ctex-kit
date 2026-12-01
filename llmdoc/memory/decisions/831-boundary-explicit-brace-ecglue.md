@@ -1,4 +1,4 @@
-# 决策: #831 显式 } / \mbox / \textcolor 右侧多余 inter-word glue
+# 决策：#831 显式 } / \mbox / \textcolor 右侧多余 inter-word glue
 
 > **状态：已由 #992 / PR #999 吸收。** 显式 `}` 继续通过基础恢复链发布
 > source-space pending；`\mbox` 改用 box 注册，color/xcolor 改用
@@ -70,7 +70,7 @@ xeCJK 原来只补丁了 `\set@color`（颜色推入），未补丁 `\reset@colo
 ## 测试覆盖
 
 - `xeCJK/testfiles/boundary-space02.lvt/.tlg`：覆盖显式分组、`\ ` 不误触发场景
-- `xeCJK/testfiles/thuthesis.lvt/.tlg`：覆盖 `\mbox` 和 `\textcolor` 场景
+- `ctex/test/testfiles-contrib/thuthesis.lvt/.tlg`：覆盖 `\mbox` 和 `\textcolor` 场景
 
 ## 归属
 

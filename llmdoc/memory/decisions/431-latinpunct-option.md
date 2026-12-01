@@ -1,6 +1,6 @@
 ---
 name: "431-latinpunct-option"
-description: "决策: #389/#431 新增 LatinPunct 选项让共用码位标点（弯引号/间隔号/省略号）可切换为西文字体输出——归入 Half* 而非 Default; 排除破折号保持与 PoZheHaoLigature 正交; 状态记录改用局部 boolean 并回溯修正 PoZheHaoLigature 同类作用域问题"
+description: "决策：#389/#431 新增 LatinPunct 选项让共用码位标点（弯引号/间隔号/省略号）可切换为西文字体输出——归入 Half* 而非 Default；排除破折号保持与 PoZheHaoLigature 正交；状态记录改用局部 boolean 并回溯修正 PoZheHaoLigature 同类作用域问题"
 metadata:
   type: decision
 ---
@@ -9,11 +9,11 @@ metadata:
 
 ## 背景
 
-部分 Unicode 码位中西文共用：弯引号 U+2018/U+2019/U+201C/U+201D、间隔号 U+00B7、省略号 U+2025/U+2026/U+2027。xeCJK 默认把它们归入全角标点类，用 CJK 字体输出全角字形。这在以西文为主的文档中会造成问题：输入法/编辑器的 smart quotes 默认产生这些码位，夹在英文单词内部的撇号（如 `Children's` 中的 U+2019）被排成突兀的全角形式，用户极易在不知情的情况下踩坑（Issue #431）。Issue #389 中 `RuixiZhang42` 提出了 `\xeCJKUseLatinPunct` switch 原型，本次基于该原型正式实现为 `xeCJKsetup` 选项。
+部分 Unicode 码位中西文共用：弯引号 U+2018/U+2019/U+201C/U+201D、间隔号 U+00B7、省略号 U+2025/U+2026/U+2027。xeCJK 默认把它们归入全角标点类，用 CJK 字体输出全角字形。这在以西文为主的文档中会造成问题：输入法/编辑器的 smart quotes 默认产生这些码位，夹在英文单词内部的撇号（如 `Children's` 中的 U+2019）被排成突兀的全角形式，用户极易在不知情的情况下遇到这个问题（Issue #431）。Issue #389 中 `RuixiZhang42` 提出了 `\xeCJKUseLatinPunct` switch 原型，本次基于该原型正式实现为 `xeCJKsetup` 选项。
 
 ## 决策 1：新增 `LatinPunct` 选项，归入 `Half*` 类而非 `Default` 类
 
-`\xeCJKsetup{LatinPunct}`：`true`（默认）把 U+2018/U+201C 归入 `HalfLeft`、U+00B7/U+2019/U+201D/U+2025/U+2026/U+2027 归入 `HalfRight`；`false` 恢复 `FullLeft`/`FullRight`。
+`\xeCJKsetup{LatinPunct}`：`true`（键不带值时取此值）把 U+2018/U+201C 归入 `HalfLeft`、U+00B7/U+2019/U+201D/U+2025/U+2026/U+2027 归入 `HalfRight`；`false` 恢复 `FullLeft`/`FullRight`。
 
 **备选方案**：归入 `Default`（编号 0，最泛化的西文类）。
 
@@ -40,11 +40,11 @@ metadata:
 ## 影响范围
 
 - `\xeCJKResetPunctClass` 的公开行为不变（仍然重放两个选项的当前状态），但内部依赖的布尔变量名从 `\g_@@_pozhehao_ligature_bool` 改为 `\l_@@_pozhehao_ligature_bool`——这是私有实现细节变更，不影响任何公开接口，无需用户侧适配。
-- `llmdoc/memory/decisions/811-halfright-prebreakpenalty.md` 中"`HalfRight` 类固定包含 13 个字符"的历史描述已过时（`LatinPunct` 默认 true 会追加 6 个共用码位标点），已在该决策文档中补充更新说明。
+- `llmdoc/memory/decisions/811-halfright-prebreakpenalty.md` 中"`HalfRight` 类固定包含 13 个字符"的历史描述已过时（`LatinPunct=true` 时会追加 6 个共用码位标点），已在该决策文档中补充更新说明。
 
 ## 归属与关联
 
-- 实现：`xeCJK/xeCJK.dtx`（`LatinPunct` 选项、`\l_@@_latin_punct_bool`、`\l_@@_pozhehao_ligature_bool`、`\xeCJKResetPunctClass`），commit `d4125106`，分支 `issue-431-shared-quotes`。
+- 实现：`xeCJK/xeCJK.dtx`（`LatinPunct` 选项、`\l_@@_latin_punct_bool`、`\l_@@_pozhehao_ligature_bool`、`\xeCJKResetPunctClass`），commit `3ae13332`，分支 `issue-431-shared-quotes`。
 - 回归测试：`xeCJK/testfiles/latinpunct01.lvt`（6 组：默认全角类断言、切换后类断言+盒子宽度实测、分组局部性、`\xeCJKResetPunctClass` 保持、关闭恢复、破折号不受影响）。xeCJK 92/92、ctex 181/181 全量通过。
 - 架构文档：`llmdoc/architecture/xecjk-architecture.md` 标点压缩系统一节新增 "LatinPunct 选项" 小节（含影子布尔作用域一致性教训）；字符分类体系表补充动态成员说明。
 - 关联决策：[[382-dash-width-and-ligature-opt-in]]（`PoZheHaoLigature` 正交关系与零注入字符类模式先例）、[[811-halfright-prebreakpenalty]]（`HalfRight` 类历史基线已随本决策更新）。

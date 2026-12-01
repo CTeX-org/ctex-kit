@@ -33,7 +33,7 @@ zepinglee 报告：加载 xeCJK v3.10.4 后，`tabular` 里 CJK 后紧接 `\\` �
 
 ## 探针一再给出误导结论
 
-这次探针踩了三个坑，都值得记：
+这次探针出了三个问题，都值得记：
 
 1. **包装 `\xeCJK_CJK_and_Boundary:w` 自身会扰乱 peek 状态。** 我在它开头插 `\iow_term:e` 打印 `\l_peek_token`，得到 `macro=N gbegin=N`——与真实行为相反。原因是我的插入代码本身消费／重置了 peek 状态。
 2. **包装 `\token_if_group_begin:NTF` 得到的是 `[\l_peek_token]` 这种无信息输出**，因为 `\token_to_str:N` 打印的是变量名而不是它持有的记号。
@@ -57,7 +57,7 @@ zepinglee 报告：加载 xeCJK v3.10.4 后，`tabular` 里 CJK 后紧接 `\\` �
 
 ## 触发面比报告的更窄，也需要实测
 
-报告只给了 `tabular`。我逐个隔离测了 10 种换行/对齐写法（每种单独一个文件——**同一文件里多个用例会因前一个报错而中止，导致后面的假绿**，这一点自己先踩了一次）：
+报告只给了 `tabular`。我逐个隔离测了 10 种换行/对齐写法（每种单独一个文件——**同一文件里多个用例会因前一个报错而中止，导致后面的假绿**，这一点自己先犯了一次）：
 
 - 失败并被修复：`tabular`、`tabular` 带可选参数 `\\[2pt]`、`tabular` 中 `&` 之后
 - 从未失败：`array`、`align`、`pmatrix`、`tabularx`、`array` 宏包的 `>{...}` 列型、`\halign`、`center`、`minipage`
@@ -78,7 +78,7 @@ zepinglee 报告：加载 xeCJK v3.10.4 后，`tabular` 里 CJK 后紧接 `\\` �
 
 ### 探针会破坏引擎的重入保护
 
-顺带记一个坑：在 `\XeTeXinterchartoks` 的 toks 主体里用 `\futurelet` 触碰那个被 `back_input` 退回的触发字符，会破坏引擎的重入保护（非边界那一支没有 `token_type<>backed_up_char` 检查，靠重置 `prev_class` 防重入），导致同一转换无限重复触发——实测日志涨到 3.2 GB。写这类探针要先 `\XeTeXinterchartokenstate=0`。
+顺带记一个容易出错的地方：在 `\XeTeXinterchartoks` 的 toks 主体里用 `\futurelet` 触碰那个被 `back_input` 退回的触发字符，会破坏引擎的重入保护（非边界那一支没有 `token_type<>backed_up_char` 检查，靠重置 `prev_class` 防重入），导致同一转换无限重复触发——实测日志涨到 3.2 GB。写这类探针要先 `\XeTeXinterchartokenstate=0`。
 
 这也解释了我早期几次「没有任何转换触发」的怪结果：很可能就是这类失控运行的表象，而不是类别赋值没生效。
 

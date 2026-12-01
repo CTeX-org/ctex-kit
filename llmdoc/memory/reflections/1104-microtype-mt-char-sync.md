@@ -1,6 +1,6 @@
 ---
 name: 1104-microtype-mt-char-sync
-description: 记录 #1104 修复 xeCJK 为 microtype 查回歧义字符槽位时只设置 \MT@char、不设置 \MT@char@；测试上三处判断失误（OpenType 字体的 \lpcode 要加 U 前缀才按码位查询、l3build 首个错误即停要把报错用例放最后、误以为要在 \START 前排一个字符）；制图时发现直接输入的歧义字符走 CJK 路径、行尾 marker kern 挡住右侧突出；本地独立审查的终审第一次因盲审报告缺少运行元数据而 FAIL
+description: '记录 #1104 修复 xeCJK 为 microtype 查回歧义字符槽位时只设置 \MT@char、不设置 \MT@char@；测试上三处判断失误（OpenType 字体的 \lpcode 要加 U 前缀才按码位查询、l3build 首个错误即停要把报错用例放最后、误以为要在 \START 前排一个字符）；制图时发现直接输入的歧义字符走 CJK 路径、行尾 marker kern 挡住右侧突出；本地独立审查的终审第一次因盲审报告缺少运行元数据而 FAIL'
 metadata:
   type: feedback
 ---
@@ -14,7 +14,7 @@ metadata:
 
 根因与修法：见 [[../../architecture/xecjk-architecture]]「与 microtype 的兼容（#1104）」。
 `\__xeCJK_get_ambiguous_slot:` 同时设置 `\MT@char` 与 `\MT@char@`（报告者给出的建议，
-提交 `d72662fc`，PR #1106）。测试 `microtype-slot01` 的要点见
+提交 `b3e61cc2`，PR #1106）。测试 `microtype-slot01` 的要点见
 [[../../reference/build-and-test]]「microtype 突出量回归」一节。
 
 ## 判断失误与纠正

@@ -1,6 +1,6 @@
 ---
 name: "910-verb-drain-vs-drain-verb"
-description: "决策: xeCJK #910 \\verb 修复用专用 \\@@_drain_ecglue_verb: 而非复用 \\@@_drain_ecglue:, 关键差别在 else 分支是否 clear \\g_@@_last_node_tl"
+description: "决策：xeCJK #910 \\verb 修复用专用 \\@@_drain_ecglue_verb: 而非复用 \\@@_drain_ecglue:，关键差别在 else 分支是否 clear \\g_@@_last_node_tl"
 metadata:
   type: decision
 ---
@@ -71,7 +71,7 @@ xeCJK issue #910 修复 CJK 文字与 `\verb` / shortvrb 之间 `\CJKecglue` 丢
 
 ## 实现引用
 
-- 实现：`xeCJK/xeCJK.dtx` `\@@_drain_ecglue_verb:` / `\@@_patch_verb:`（commits `d6e28be1` 主修复 + `d0cf09a1` v3.10.1 + `32553705` 专用 drain）。
+- 实现：`xeCJK/xeCJK.dtx` `\@@_drain_ecglue_verb:` / `\@@_patch_verb:`（commits `e8813a91` 主修复 + `4abc40cf` v3.10.1 + `32553705` 专用 drain）。
 - 回归测试：`xeCJK/testfiles/verb-ecglue01.lvt` / `.tlg`。
 - 反思：[[../reflections/910-verb-null-hbox-drain]]。
 - 关联决策：[[873-880-fixed-point-vs-default-narrowing]]（"修复位置由被遮蔽的节点类型决定"，本决策补一个子规则：drain 的 else 分支策略由"调用方之后是否仍有 token-level interchar"决定）。

@@ -1,4 +1,4 @@
-# 决策: fntef+textcolor 组合时 hbox 内 interchar 全局状态污染
+# 决策：fntef+textcolor 组合时 hbox 内 interchar 全局状态污染
 
 > **状态：已由 #992 / PR #999 替代。** 根因分析仍有效；当前
 > `\xeCJK_fntef_sbox:n` 使用可嵌套 capture suspend/resume 隔离装饰符号

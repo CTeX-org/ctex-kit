@@ -49,7 +49,7 @@ xpinyin 用 `bool_lazy_or:nnF { xetex } { pdftex }` 把 luatex 挡在 `\msg_crit
 
 ## 决策：观察手段选 `\loggingoutput`，不用 `\showbox`／`\box_log:N`
 
-三者都会抛 `! OK.`；xpinyin 的 `checkopts` 带 `-halt-on-error`，会立刻终止编译，其后用例静默不执行而 `check` 仍可能报绿。这个坑在 xeCJK 的 `verb-ecglue02.lvt`／`fntef-shrink01.lvt` 注释里也记着，属于跨包可复用的教训。
+三者都会抛 `! OK.`；xpinyin 的 `checkopts` 带 `-halt-on-error`，会立刻终止编译，其后用例静默不执行而 `check` 仍可能报绿。这个问题在 xeCJK 的 `verb-ecglue02.lvt`／`fntef-shrink01.lvt` 注释里也记着，属于跨包可复用的教训。
 
 ## 决策：`checkdeps` 必须配 `checkinit_hook`
 
@@ -81,6 +81,6 @@ xpinyin 用 `bool_lazy_or:nnF { xetex } { pdftex }` 把 luatex 挡在 `\msg_crit
 
 ## 相关
 
-- 前身：[[1041-xecjk-version-gate]]（白名单默认放行模式、共享 `update_tag` 的前两个坑）
+- 前身：[[1041-xecjk-version-gate]]（白名单默认放行模式、共享 `update_tag` 的前两个问题）
 - Stable：`llmdoc/reference/build-and-test.md` 「xpinyin 的注音回归（#1041）」一节与「版本管理」覆盖矩阵
 - 实现：`xpinyin/build.lua`、`xpinyin/test/config-cjk.lua`、`xpinyin/testfiles/`、`xpinyin/testfiles-cjk/`、`support/build-config.lua`、`.github/workflows/{test,_test-package,check-tag,release}.yml`、`Makefile`、`.github/tl_packages`

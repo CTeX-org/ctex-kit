@@ -1,6 +1,6 @@
 ---
 name: "510-ruby-compatibility-boundary"
-description: "决策: #510 的旧 ruby.sty 致命冲突已由禁载 CJK.sty 解决，但这不构成传统 CJK 私有协议兼容；推荐 PXrubrica，不在 xeCJK 中模拟旧 kern-marker 状态机"
+description: "决策：#510 的旧 ruby.sty 致命冲突已由禁载 CJK.sty 解决，但这不构成传统 CJK 私有协议兼容；推荐 PXrubrica，不在 xeCJK 中模拟旧 kern-marker 状态机"
 metadata:
   type: decision
 ---

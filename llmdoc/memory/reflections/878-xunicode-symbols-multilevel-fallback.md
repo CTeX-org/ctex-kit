@@ -5,7 +5,7 @@ metadata:
   type: feedback
 ---
 
-# 反思: xeCJK #878 xunicode-symbols.tex 多级字体回退
+# 反思：xeCJK #878 xunicode-symbols.tex 多级字体回退
 
 ## 起因
 

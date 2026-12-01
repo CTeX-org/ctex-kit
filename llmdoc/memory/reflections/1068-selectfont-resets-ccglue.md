@@ -1,6 +1,6 @@
 ---
 name: 1068-selectfont-resets-ccglue
-description: 记录 #1068 修复 \selectfont 经 \ctex_update_stretch: 的 auxiii 分支重置用户已设汉字间距的问题；核心教训是报告只提了 LuaTeX、实际 upTeX 同样受影响（缺陷按代码路径分布，不按报告者用的引擎分布），以及第一版分析把「auxiii 缺少守卫」误诊成「需要新写」，而 grep 全仓后发现守卫早已存在于 engine 层、只是被 docstrip 条件挡在两个引擎之外，真实修法是删两行守卫标记而非新增代码
+description: '记录 #1068 修复 \selectfont 经 \ctex_update_stretch: 的 auxiii 分支重置用户已设汉字间距的问题；核心教训是报告只提了 LuaTeX、实际 upTeX 同样受影响（缺陷按代码路径分布，不按报告者用的引擎分布），以及第一版分析把「auxiii 缺少守卫」误诊成「需要新写」，而 grep 全仓后发现守卫早已存在于 engine 层、只是被 docstrip 条件挡在两个引擎之外，真实修法是删两行守卫标记而非新增代码'
 metadata:
   type: feedback
 ---
@@ -92,7 +92,7 @@ pdftex/xetex 上真正执行过。
 `ccglue03.lvt` 专测 LuaTeX 与 upTeX，并在文件头注释里写明与 `ccglue01`／`ccglue02`
 的分工（pdftex/xetex 侧由那两个文件覆盖，本文件不重复）。
 
-## 具体的坑
+## 具体的问题
 
 1. **测试里的间距要用绝对单位写死。** 起初想用 `em`／`\ccwd` 一类相对单位，但
    `\linespread` 改字号后期望值本身也会变，读数无法区分「被重置」与「随字号正常
@@ -103,7 +103,7 @@ pdftex/xetex 上真正执行过。
    41.07874pt（因为 `\ccwd = kanjiskip + \zw`，见 `ctex-engine.dtx` 的
    `\ctex_update_ccwd:`）。一度怀疑这是修法引入的问题，用
    `\ctexset{linestretch=\maxdimen}`（ctex 既有的、走 `auxi` 分支、设计上早已支持的
-   路径）对照后否证：那条路径下 `\ccwd` 同样是 20.53937pt、`\parindent` 同样
+   路径）对照后推翻了这个怀疑：那条路径下 `\ccwd` 同样是 20.53937pt、`\parindent` 同样
    41.07874pt（`tmp/i1068/indC.tex` 与 `indA.tex` 两份对照实测逐字节相同）。判断
    「连带变化是不是新引入的」要找一条既有的、走相同分支的配置来对照，而不是凭直觉
    判断「这个数字变了所以是我改坏的」。

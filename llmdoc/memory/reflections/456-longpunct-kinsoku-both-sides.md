@@ -1,6 +1,6 @@
 ---
 name: 456-longpunct-kinsoku-both-sides
-description: 反思：xeCJK #456 长标点断点两侧禁则修复中的参数形式坑（exp_after 展开 tl）、punct.tlg 基线联动 diff 的模式一致性验证法、showbox 禁则矩阵调试法
+description: '反思：xeCJK #456 长标点断点两侧禁则修复中的参数形式问题（exp_after 展开 tl）、punct.tlg 基线联动 diff 的模式一致性验证法、showbox 禁则矩阵调试法'
 type: reflection
 ---
 
@@ -14,7 +14,7 @@ type: reflection
 
 v3.6.0（2018/01/23）把决策树设计为"一侧是长标点即可断"，这是对"长标点内部相邻"这一狭义场景的优化（避免长标点自身连用时无法断行），但把这个判定错误地推广成了"长标点与任意标点相邻都总可断"，丢失了断点另一侧的禁则信息。v3.10.0（2026/04/27）修了"右侧是长标点"分支下对 `NoBreakLongPunct` 的检查，但决策树仍是单侧检查结构，没有覆盖"左侧是长标点、右侧是 `NoBreakLongPunct`"的对称组合——这是一个典型的"补丁只覆盖复现路径，未审视决策树对称性"的遗漏模式。
 
-## 关键坑位
+## 关键问题
 
 ### `\@@_punct_if_right:N` 与 `\@@_punct_if_long:N` 的参数形式不同，混用需要分别处理
 

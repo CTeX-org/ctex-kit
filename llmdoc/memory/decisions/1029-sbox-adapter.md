@@ -39,7 +39,7 @@ algorithm2e 的触发路径：`\algocf@makecaption@ruled` 用 `\global\sbox\algo
 
 ## 用户接口 `experiment/boundary-register` 的同类风险
 
-`experiment/boundary-register` 的 `command` 策略允许用户把任意控制序列交给通用命令钩子注册。如果用户注册的目标命令本体也是赋值语句（例如用户自己包装的另一个取盒子宏），会复现同一个问题：钩子里的赋值消耗掉调用方的 `\global`／`\long` 前缀，且不产生任何诊断。
+`experiment/boundary-register` 的 `command` 键允许用户把任意控制序列交给通用命令钩子注册。如果用户注册的目标命令本体也是赋值语句（例如用户自己包装的另一个取盒子宏），会复现同一个问题：钩子里的赋值消耗掉调用方的 `\global`／`\long` 前缀，且不产生任何诊断。
 
 已在 `xeCJK/xeCJK.dtx` 用户手册 `experiment/boundary-register` 选项说明处补充一段警告，提醒命令本体即赋值语句时不能用通用注册，需要用户自己实现专用适配器。接口本身没有新增检测机制去自动拒绝这类注册——通用钩子无法在注册时判断目标命令是否是赋值语句，也无法探测钩子内容是否含赋值；这是文档层警告而非代码层防护。
 

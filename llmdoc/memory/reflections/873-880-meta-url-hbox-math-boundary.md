@@ -1,6 +1,6 @@
 ---
 name: 873-880-meta-url-hbox-math-boundary
-description: 反思 #873 / #880 修复中"边界 marker 被 hbox 节点或 math 模式遮蔽"的两条修复模式（save/replay vs drain），以及本地 TeX Live usertree 与 CI 漂移导致 7 个 false-positive 测试失败的诊断教训
+description: '反思 #873 / #880 修复中"边界 marker 被 hbox 节点或 math 模式遮蔽"的两条修复模式（save/replay vs drain），以及本地 TeX Live usertree 与 CI 漂移导致 7 个 false-positive 测试失败的诊断教训'
 metadata:
   type: feedback
 ---
@@ -12,7 +12,7 @@ metadata:
 为 xeCJK 修复两个边界恢复缺陷并补回归测试：
 
 - **#873**：l3doc 的 `\meta` / `\cs` 在 CJK 之后丢失 ecglue。`\HD@target`
-  (hypdoc.sty) 通过 `\raisebox` 产生一个 0x0 hbox 节点。xeCJK 边界恢复链靠
+  （hypdoc.sty）通过 `\raisebox` 产生一个 0x0 hbox 节点。xeCJK 边界恢复链靠
   `\tex_lastkern:D` 判断之前是否插过 marker kern；hbox 节点夹在中间会让
   `\lastkern` 读到 0pt（或非 marker 值），状态机判断失败、左侧 ecglue 丢失。
 - **#880**：`\url` 后 CJK 之间也丢 ecglue。url.sty 的 `\Url@FormatString` 把
@@ -30,7 +30,7 @@ metadata:
 
 两处都通过 `\@@_package_hook:nn` 在对应包加载后 patch。新增两个回归测试
 `xeCJK/testfiles/hypdoc-ecglue01.lvt`、`url-ecglue01.lvt`，已提交到
-commit `7c3a2c2e`。
+commit `c5c98ac4`。
 
 ## Expected vs Actual
 
@@ -138,7 +138,7 @@ commit `7c3a2c2e`。
 
 ## Follow-up
 
-- 下次主助手起手就该**先 check 本地 fmt 时间戳与仓库声明的最低 LaTeX2e
+- 下次主助手一开始就该**先检查本地 fmt 时间戳与仓库声明的最低 LaTeX2e
   日期**，把 TL 漂移挡在分析前面，而不是出现一堆 `.tlg` diff 才去排查。
 - 等用户确认后，由 recorder 把上面三处 Promotion Candidates 写入稳定文档
   （architecture/reference/decisions），本反思保持不变。
@@ -149,7 +149,7 @@ commit `7c3a2c2e`。
 ## 相关引用
 
 - 实现位置：`xeCJK/xeCJK.dtx` 中 `\HD@target` 与 `\Url@FormatString` 的
-  `\@@_package_hook:nn` patch 段（commit `7c3a2c2e`）。
+  `\@@_package_hook:nn` patch 段（commit `c5c98ac4`）。
 - 回归测试：`xeCJK/testfiles/hypdoc-ecglue01.lvt` / `.tlg`，
   `xeCJK/testfiles/url-ecglue01.lvt` / `.tlg`。
 - 同方向但不同修复模式的对照反思：

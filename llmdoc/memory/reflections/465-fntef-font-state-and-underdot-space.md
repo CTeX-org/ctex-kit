@@ -1,6 +1,6 @@
 ---
 name: 465-fntef-font-state-and-underdot-space
-description: xeCJKfntef #465 修复反思：ulem 下字体状态跨分组丢失 + \CJKunderdot 的 \ignorespaces 吞空格
+description: 'xeCJKfntef #465 修复反思：ulem 下字体状态跨分组丢失 + \CJKunderdot 的 \ignorespaces 吞空格'
 type: reflection
 ---
 

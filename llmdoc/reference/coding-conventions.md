@@ -11,7 +11,7 @@
 
 调查报告确认了以下典型例子：
 
-- `ctex/ctex.dtx` 中存在 `\ctex_define_option:n`
+- `ctex/ctex-kernel.dtx` 中存在 `\ctex_define_option:n`
 - `xeCJK/xeCJK.dtx` 中存在 `\xeCJK_check_single_env:nnNn`
 - `xCJK2uni/xCJK2uni.dtx` 中存在 `\CJKtu_char_to_unicode:n`
 - `support/ctxdoc.cls` 中存在 `\__ctxdoc_version_zfill:wnnn`
@@ -56,7 +56,7 @@ XeTeX 下完全正确。pdfTeX 下**宏包加载即失败**：`! LaTeX Error: In
 | `\str_remove_all:nn` | 把参数连花括号一起返回（`zhong1` 去掉 `o` 后 `\str_count` 从 6 变 11） |
 | 任何 `\cs_new_protected:Npn` 定义的命令 | `e`／`x` 类展开都留不下文本 |
 
-**这几个是可展开的，不要误判**（#550 初版曾把前两个列为不可展开，是错的）：
+**这几个是可展开的，不要误判**：
 
 | 函数 | 实测 |
 |---|---|
@@ -94,7 +94,7 @@ XeTeX 下完全正确。pdfTeX 下**宏包加载即失败**：`! LaTeX Error: In
 
 典型例子包括：
 
-- `ctex/ctex.dtx` 中的大量 `\@@_...` 内部例程
+- `ctex/ctex-kernel.dtx` 等 `ctex-*.dtx` 中的大量 `\@@_...` 内部例程
 - `xeCJK/xeCJK.dtx` 中处理标点 margin/kerning 的 `\@@_calc_kerning_margin:NN`
 - `xCJK2uni/xCJK2uni.dtx` 中的编码转换内部函数
 
@@ -121,7 +121,7 @@ XeTeX 下完全正确。pdfTeX 下**宏包加载即失败**：`! LaTeX Error: In
 
 这条约定在定义用户可见切换命令时尤其重要：若命令的存在性本身属于用户接口的一部分，就必须先判断它应该是“全局注册”还是“仅在当前组有效”。Issue #751 的修复正是一个典型案例：字体族注册可继续全局保存，但 `\newCJKfontfamily` 生成的用户切换命令需要改为局部定义，才能与 `fontspec` / LaTeX 用户对命令作用域的直觉保持一致。
 
-同样的作用域一致性问题也出现在**镜像分组局部原语状态的布尔标志**上：`\bool_new:N` 声明的开关变量如果用来记录 `\XeTeXcharclass` 等本身受 TeX 分组约束的原语赋值当前状态，就必须同样声明为局部（`\bool_set_true:N`/`\bool_set_false:N`），而不能用全局布尔（`\bool_gset_true:N`/`\bool_gset_false:N`）——否则退组后原语状态自动回退，但全局布尔不回退，二者从此不一致。Issue #431（顺带回溯修正 #382）是该问题的具体案例，详见 `llmdoc/architecture/xecjk-architecture.md` "影子布尔的作用域必须与被控资源的作用域一致" 一节。
+同样的作用域一致性问题也出现在**镜像分组局部原语状态的布尔标志**上：`\bool_new:N` 声明的开关变量如果用来记录 `\XeTeXcharclass` 等本身受 TeX 分组约束的原语赋值当前状态，就必须同样声明为局部（`\bool_set_true:N`/`\bool_set_false:N`），而不能用全局布尔（`\bool_gset_true:N`/`\bool_gset_false:N`）——否则退组后原语状态自动回退，但全局布尔不回退，二者从此不一致。Issue #431（顺带回溯修正 #382）是该问题的具体案例，详见 `llmdoc/architecture/xecjk-architecture.md`「影子布尔的作用域必须与被控资源的作用域一致」一节。
 
 ## expl3 正则里的 catcode class 记法
 
@@ -132,7 +132,7 @@ XeTeX 下完全正确。pdfTeX 下**宏包加载即失败**：`! LaTeX Error: In
 ## 字面字符当替换模式时必须核对 catcode régime（#1043）
 
 `\tl_replace_all:Nnn` 这类 token 级替换按 **catcode + charcode 双重相等**匹配，所以模式里
-写的字面字符必须与目标 token 同类别，否则**静默失效**：不报错、测试不挂，只是什么都没替换掉。
+写的字面字符必须与目标 token 同类别，否则**静默失效**：不报错、测试也不失败，只是什么都没替换掉。
 
 具体到 `&`：在 `\ExplSyntaxOn` 区域里直接写 `{ & }` 作模式**能匹配** `\halign` 语境的对齐符，
 但原因是**LaTeX 环境默认把 `&` 设为 catcode 4（`latex.ltx` 里的 `\catcode`\&=4`），
@@ -264,7 +264,7 @@ l3keys 的 `<key>.choices:nn = {<choice 列表>}{<code>}` 在 `<code>` 中既可
 - `#1` 在选项解析时已被替换为字面分支名，不依赖运行时局部变量；
 - `\l_keys_choice_str` 是局部状态，在 `\exp_args:N...`、`\ctex_at_end:n` 这类延迟展开链中容易因分组结束被回滚或被嵌套选项解析覆盖。
 
-`ctex/ctex.dtx` 中 `space .choices:nn` 即因此踩过坑：原写法用 `\exp_args:Ne \ctex_at_end:n { ... \l_keys_choice_str ... }` 试图把选中值带到 `\AtEndOfPackage` 阶段执行，但延迟执行时 `\l_keys_choice_str` 已不再持有当时的值。PR #881（#806）将其改写为 `\ctex_at_end:n { \ctex_set:n { space = #1 } }`，同时把 `xeCJK / jiazhu / zhnumber` 中同类用法（如 `\use:c { bool_gset_ #1 :N }`）一并简化。
+`ctex/ctex-kernel.dtx` 中 `space .choices:nn` 就因此出过问题：原写法用 `\exp_args:Ne \ctex_at_end:n { ... \l_keys_choice_str ... }` 试图把选中值带到 `\AtEndOfPackage` 阶段执行，但延迟执行时 `\l_keys_choice_str` 已不再持有当时的值。PR #881（#806）将其改写为 `\ctex_at_end:n { \ctex_set:n { space = #1 } }`，同时把 `xeCJK / jiazhu / zhnumber` 中同类用法（如 `\use:c { bool_gset_ #1 :N }`）一并简化。
 
 **Why:** `#1` 解决了“选项参数在静态展开期就固化”的需求，不需要纠结后续是否还在 keys 解析的局部组里。
 
@@ -275,7 +275,7 @@ l3keys 的 `<key>.choices:nn = {<choice 列表>}{<code>}` 在 `<code>` 中既可
 `ctex-kit` 的核心源码大量使用 docstrip 标签在单个 `.dtx` 中生成多个产物。稳定事实包括：
 
 - 一个 `.dtx` 可同时输出 `.sty`、`.cls`、`.def`、示例文件和文档。
-- `ctex/ctex.dtx` 是“单体源 + 多运行期配置文件”模式。
+- `ctex` 是“六个 `.dtx` 分工 + 多运行期配置文件”模式：主 `ctex/ctex.dtx` 的安装段从 `ctex-kernel.dtx`、`ctex-engine.dtx`、`ctex-scheme.dtx`、`ctex-auxpkg.dtx`、`ctex-fontset.dtx` 跨文件取出各标签。
 - `xeCJK/xeCJK.dtx` 是“单体源 + 主包/扩展包/示例/映射文件”模式。
 
 因此，修改 `.dtx` 前要先判断目标代码属于哪个 docstrip 标签块，否则可能出现：
@@ -302,15 +302,15 @@ expl3 的分组层次换行，不能依赖页面自动折行；否则 `macrocode
 
 参数记号要转义这一条，适用于**所有 `.dtx` 文档注释**，不只是 `\changes`。在普通实现说明里
 写 `\texttt{#1}` 同样会让 `l3doc` 报 `Illegal parameter number in definition of \reserved@b`
-并中断文档构建（#1067 踩过：说明里引用 `\skip_eval:n { #1 - \dim_eval:n {#1} }` 这个表达式
+并中断文档构建（#1067 遇到过：说明里引用 `\skip_eval:n { #1 - \dim_eval:n {#1} }` 这个表达式
 时漏了转义）。凡是在注释里引用带参数的代码，`#` 都要写成 `\#`。这类错误只在
 `l3build doc` 里暴露，`l3build check` 全绿也说明不了什么。
 
 ### 引擎标签与 ctex.sty 的陷阱
 
-`ctex.sty` 以 `{style,ctex}` 标签从 `ctex.dtx` 生成，**不含**引擎标签（`pdftex`、`xetex`、`luatex`、`uptex`）。引擎 `.def` 文件分别以 `{pdftex}`、`{xetex}`、`{luatex}`、`{uptex}` 标签生成。
+`ctex.sty` 以 `{style,ctex}` 标签从 `ctex-kernel.dtx` 生成，**不含**引擎标签（`pdftex`、`xetex`、`luatex`、`uptex`、`aptex`）。引擎 `.def` 文件分别以 `{pdftex}`、`{xetex}`、`{luatex}`、`{uptex}`、`{aptex}` 标签从 `ctex-engine.dtx` 生成。
 
-关键约束：在 `ctex.sty` 输出的公共代码区域中使用 `%<*pdftex|xetex>` 守卫，该代码会被 docstrip 剥离，**不会**出现在 `ctex.sty` 中。这是一个已确认的陷阱（Issue #761 修复中踩过）。
+关键约束：在 `ctex.sty` 输出的公共代码区域中使用 `%<*pdftex|xetex>` 守卫，该代码会被 docstrip 剥离，**不会**出现在 `ctex.sty` 中。这是一个已确认的陷阱（Issue #761 的修复中遇到过）。
 
 引擎条件代码的正确做法：在引擎 `.def` 代码段中，用 `\ctex_at_end:n`（= `\AtEndOfPackage`）延迟到包加载末尾重定义公共区域中已存在的默认实现。
 
@@ -322,7 +322,7 @@ XeTeX/fontspec 中两类常用字体写法对应不同后端：`"FontName"` 走 
 
 ## `\CTEX@` 遗留接口与 expl3 共存
 
-`ctex` 不是“纯 expl3、新写一遍”的项目；它保留了部分 `\CTEX@...` 风格的 LaTeX2e 遗留内部接口，与 `\ctex_...` 新接口并存。调查中给出的代表符号是 `\CTEX@char@n`，见 `ctex/ctex.dtx`。
+`ctex` 不是“纯 expl3、新写一遍”的项目；它保留了部分 `\CTEX@...` 风格的 LaTeX2e 遗留内部接口，与 `\ctex_...` 新接口并存。调查中给出的代表符号是 `\CTEX@char@n`，见 `ctex/ctex-engine.dtx`。
 
 这带来两个稳定约束：
 
@@ -339,9 +339,9 @@ XeTeX/fontspec 中两类常用字体写法对应不同后端：`"FontName"` 走 
 `support/ctxdoc.cls` 是仓库共享的文档排版基础设施，供多个 `.dtx` 文档构建使用；其角色可理解为该项目自己的 `l3doc` 风格文档类。相关构建链会通过：
 
 - 包级 `typesetsuppfiles = {"ctxdoc.cls"}`
-- `support/build-config.lua` 的文档流程
+- `support/build-config.lua` 设定的 `supportdir`（指向 `../support`）
 
-把它复制到排版环境中，见 `ctex/build.lua:8-10`、`xeCJK/build.lua:9-12`、`support/build-config.lua:170-178`。
+把它复制到排版环境中，见 `ctex/build.lua:22`、`xeCJK/build.lua:19`、`support/build-config.lua:3`。
 
 因此，如果文档构建、索引、变更记录排版或 `.dtx` 文档样式出问题，优先检查 `support/ctxdoc.cls`，不要先怀疑业务包逻辑。
 
@@ -370,7 +370,7 @@ XeTeX/fontspec 中两类常用字体写法对应不同后端：`"FontName"` 走 
 
 ## `.dtx` 中用户文档与实现文档的区分
 
-`ctex.dtx` 和 `xeCJK.dtx` 中包含两类文档：
+`ctex` 的各 `.dtx`（用户手册在 `ctex.dtx`，实现在 `ctex-*.dtx`）和 `xeCJK.dtx` 中包含两类文档：
 
 - **用户文档**（手册正文）：使用 `\begin{function}...\end{function}` 描述面向用户的接口，排版后出现在手册前半部分。
 - **实现文档**（代码实现部分）：使用 `\begin{macro}...\end{macro}` 描述内部机制，排版后出现在手册后半部分。

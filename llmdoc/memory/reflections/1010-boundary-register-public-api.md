@@ -1,6 +1,6 @@
 ---
 name: 1010-boundary-register-public-api
-description: 记录 #1010 将命令边界注册开放给专家用户时，对策略语义、注册生命周期、专用适配器冲突、公式边界限制和测试证据的认识
+description: '记录 #1010 将命令边界注册开放给专家用户时，对策略语义、注册生命周期、专用适配器冲突、公式边界限制和测试证据的认识'
 metadata:
   type: feedback
 ---
@@ -162,6 +162,6 @@ metadata:
   [[../decisions/1002-inline-math-boundary-oracle.md]]、
   [[1002-inline-math-boundary.md]]、[[../../architecture/xecjk-architecture.md]]、
   [[../../reference/build-and-test.md]]。
-- 审查证据：固定范围 `1b77613b3c5a30edae9044247bf859dfcbb7740f..5488a679645a064b29881918264cf747a27d07bc`；
-  首轮 F-001、修复提交 `5488a679645a064b29881918264cf747a27d07bc`、隔离增量审查、
+- 审查证据：固定范围 `1b77613b3c5a30edae9044247bf859dfcbb7740f..898e2001a589de6edd2b1f84953205846365827a`；
+  首轮 F-001、修复提交 `898e2001a589de6edd2b1f84953205846365827a`、隔离增量审查、
   最终全范围审查和本地闭环终端收据均保存在 `.code-review/`。

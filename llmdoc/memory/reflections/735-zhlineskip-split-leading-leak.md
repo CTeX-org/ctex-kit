@@ -36,7 +36,7 @@ zhlineskip 的 `restoremathleading` 机制对 `\gather@split` 的 patch 将 `\li
 
 zhlineskip 之前没有 l3build 测试基础设施。本次为其新建了完整框架：
 
-- `build.lua`：`stdengine = "pdftex"`, `checkengines = {"pdftex"}`
+- `build.lua`：`stdengine = "pdftex"`，`checkengines = {"pdftex"}`
 - `testfiles/basic-leading.lvt`：body baselineskip、gather/align/multline vbox 尺寸
 - `testfiles/split-leading.lvt`：多行 split、单行 split、split+tag 的 vbox 尺寸（#735 回归）
 

@@ -2,7 +2,7 @@
 
 ## 任务
 
-新增 `.github/workflows/check-doc.yml` 作为 PR 检查，跑 `l3build doc` 补上 `test.yml` 缺失的“文档 dtx→PDF 可编译性”这一维度。首轮 CI 暴露 3 个包 (xpinyin / zhmetrics / zhspacing) 从未在 CI 上被 typeset 过的隐蔽缺陷。**zhspacing 深挖后确认属于包本身 CI 改造范畴，超出 workflow layer 边界**，从 caller 里删除，留 followup。
+新增 `.github/workflows/check-doc.yml` 作为 PR 检查，跑 `l3build doc` 补上 `test.yml` 缺失的“文档 dtx→PDF 可编译性”这一维度。首轮 CI 暴露 3 个包（xpinyin / zhmetrics / zhspacing）从未在 CI 上被 typeset 过的隐蔽缺陷。**zhspacing 深挖后确认属于包本身 CI 改造范畴，超出 workflow layer 边界**，从 caller 里删除，留 followup。
 
 ## 关键设计决策
 
@@ -19,7 +19,7 @@
 2. 前 4 字节 `%PDF` magic
 3. **`>= 1024` 字节最小大小**——防 dvipdfmx fatal 后残留的 stub `%PDF` header（zhmetrics zhmCJK-test 场景实测：header 写完 15 字节后 fatal，其他 verify 逻辑通过但 pdf 无页面）
 
-`typesetfiles={}` 的包 (`zhmetrics-uptex`) 期望零 PDF，`expected=()` 短路通过。
+`typesetfiles={}` 的包（`zhmetrics-uptex`）期望零 PDF，`expected=()` 短路通过。
 
 ## 3 层 CI 修复（都在本 PR 内）
 
@@ -35,13 +35,13 @@ TL `zhmetrics` 包只装 `fonts/tfm/zhmetrics/{gbk,unicode*}/` 分片 tfm，**�
 
 `zhmCJK.dtx` typeset 时请求 `zhm35b` 走 fontname map 失败，mktextfm fallback 试 metafont 也失败（zhm35b.mf 不存在）。
 
-修法：workflow 加 `pkg==zhmetrics` pre-doc step，用包内 `zhmCJK.lua` 生成 tfm/map，装到 `TEXMFHOME` (`$HOME/texmf/fonts/tfm/zhmcjk/` + `.../fonts/map/fontname/`) 并 texhash。`.github/tl_packages` 补 `fontware`（提供 `pltotf`，`zhmCJK.lua` 用它做 pl→tfm 转换）。build.lua 不变。
+修法：workflow 加 `pkg==zhmetrics` pre-doc step，用包内 `zhmCJK.lua` 生成 tfm/map，装到 `TEXMFHOME`（`$HOME/texmf/fonts/tfm/zhmcjk/` + `.../fonts/map/fontname/`）并 texhash。`.github/tl_packages` 补 `fontware`（提供 `pltotf`，`zhmCJK.lua` 用它做 pl→tfm 转换）。build.lua 不变。
 
 **zhmCJK-test.pdf 从 verify expected 移除**：`zhmCJK-test.tex` 硬编码 `simsun.ttc/simhei.ttf` **文件名**（fontspec `[filename]` 语法走 kpse 查文件，fontconfig alias 救不了），CI 无这两个字体，dvipdfmx 中止。test.tex 是包内部字体安装 demo，与文档 CI 目标无关。
 
 ### zhspacing: 深层 blocker，从 caller 删除
 
-**依赖不止是商业字体**。首层：`zhfont.sty` 硬编码 `SimSun/SimHei/KaiTi/FangSong/Sun-Ext*` (`zhfont.sty:62-68`)，`zhmath.sty` 有 `Times New Roman`，`zhs-man.tex` executable 位置也用了同样的字体。
+**依赖不止是商业字体**。首层：`zhfont.sty` 硬编码 `SimSun/SimHei/KaiTi/FangSong/Sun-Ext*`（`zhfont.sty:62-68`），`zhmath.sty` 有 `Times New Roman`，`zhs-man.tex` executable 位置也用了同样的字体。
 
 尝试用 fontconfig alias / `<match target=pattern>` 均无效——**XeTeX/fontspec 内部字体查找路径不完全走 fontconfig**：本地实测 `fc-match SimSun → Noto Serif CJK SC` 生效，但 `xelatex \newfontfamily{SimSun}` 依然 "cannot be found"。fontconfig alias 救不了 fontspec。
 
@@ -93,7 +93,7 @@ zhmetrics 教训：**CTAN 上的包和 TL 里的包不必等价**。TL 包由 TL
 
 ## 可写入稳定文档的内容
 
-- **升级到 `guides/`**：写一份“给 CI 添加新的 typeset 检查”的 how-to，把上面 4 层踩坑（先 typeset 缺什么字体 → 装 TL 包 → 补 fontconfig 索引 / TEXMFHOME → patch dtx / sty 字体名）作为流程。**暂缓**：目前只有一次新增此类检查的经验，模式还不算 recurring。等到未来有第二次 typeset-only CI 检查需求时再提升。
+- **升级到 `guides/`**：写一份“给 CI 添加新的 typeset 检查”的 how-to，把上面 4 层问题（先 typeset 缺什么字体 → 装 TL 包 → 补 fontconfig 索引 / TEXMFHOME → patch dtx / sty 字体名）作为流程。**暂缓**：目前只有一次新增此类检查的经验，模式还不算 recurring。等到未来有第二次 typeset-only CI 检查需求时再提升。
 - **升级到 `reference/build-and-test.md`**：check-doc.yml 的 CI 结构应加进 CI/CD 章节（本次已做）。
 - **升级到 `must/`**：不适合——这些都是“新增检查 workflow”路径下的细节，非日常开发必读。
 

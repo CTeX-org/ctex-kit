@@ -1,6 +1,6 @@
 ---
 name: 1100-fixskip-float-prevdepth
-description: 记录 #1100 修复 ctex `fixskip=true` 时紧跟标题、就地放置的 [h] 浮动体与后文的距离少一段行间胶；第一版只凭“全局标记 + @nobreak + \prevdepth=-1000pt”判断，被对抗式审查推翻（-1000pt 是 TeX 共用的哨兵值，\hrule、\nointerlineskip 也会留下；titlesec 接管的标题不清标记；runin 标题会清 @nobreak）；教训是判断“这个值是不是我留下的”要列出能产生同一值的全部来源，并考虑不经过 ctex 代码的外部标题；测试方面，参照用例不能放进分组，切换 fixskip 的用例要逐个重设，每个判断条件都要逐项变异
+description: '记录 #1100 修复 ctex `fixskip=true` 时紧跟标题、就地放置的 [h] 浮动体与后文的距离少一段行间胶；第一版只凭“全局标记 + @nobreak + \prevdepth=-1000pt”判断，被对抗式审查推翻（-1000pt 是 TeX 共用的哨兵值，\hrule、\nointerlineskip 也会留下；titlesec 接管的标题不清标记；runin 标题会清 @nobreak）；教训是判断“这个值是不是我留下的”要列出能产生同一值的全部来源，并考虑不经过 ctex 代码的外部标题；测试方面，参照用例不能放进分组，切换 fixskip 的用例要逐个重设，每个判断条件都要逐项变异'
 metadata:
   type: feedback
 ---
@@ -18,7 +18,7 @@ metadata:
 （`\@tempdima\prevdepth \vbox{} \prevdepth\@tempdima`）；就地放置时，输出例程也不改主竖直
 列表的 `\prevdepth`。于是 -1000pt 一直保留到浮动体之后的第一行，那一行前面的行间胶被取消。
 
-最终修法（`1ab213e4`，注释修订 `69da27e2`，分支 `fix-1100-fixskip-float`）：
+最终修法（`777fb492`，注释修订 `cc8972c7`，分支 `fix-1100-fixskip-float`）：
 
 - `\CTEX@fixheadingskip` 记下当前 `\prevdepth`、当时 `\@afterheading` 的执行次数，并置全局标记；
   `\CTEX@setheadingskip` 清除标记。
@@ -34,7 +34,7 @@ metadata:
 ## Expected vs Actual
 
 - 预期：找到 -1000pt 一直保留的原因后，在浮动体之后恢复深度，一次修好。
-- 实际：第一版（`5c35e236`）只用“全局标记 + `@nobreak` + `\prevdepth`=-1000pt”判断，
+- 实际：第一版（`97d22270`）只用“全局标记 + `@nobreak` + `\prevdepth`=-1000pt”判断，
   对抗式审查给出了三类反例，其中 `ctexbook` + `titlesec` 相对 v2.6.5 回退。第二版改用
   `\@afterheading` 次数差与最后节点类型，并补上 runin 标题。仍有两种写法无法区分，登记为已知限制。
 
