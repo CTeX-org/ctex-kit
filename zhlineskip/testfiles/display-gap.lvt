@@ -10,18 +10,20 @@
 
 % 本文件固定「显示公式上方的间距」，以及它不该动到的东西。
 %
-% TeX 在公式盒上方插入的行间 glue等于 \baselineskip 减去上一行深度与公式盒高度；
+% TeX 在公式盒上方插入的行间 glue 等于 \baselineskip 减去上一行深度与公式盒高度；
 % 公式盒一高就退回固定的 \lineskip。zhlineskip 在每个公式开始时按当时的字号与
-% 正文行距算出参考单行公式的那段行间 glue，写成 \lineskip 并把 \lineskiplimit 也抬到
-% 同一个值，于是「比参考公式高」的公式上方一律落在同一段间隔上；\env{aligned}、
-% \env{pmatrix}、\[...\] 与裸 $$...$$ 都在覆盖范围内。
+% 正文行距算出参考单行公式的那段行间 glue，写成 \lineskip，并把 \lineskiplimit 设成
+% 它的一半：只有原本间距不足参考值一半的公式才被抬到参考值，普通单行公式保持原样。
 %
 % 注意：
 %   * 必须用默认行距（1.5）且公式要够高（这里用 \dfrac）。公式盒不够高时 TeX 走
 %     的是按 \baselineskip 计算的那条路径，改动按设计不生效，测不出来；
 %   * vbox 的总高深随「glue + 公式盒」一起变化，单看一个数字判断不了间距是否合理；
 %   * 公式内部（\env{aligned} 的每一行、\env{split} 的每一行）与 \env{align} 的
-%     行间 glue必须保持原样，TEST 3、TEST 6 与 TEST 4 用盒子高深与总高把这两条固定住。
+%     行间 glue 必须保持原样，TEST 3、TEST 6 与 TEST 4 用盒子高深与总高把这两条固定住；
+%   * TEST 11 固定「普通单行公式不受影响」这条承诺：带分式的单行公式盒子较高，
+%     但原本的间距仍在参考值一半以上，数值必须与本次改动之前相同；
+%   * TEST 12 固定登记命令：登记过的环境在公式内看到的是原始的两个寄存器。
 
 \ExplSyntaxOn
 
@@ -166,6 +168,36 @@
       (x) &= y + z \\
           &= u + v
     \end{split}
+  \end{equation}
+}
+
+\TEST{single-line~with~a~fraction}{
+  % 带分式的单行公式盒子较高，但原本的间距仍在参考值一半以上，同样保持原样。
+  \setcounter{equation}{0}
+  \vbox_set:Nn \l_tmpa_box
+    {
+      Xg \par
+      \begin{equation} \frac{a}{b} = \frac{c}{d} \end{equation}
+      Xg \par
+    }
+  \TYPE{single~frac~ht=\dim_eval:n { \box_ht:N \l_tmpa_box }}
+}
+
+\TEST{registered~rowwise~environment}{
+  % 第三方逐行显示环境登记后，公式内部的两个寄存器保持原值。
+  \newenvironment{testrowwise}{\begin{equation}}{\end{equation}}
+  \DeclareRowwiseDisplayEnvironment{testrowwise}
+  \setcounter{equation}{0}
+  \begin{testrowwise}
+    \typeout{registered~lineskip=\the\lineskip}
+    \typeout{registered~lineskiplimit=\the\lineskiplimit}
+    a = b
+  \end{testrowwise}
+  \setcounter{equation}{0}
+  \begin{equation}
+    \typeout{plain~lineskip=\the\lineskip}
+    \typeout{plain~lineskiplimit=\the\lineskiplimit}
+    a = b
   \end{equation}
 }
 
