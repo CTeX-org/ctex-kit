@@ -115,7 +115,7 @@
 
 `ctex/test/testfiles/` 仍是该仓库最完整的回归测试目录。测试文件使用 `\START`、`\END`、`\TEST{...}{...}` 之类标准测试宏组织案例；运行 `l3build check` 后会把实际日志与 `.tlg` 对比。若某引擎结果与标准引擎一致，`saveall()` 会清理重复的引擎专属 `.tlg`。
 
-截至 #994，排除 `build.lua` 中两个已知不兼容用例后，`ctex/test/testfiles/` 有 185 个会运行的 `.lvt` 回归测试输入，形成仓库中密度最高的中文排版主干测试集。与此前约 69 个测试的状态相比，`ctex` 已从“若干关键路径抽样覆盖”提升为“主类、标题、字号、版式、兼容补丁与跨引擎行为的系统性回归网”。
+截至 #1122，排除 `build.lua` 中两个已知不兼容用例后，`ctex/test/testfiles/` 有 192 个会运行的 `.lvt` 回归测试输入，形成仓库中密度最高的中文排版主干测试集。与此前约 69 个测试的状态相比，`ctex` 已从“若干关键路径抽样覆盖”提升为“主类、标题、字号、版式、兼容补丁与跨引擎行为的系统性回归网”。
 
 以下包接入了独立的 `testfiles/` 回归目录：
 
@@ -357,12 +357,12 @@ oracle 用首尾字符相同的文本，而不是裸写 `$5$`：`xCJKecglue=fals
 - `heading-*`：集中覆盖 heading key 簇，包括 `break`、`afterskip`、`beforeskip`、`hang`、`runin`、`afterindent`、`numbering`、`fixskip`、`pagestyle`、`aftertitle`、`titleformat`、`tocline`、`starred`、`longtitle`、`defaults`、`name`、`format/+` 追加语法与 `indent` 等；`heading-query01` 另以 `ctexbeamer` 覆盖 part/section/subsection 的编号、完整标签、编号开关、局部动态设置与分组恢复，已从“章节标题可用”扩展到“标题系统各键及公开查询接口的契约级回归”。`heading-fixskip02`（`ctexbook`）、`heading-fixskip03`（`ctexart` + `titlesec`）与 `heading-fixskip04`（`ctexart` + `caption`／`subcaption`，`belowskip=-12pt`，固定 caption 包住 `\@xfloat` 后 ctex 的钩子仍然生效）覆盖 #1100：紧跟 fixskip 标题、就地放置的 `[h]` 浮动体之后 `\prevdepth` 等于 `fixskip=false` 时的值；`t`／`b`／被推迟的浮动体、标题后先有盒子／段落／`\hrule`、中间隔着不开启 fixskip 的标题时保持 -1000pt 或原值；另覆盖 runin 标题、`\part`、`titlesec` 接管的 `\section`（带 `\titlerule`）及其后接 runin 标题。机制见 `llmdoc/architecture/ctex-architecture.md`「fixskip 与紧跟标题的浮动体」。
 - `scheme-*`：覆盖 `scheme=plain` / `scheme=chinese` 的默认行为差异与标题输出差异，例如 `ctex/test/testfiles/scheme-plain01.lvt`、`ctex/test/testfiles/scheme-compare02.lvt`。
 - 类与文档结构：`ctexrep01.lvt`、`ctexbeamer01.lvt`、`beamer01.lvt`、`beamer02.lvt`、`matter01.lvt`、`sub3section01.lvt`、`ctex-noheading01.lvt` 等覆盖 `ctexrep` / `ctexbook` / `ctexbeamer` 基础行为、`heading=true`、三级节、`frontmatter` / `mainmatter` / `backmatter`。
-- 字体与字号联动：`autoindent01.lvt`、`ccwd-selectfont01.lvt`、`ccwd-zihao01.lvt`、`ziju-scope01.lvt`、`ziju-edge01.lvt`、`ctexsetfont01.lvt`、`zihao-sizes01.lvt`、`zihao-parindent01.lvt`、`fontfamily01.lvt`、`fontfamily02.lvt`、`cjkfamily-default01.lvt`、`cjkfamily-default02.lvt` 等覆盖 `\ccwd`、`\ziju`、`\CTEXsetfont`、`\zihao` 全尺寸、段首缩进与 CJK 字体家族切换；其中 `autoindent01` 以四引擎基线锁定 #402 的零缩进例外：启用非零 `autoindent` 后把 `\parindent` 置零并切换字号，结果仍为 `0pt`。
+- 字体与字号联动：`autoindent01.lvt`、`ccwd-selectfont01.lvt`、`ccwd-zihao01.lvt`、`ziju-scope01.lvt`、`ziju-edge01.lvt`、`ctexsetfont01.lvt`、`zihao-sizes01.lvt`、`zihao-parindent01.lvt`、`fontfamily01.lvt`、`fontfamily02.lvt`、`cjkfamily-default01.lvt`、`cjkfamily-default02.lvt` 等覆盖 `\ccwd`、`\ziju`、`\CTEXsetfont`、`\zihao` 全尺寸、段首缩进与 CJK 字体家族切换；`fontscript-luatex01.lvt`（#1130，只在 LuaTeX 下执行）记录各个字体命令最终传给字体的 script，见下方「LuaTeX 下字体 script 的回归」；其中 `autoindent01` 以四引擎基线锁定 #402 的零缩进例外：启用非零 `autoindent` 后把 `\parindent` 置零并切换字号，结果仍为 `0pt`。
 - 行距与间距：`linespread01.lvt` 至 `linespread03.lvt`、`linespread-scope01.lvt`、`linestretch-interact01.lvt`、`punct.lvt`、`punct-width01.lvt`、`cjkglue-width01.lvt`、`ccglue01.lvt`、`ccglue02.lvt`、`ccglue03.lvt` 覆盖 `linestretch` / `linespread` 交互、标点宽度与 CJK glue 宽度。`ccglue01`／`ccglue02` 对 LuaTeX 与 upTeX early-exit（`not tested yet.`），只覆盖 pdftex/xetex；`ccglue03`（#1068）专测这两个被跳过的引擎，固定 `\selectfont` 不再重置用户已设的 `kanjiskip`（LuaTeX 走 `\ltjsetparameter`、upTeX 走原语 `\kanjiskip`），三个文件不重复覆盖同一引擎组合，见下方「`\selectfont` 重置用户汉字间距（#1068）」一节。
 - 章节外围组件：`caption-names01.lvt`、`caption-names02.lvt`、`footnote01.lvt`、`part-format01.lvt`、`abstract01.lvt`、`toc.lvt`、`toc-book01.lvt`、`lof-lot01.lvt`、`bibliography01.lvt`、`index01.lvt` 覆盖 caption 名称、本地化名称、脚注、part、摘要、目录、图表目录、参考文献与索引标题路径。
 - 版式与接口兼容：`geometry01.lvt`、`numberline01.lvt`、`thesection01.lvt`、`twocolumn01.lvt`、`list01.lvt`、`verbatim01.lvt`、`quote01.lvt`、`minipage01.lvt`、`maketitle01.lvt` 覆盖常见环境、双栏与目录编号接口。
 - 第三方包和交叉引用兼容：`hyperref01.lvt`、`hyperref-driverfallback.lvt`、`hyperref-headings.lvt`、`hyperref-pdfstringdef01.lvt` 至 `03`、`amsmath01.lvt`、`label-ref01.lvt` 等覆盖 `hyperref` / `amsmath`、书签字符串与 `label` / `ref` 兼容。
-- 环境、版本与引擎分流：`encoding01.lvt`、`fontset01.lvt`、`ctex-version01.lvt`、`engine-detect01.lvt`、`today01.lvt`、`today-format01.lvt`、`parskip01.lvt`、`fontsize-c5size01.lvt`、`depth-counter01.lvt`、`counter01.lvt`、`zhnumber*.lvt` 等覆盖编码、fontset/version、引擎检测、日期格式、`parskip`、`c5size`、`secnumdepth` / `tocdepth`、`zhnumber` 与计数器行为。
+- 环境、版本与引擎分流：`encoding01.lvt`、`fontset01.lvt`、`ctex-version01.lvt`、`engine-detect01.lvt`、`today01.lvt`、`today-format01.lvt`、`parskip01.lvt`、`fontsize-c5size01.lvt`、`depth-counter01.lvt`、`counter01.lvt`、`zhnumber*.lvt` 等覆盖编码、fontset/version、引擎检测、日期格式、`parskip`、`c5size`、`secnumdepth` / `tocdepth`、`zhnumber` 与计数器行为。`engine-option01.lvt` 与 `engine-option02.lvt`（#1122）覆盖 `engine` 选项的两条分支：前者用 `test/support/ctex-engine-ctextest.def` 记录自己被载入后再转交给真实引擎文件，并断言 `\ccwd` 已定义；后者拦截 `ctex / engine-file-not-found` 的 critical 消息后结束。fatal-path 写法上的两条约束见下面第 11 条。
 - 综合配置回归：`ctexset-full01.lvt` 作为全套 `ctexset` 综合配置入口，用于验证多个 key 组合时的整体输出契约。
 
 ### `ctex` 新增回归测试的稳定技术模式
@@ -379,8 +379,25 @@ oracle 用首尾字符相同的文本，而不是裸写 `$5$`：`xCJKecglue=fals
 8. 测试文件里的引擎 early-exit（`LuaTeX: not tested yet.` 一类）是覆盖缺口的标记，不是覆盖已完成的证明。`ccglue01`／`ccglue02.lvt` 对 LuaTeX／upTeX 打这行字符串直接跳过整个文件；#1068 的缺陷恰好只在这两个引擎上出现，说明四引擎目标下若某个主题的测试对某些引擎恒为 early-exit，应当反过来问「这些引擎是否真的不需要测」，而不是把 `not tested yet.` 当成暂时性占位默认忽略。
 9. 排版过程的日志随引擎变化时，用 `\OMIT`／`\TIMO` 包住排版，把判据结果（写成 `same-as-nofixskip` 这类分类字符串，而不是具体尺寸）先存进序列，在 `\TIMO` 之后统一 `\TYPE` 输出，这样一份 `.tlg` 就能通过四个引擎。例子见 `heading-fixskip02.lvt`（`\test_log:n`、`\test_report:`，#1100）。
 10. 用例之间不要共享状态。参照用例不要放进分组：标题设置的 `\everypar` 是局部的，会随分组结束丢失，而 `\if@nobreak`／`\if@noskipsec` 是全局的，会留下来污染后面的用例。多个用例用 `\ctexset` 切换同一选项时，每个用例都要显式设定这个选项，不依赖前一个用例留下的值。#1100 中参照用例设了 `fixskip=false`，后面的用例没有设回 `true`，“去掉次数判断”这一变异起初因此没有被检出。
+11. fatal-path 测试有两条硬约束。其一，`.lvt` 不能以 `\usepackage{...}` 作为最后一行：TeX 在扫描 `\usepackage` 的参数时就会读到文件末尾，实测该行根本没执行，日志停在一条 `)` 之后以 `<*> \input <test>.lvt` 收场，原始日志的 `(ctex.sty` 一次也不出现；末尾补一行无害内容（如 `\end{document}`，正常路径不会走到）即可。其二，在被拦截的 `\msg_critical:nnn` 里直接调用 `\END` 会把 `Bad conditionals: 1!` 写进基线——调用点仍在条件式内部（实测拦截体开头 `\currentiflevel` 为 1），而 `\END` 的 `\ifnum\currentiflevel>1` 会把这一层算进去。`engine-option02.lvt` 的做法是把 `\START`、`\AUTHOR` 与消息都放进拦截体，自己写 `END-TEST-LOG` 标记并用原语结束；`cjkfntef-luatex02.lvt` 用同样的拦截写法，基线里没有这行提示。
 
 这些模式说明：`ctex` 回归测试不只是“补一些 .lvt 文件”，而是已经沉淀出一套面向多引擎中文排版的可复用测试方法学。
+
+### LuaTeX 下字体 script 的回归（`fontscript-luatex01`，#1130）
+
+#1130 的缺陷是字形被字体的 `locl` 特性替换，只在特定字体（思源、Noto CJK）上出现。Fandol 在 `latn` 和 `hani` 下字形完全相同，所以默认的 `fontset=fandol` 测试看不出这个缺陷：修复前 LuaTeX 的回归测试全部通过。测试因此分成两部分：
+
+- **字体属性**（所有平台）：用 Fandol 定义字体，排出一个字，从字形（glyph）节点读 `font.getfont(n.font).properties.script`，把 `hani`／`latn` 写进基线。覆盖字体集里的五种字体、`\setCJKfamilyfont`、`\newCJKfontfamily`、`\CJKfontspec`、`\addCJKfontfeatures`、可选项在前在后两种写法、`\defaultCJKfontfeatures`，以及替代字体。
+- **字形**（装有 Noto Serif CJK SC 时）：实际排出“……”，核对两个字形节点的 `char` 仍是 `0x2026`、字体里该字符的宽度等于字号，否则 `tex.error`。CI 三个平台都装了这款字体（`.github/font-urls.txt`）。没有字体的机器跳过这一步，基线文字不变；实际走了哪个分支用 `\iow_log:e` 写在 `\OMIT`／`\TIMO` 之间，只进日志。这与 `fontset-macnew01` 的做法相同。
+
+node 模式下被 GSUB 替换的字形，节点的 `char` 会变成私有区码位，所以“`char` 仍等于原码位”可以直接当作“没有被替换”的判据。
+
+调查这类问题时用过两个办法，可以直接复用：
+
+- **逐字符比较两种 script**。用 `\font` 以 `mode=node;script=latn` 和 `script=hani` 各定义一次同一款字体，对字体里的每个码位新建一个字形节点（不要设 `subtype=256`，那表示已处理过，luaotfload 会跳过），交给 `nodes.simple_font_handler`，比较得到的字形编号和宽度。四万多个字符几秒钟跑完。两个字形一组再跑一遍可以比较字距。脚本是 `gh-assets` 的 `issues/1130/pr/compare-scripts.tex`，改最后几行的 `\comparefont` 就能换字体。
+- **确认基线变化是机械的**。改动会让字体定义的回显整体变化时（这次是 15 个 `*.luatex.tlg`、190 行），不要逐行看。把新基线里已知的两类变化还原（去掉 `,Script=CJK`，把 `script=hani` 换回 `script=latn`），再与旧基线逐行比较；完全相同才说明没有混入盒子尺寸等其他变化。
+
+对照图和测量脚本在 `gh-assets` 的 `issues/1130/pr/`：`measure.tex` 在每页放一条 1 em 的短横线作为基线和标尺，`measure.py` 用 ImageMagick 的连通域找出六个点的外框。量出来的高度要写明相对什么；#1130 issue 正文的数字不是相对基线量的，与 PR 里的数字差约 0.1 em。
 
 ### `\selectfont` 重置用户汉字间距（`ccglue03`，#1068）
 

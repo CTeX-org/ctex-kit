@@ -110,6 +110,28 @@ ctex 通过 `\@namedef{ver@ltj-latex.sty}{}` 主动屏蔽 `ltj-latex`，避免�
 
 **副作用**：`ltj-latex` 被屏蔽时，`lltjcore.sty` 也一起缺席。后者携带对 LaTeX 原生命令的兼容补丁（如 `\verb` 的 `\null` → `\vadjust{}` 修正）。自 v2.5.12 起，ctex 在 LuaTeX 引擎适配中显式移植了 `lltjcore` 的关键补丁。
 
+### LuaTeX 下中文字体的默认选项（#1130）
+
+ctex 在 LuaLaTeX 下的 `\setCJKmainfont`／`\setCJKsansfont`／`\setCJKmonofont`、`\setCJKfamilyfont`、`\newCJKfontfamily`、`\CJKfontspec`、`\addCJKfontfeatures` 都是自己实现的，不经过 luatexja-fontspec。因此 luatexja-fontspec 给字体加的默认选项不会自动生效，ctex 需要自己补。
+
+补默认选项的地方只有一处：`ctex/ctex-engine.dtx` 的 `\@@_use_global_options:N`（LuaTeX 段，`@@` 展开为 `ctex_ltj`）。它有三个调用点：`\ctex_ltj_set_family:nnn`（上面所有命令和字体集里的字体都经过它）、`\@@_save_alternate_auxii:w`（`AlternateFont` 定义的替代字体）和 `\ctex_ltj_set_alternate_family:nn`（`CharRange`）。
+
+选项列表的顺序是：
+
+1. `NFSSEncoding`、`JFM`、`Script = CJK`（v2.6.6 起，#1130），由 `\clist_put_left:Ne` 放在最左边；
+2. `\defaultCJKfontfeatures` 给出的选项；
+3. 字体命令自己的可选项。
+
+fontspec 对同名选项以后出现的为准，所以用户在第 2、3 层写的 `Script` 能覆盖默认值。替代字体只拿到第 1、2 层和它自己的选项，不继承主字体的可选项。`\defaultCJKfontfeatures` 只影响它之后定义的字体；字体集在文档类载入时就定义好了，导言区再写 `\defaultCJKfontfeatures{...}` 改不到它们。
+
+为什么需要 `Script = CJK`：
+
+- fontspec 在没有指定 `Script` 时使用 `latn`。XeLaTeX 下 xeCJK 传给字体的是 `script=hani`，所以同一份源文件在两个引擎下得到的字形可能不同。
+- 思源宋体、思源黑体和 Noto CJK 的 `locl` 特性在 `latn`、`grek`、`cyrl` 的默认语言下把 U+2026 换成西文省略号（三个点落在基线上，宽度是 0.9 em 或 1.06 em），同一条规则还替换数字 0–9；在 `hani` 下不换。ctex 默认用西文字体排 ASCII 数字，所以正文里只有省略号受影响。
+- 字体里没有 `hani` 时（如朱雀仿宋只有 `DFLT`、`cyrl`、`latn`），fontspec 只写一条 Info（`script-not-exist`），不产生 Warning，字体定义里仍是 `script=hani`；luaotfload 这时使用默认 script 下登记的特性，实测字距调整与 `latn` 下相同。
+
+以后如果发现 LuaLaTeX 与 XeLaTeX 的字形不同，先看日志里字体定义的 `script=` 和 `language=`，再查字体的 `locl`。回归测试见 `llmdoc/reference/build-and-test.md` 的「LuaTeX 下字体 script 的回归」。
+
 ### `CJKfntef` 的后端兼容边界（#381）
 
 传统 `CJKfntef` 会载入 `CJK.sty`，其字体族协议与 ctex 的 LuaTeX-ja 后端冲突，会使 `\setCJKmainfont` 的结果依赖加载顺序。`ctex/ctex-engine.dtx:878` 因而在 `\RequirePackage{luatexja}` 前处理两种状态：包已加载则 critical 中止，包未加载则通过 `\@@_disable_package_aux:nnnn` 注册禁载 warning，并推荐 `lua-ul`。
@@ -127,6 +149,12 @@ pdfTeX 下 ctex 通过 CJK 宏包处理中文字符。UTF-8 编码的多字节�
 `ctex.sty` 以 `{style,ctex}` 标签生成，不含引擎标签。引擎 `.def` 代码段通过 `\ctex_at_end:n`（= `\AtEndOfPackage`）延迟到包加载末尾执行重定义，覆写公共区域的默认实现，实现引擎特化。
 
 这一模式的典型用例：各引擎的 `.def` 覆写 `\@@_update_stretch_auxii:` 以添加 `\ctex_if_ccglue_touched:TF` 守卫——这段重定义自 #1068 起对全部引擎生效，此前被 docstrip 守卫限定在 pdftex/xetex，luatex/uptex 因而缺守卫，用户设置的 CJKglue/kanjiskip 会被 `\selectfont` 覆盖。详见 `llmdoc/memory/reflections/1068-selectfont-resets-ccglue.md`。
+
+### 引擎定义文件的公开选择（`engine` 选项，#1122）
+
+`\c_@@_engine_str` 仍按 `\c_sys_engine_str` 自动检测（ApTeX 另判），它只是默认值。宏包/文档类选项 `engine` 把用户给出的名字存进 `\g_@@_engine_tl`，两者共同决定载入 `ctex-engine-<名字>.def`：文件名的确定与存在性检查在 `\ProcessKeyOptions` 之后执行，因此 `ctexopts.cfg` 与宏包选项都能影响它，而错误仍在载入标准文档类之前中止。沿用检测结果却找不到文件时用原有的 `engine-not-supported`，选项给出的名字找不到文件时用 `engine-file-not-found`。
+
+这是**只替换引擎定义文件**的开关，不是切换引擎：中文编码的处理、字体集的自动选择、`fntef` 选项等仍按 `\sys_if_engine_*` 判断真实引擎；引擎定义文件原本负责的设置（例如中文书签参数）由自定义文件自己完成。手册的 `engine` 条目写明这条边界，并说明这些内部接口不保证稳定。键只定义在 `ctex / option` 下，`\ctexset` 不能设置它。选项值按字面使用，与真实引擎不符时不警告。详细决策见 `llmdoc/memory/decisions/1122-engine-option.md`。
 
 ## 字体集系统
 

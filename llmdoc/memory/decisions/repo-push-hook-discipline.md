@@ -13,7 +13,7 @@
 - 有对应 PR 时，等待 hook 检查 CI、尚未确认的 bot 评论和未解决 thread；不得在远端更新成功后提前中断，也不得只用 CI watcher 替代。
 - 对评论中的阻塞问题、重要建议和小问题逐项核实；成立的全部修复、验证、commit、push，不保留已知技术债。
 - 审查意见涉及 PR 描述等元数据时同样修正；判定为误报必须给出可复核的不变量、官方文档或实验依据。若无需代码改动，由 OWNER/MEMBER/COLLABORATOR 在 bot 评论之后回复该依据，再运行 `make check-pr-ci`，不得用空 commit 触发重复 agentic review。
-- CI 全绿且审查意见清零后运行 `llmdoc:update`；文档提交仍进入同一 push 闭环。
+- 开 PR 之前运行 `llmdoc:update`，文档与代码一起提交和推送；审查中的新发现随修复提交一起补。不在 CI 全绿后单独补文档提交，因为每次 push 都会重新触发全部 CI 和 agentic review（2026-11-30 由维护者更正，此前的写法是“CI 全绿且审查意见清零后运行”）。
 - 新分支首次 push 若无 PR，创建 PR 后立即运行 `make check-pr-ci 2>&1`，再按相同规则处理结果。
 
 ## 理由
