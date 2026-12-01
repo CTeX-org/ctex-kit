@@ -1,3 +1,9 @@
+## [zhlineskip-v1.1a](https://github.com/CTeX-org/ctex-kit/releases/tag/zhlineskip-v1.1a)
+
+- `split` 公式上方的间距与单行公式一致，不再明显更窄。
+- 上一条扩展到所有显示公式：`aligned`、`pmatrix` 以及不套任何环境、直接书写的公式，上方间距同样回到单行公式的水平。间距本就在参考值一半以上的公式保持原样，很高的单行公式（带分式、根号、求和号等）仍会被抬高。
+- 新增 `\DeclareRowwiseDisplayEnvironment`，可登记其他宏包的逐行显示环境。
+
 ## [zhlineskip-v1.0h](https://github.com/CTeX-org/ctex-kit/releases/tag/zhlineskip-v1.0h)
 
 - 文档等宽字体改用朱雀仿宋，意大利体改用霞鹜文楷 GB Lite。
