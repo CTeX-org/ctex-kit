@@ -31,7 +31,7 @@
 
 ## memory
 
-- `llmdoc/memory/reflections/1124-zhlineskip-split-display-gap.md` — 反思：公式周围的可见间距 = display skip + TeX 自己插入的行间 glue，后者随公式盒高深变化；报告者指出 `aligned` 与 `split` 同病。记下实测无效的死路（`\prevdepth` 四种写法、`\dollardollar@end` 改 `\lineskip`、`\belowdisplayskip` 事后补偿、幻影深度）与两条关键事实（只有 `\everydisplay` 的赋值活得到落盘、只设 `\lineskip` 不够还要抬 `\lineskiplimit`），落地方案（每次进入显示公式按当时字号标定下限；内层容器在 hook 里复原寄存器；逐行落盘的 `eqnarray`/`align`/`gather`/`multline` 由 `\pretocmd` 在启动宏开头置局部布尔豁免），以及「整盒高深测不到间距」「参考盒子必须同形」「一次性标定会在脚注等处失准」「`\changes` 里不能写 `$$`/`\[...\]`」四条教训。
+- `llmdoc/memory/reflections/1124-zhlineskip-split-display-gap.md` — 反思：公式周围的可见间距 = display skip + TeX 自己插入的行间 glue，后者随公式盒高深变化；报告者指出 `aligned` 与 `split` 同病。记下实测无效的做法（`\prevdepth` 四种写法、`\dollardollar@end` 改 `\lineskip`、`\belowdisplayskip` 事后补偿、幻影深度）、三版做法的演变和最终合入的做法（PR #1125：每次进入显示公式按当时字号标定参考值写进 `\lineskip`，`\lineskiplimit` 取参考值的一半；内层容器在 hook 里复原寄存器；`eqnarray`/`align`/`gather`/`multline` 由 `\pretocmd` 的局部布尔跳过，第三方逐行环境用 `\DeclareRowwiseDisplayEnvironment` 登记）。第二版把 `\lineskiplimit` 设成参考值，审查发现普通单行公式也被抬高；改成一半后，带分式、根号、求和、积分的单行公式仍会变，调阈值分不开它们和 `split`。教训：测试里的公式要紧接在文字后面写（前面有 `\par` 时任何阈值都不触发）、「不该变的东西」要用现实的输入在三种引擎下测、「调参数就能避开」要实测、整盒高深测不到间距、参考盒子必须同形、`\changes` 里不能写 `$$`/`\[...\]`。
 
 - `llmdoc/memory/reflections/1119-loading-error-log-diagnostic.md` — 反思：空的规范化输出不能用于猜测加载期根因或更新基线；验证日志选项必须保留 CI 的调用条件，显式单测试默认显示失败日志会使对照失去判别力；后续通过不等于根因已查明。
 
