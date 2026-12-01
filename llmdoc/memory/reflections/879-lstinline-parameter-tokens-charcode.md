@@ -1,6 +1,6 @@
 ---
 name: 879-lstinline-parameter-tokens-charcode
-description: 反思 #879 `\lstinline` 中 catcode 6 token 字符码丢失的修复——#378 catcode-class regex 方案的隐含"替换端硬编码 codepoint"局限在 `\catcode\`\&=6` 场景被显式触发，改用 token 级 `\tl_map_inline:Nn` + `\token_if_parameter:NTF` + `\char_generate:nn` 保留原字符码
+description: '反思 #879 `\lstinline` 中 catcode 6 token 字符码丢失的修复——#378 catcode-class regex 方案的隐含"替换端硬编码 codepoint"局限在 `\catcode\`\&=6` 场景被显式触发，改用 token 级 `\tl_map_inline:Nn` + `\token_if_parameter:NTF` + `\char_generate:nn` 保留原字符码'
 metadata:
   type: feedback
 ---
@@ -16,8 +16,8 @@ U+0023（`#`），导致输出错字。
 实施位置在 `xeCJK/xeCJK.dtx` L11856-11878 `\@@_listings_rescan:Nn`，方案由
 muzimuzhi 在 #799 评论中给出。两个 commit：
 
-- `4875e4dc` fix(xeCJK): `\lstinline` 中保留 catcode 6 token 的原字符码 (#879)
-- `e5aa9937` docs(xeCJK): `\@@_drain_ecglue:` false 分支补一行清空意图注释
+- `e5216b7c` fix(xeCJK): `\lstinline` 中保留 catcode 6 token 的原字符码 (#879)
+- `c1fe60f2` docs(xeCJK): `\@@_drain_ecglue:` false 分支补一行清空意图注释
 
 回归测试：`xeCJK/testfiles/listings-hash01.lvt` 新增 Test 6（`\catcode\`\&=6`
 场景）。
@@ -138,7 +138,7 @@ catcode/codepoint 桥接）。
 
 仅保留在本反思（不提升到稳定文档）：
 
-- e5aa9937 的 `\@@_drain_ecglue:` 注释补充本质是顺手补 #880 的 drain 实现意图，
+- c1fe60f2 的 `\@@_drain_ecglue:` 注释补充本质是顺手补 #880 的 drain 实现意图，
   与 #879 主修复无关，归到 reflection 范畴。
 - "promotion 时要把适用边界一起写下来"这条人因教训本身——值得记住，但属于
   反思范畴。
@@ -155,8 +155,8 @@ catcode/codepoint 桥接）。
 ## 相关引用
 
 - 实现位置：`xeCJK/xeCJK.dtx` `\@@_listings_rescan:Nn` 段（L11856-11878），
-  commit `4875e4dc`。
-- 注释补充：`\@@_drain_ecglue:` false 分支清空意图，commit `e5aa9937`。
+  commit `e5216b7c`。
+- 注释补充：`\@@_drain_ecglue:` false 分支清空意图，commit `c1fe60f2`。
 - 回归测试：`xeCJK/testfiles/listings-hash01.lvt` Test 6。
 - 上游方案：muzimuzhi 在 PR #799 评论中给出的 token 级写法。
 - 前一篇直接相关反思：[[378-lstinline-hash-doubling]]。

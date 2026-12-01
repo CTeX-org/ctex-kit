@@ -1,6 +1,6 @@
 ---
 name: 1030-1031-composite-action-semantics
-description: 记录 PR #1028 本地化 Agent runtime 后，复合 Action 与 job step 字段／默认 shell 语义差异导致六个 Agent job 全部无法启动，以及 pull_request_target 的 base.sha 是分叉点而非分支 HEAD 的诊断教训
+description: '记录 PR #1028 本地化 Agent runtime 后，复合 Action 与 job step 字段／默认 shell 语义差异导致六个 Agent job 全部无法启动，以及 pull_request_target 的 base.sha 是分叉点而非分支 HEAD 的诊断教训'
 metadata:
   type: feedback
 ---
@@ -41,7 +41,7 @@ step 失败，Agent 从未启动。同一 step 的 `continue-on-error` 未被拒
 本地 `test-agentic-workflow-contract.py` 因此全绿，却放过了 GitHub 平台一定会拒绝的字段——校验器
 的字段表是从 job step 的既有认知推断出来的，从未与复合 Action 的实际支持范围核对过。
 
-**缺陷二（PR #1031，`e972467a`，PR 仍 OPEN）**：第一个缺陷修好、Action 能够加载以后才暴露。
+**缺陷二（PR #1031，`ef92a784`，PR 仍 OPEN）**：第一个缺陷修好、Action 能够加载以后才暴露。
 复合 Action 的 `run` 默认 shell 是 `bash -e -o pipefail`，与 job step 的默认值不同。
 `Register TeX Live fonts with fontconfig` step 里
 `tl_root=$(tlmgr conf | awk -F= '/TEXMFDIST/{...;print $2;exit}')` 在 awk 匹配后立即 `exit`，

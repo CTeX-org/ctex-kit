@@ -1,6 +1,6 @@
 ---
 name: 931-biblatex-pagetracker-let-shadow
-description: 反思 xeCJK #931 中 biblatex 的 pagetracker=page 选项通过 \let 拷贝 \blx@pagetracker@context 到 \blx@pagetracker 的时机陷阱——正确 hook 点必须是 \let 目标而非 \let 源，且必须延迟到 \at_end_preamble 才生效
+description: '反思 xeCJK #931 中 biblatex 的 pagetracker=page 选项通过 \let 拷贝 \blx@pagetracker@context 到 \blx@pagetracker 的时机陷阱——正确 hook 点必须是 \let 目标而非 \let 源，且必须延迟到 \at_end_preamble 才生效'
 metadata:
   type: feedback
 ---
@@ -9,7 +9,7 @@ metadata:
 
 ## Task
 
-修复 xeCJK issue #931：中文参考文献条目首字符前多出一段空白。zepinglee 提供的 minimal repro（`biblatex` + `authoryear` style + `biber` backend）显示 `张伯伟 2002` 里 `张` 前有多余 `\CJKecglue`，二分定位到 xeCJK 的 `0118358a`（PR #315 全局 whatsit 恢复链）。
+修复 xeCJK issue #931：中文参考文献条目首字符前多出一段空白。zepinglee 提供的 minimal repro（`biblatex` + `authoryear` style + `biber` backend）显示 `张伯伟 2002` 里 `张` 前有多余 `\CJKecglue`，二分定位到 xeCJK 的 `0118358a`（#315 的全局 whatsit 恢复链）。
 
 最终的修复是在 `xeCJK.dtx` 中新增 `\@@_patch_biblatex_pagetracker:` 段（补丁点选 `\blx@pagetracker`，hook 时机 `\@@_at_end_preamble:n`），语义为清空 `\g_@@_last_node_tl` 而非补/drain ecglue；新增回归测试 `xeCJK/testfiles/biblatex-ecglue01.lvt`。`xeCJK l3build check` 88/88 全绿。
 
@@ -21,7 +21,7 @@ metadata:
 
 ## What Went Wrong
 
-1. **误把 `\let` 当符号引用**。直觉上把 `\let\A\B` 看成"以后 `\A` 都跳去 `\B`"，其实 TeX 里是**值传递**——`\A` 冻结到执行 `\let` 那一刻 `\B` 的 meaning，后续再改 `\B` 不影响 `\A`。这是 TeX 补丁最经典的时序陷阱之一，本次踩中的情况是"biblatex 的 pagetracker 用 `\let` 把可选行为绑定成硬拷贝"。同型陷阱在 hyperref / listings 等宏包里也常见（`\let\originalCS\somecommand` 保存旧定义再重定义 `\somecommand`，patch 挂在 `\somecommand` 上就不会生效）。
+1. **误把 `\let` 当符号引用**。直觉上把 `\let\A\B` 看成"以后 `\A` 都跳去 `\B`"，其实 TeX 里是**值传递**——`\A` 冻结到执行 `\let` 那一刻 `\B` 的 meaning，后续再改 `\B` 不影响 `\A`。这是 TeX 补丁最经典的时序陷阱之一，本次遇到的情况是"biblatex 的 pagetracker 用 `\let` 把可选行为绑定成硬拷贝"。同型陷阱在 hyperref / listings 等宏包里也常见（`\let\originalCS\somecommand` 保存旧定义再重定义 `\somecommand`，patch 挂在 `\somecommand` 上就不会生效）。
 2. **hook 时机与包内部延迟展开的耦合没排查**。`\@@_package_hook:nn { biblatex }` 展开为 `\ctex_at_end_package:nn { biblatex }`，即 `package/biblatex/after` LaTeX3 hook——它 fire 时机是**包主 `.sty` 执行完**，但 biblatex 的 style 加载（`\RequireBibliographyStyle{\blx@bbxfile}` at biblatex.sty L16439）**在 `.sty` 内部**发生，也就是 hook fire 之前 `.bbx` 已经加载并跑了 `\ExecuteBibliographyOptions`。事前没想到"包主 sty 加载内部会 require 一系列 style 且立即 exec options"这种嵌套 mount 模型。
 3. **诊断第一步做错了 grep 方向**。看到多余 ecglue 就直接扫源码里 `abx@aux@page`——找到 `\blx@pagetracker@context`（write 的宿主）就当成 hook 点，没进一步查"这个 context 函数是**谁**调用"。正确顺序应该是从 `\blx@bibitem` 逆推：`\blx@bibitem` 调 `\blx@pagetracker` → grep 才发现 `\let\blx@pagetracker\blx@pagetracker@context`。走反了 grep 方向浪费了一次全 build + run 的迭代（xeCJK unpack + biber + xelatex ×3 大约 15s，本次多试一轮）。
 4. **首次 unpack 后没确认 sty 时间戳与 dtx 一致**。改完 dtx 直接 xelatex 跑，看到多余 ecglue 还在时以为 patch 逻辑不对，实际是 `xeCJK.sty` 还是旧的（dtx 10:04、sty 10:02）。这次是靠"文件加载对不对？历史上好几次搞错了版本来着"的人工纠错才发现。已有 memory 里没记录这条硬约束（`dtx` 改完必须 `l3build unpack` + 显式检查 sty mtime）。
@@ -36,7 +36,7 @@ metadata:
 
 - 架构文档 `xecjk-architecture.md` 的"边界恢复修复点选择矩阵"目前只覆盖两个维度：遮蔽节点类型 + 调用方扫描语义。需要追加第三个维度：**目标控制序列的绑定方式**（普通 `\def` vs `\let` 拷贝目标）。
 - 缺少 xeCJK hook 三档时机的对照表：（1）fire 时机相对 `\usepackage` 展开的先后；（2）能否捕获"包内部 nested `\Require*Style` 加载"；（3）能否捕获"包内部选项立即 `\let` 绑定"。
-- `dtx` 改完后**必须** `l3build unpack` 才能重跑测试的硬约束，`reference/build-and-test.md` 里没写清楚"改 dtx 后跑测试的强制两步流程"。这条踩过好几次（本次是"改完直接跑"，靠 mtime 对比才自救），值得提升到 reference。
+- `dtx` 改完后**必须** `l3build unpack` 才能重跑测试的硬约束，`reference/build-and-test.md` 里没写清楚"改 dtx 后跑测试的强制两步流程"。这个问题出现过好几次（本次是"改完直接跑"，靠 mtime 对比才自救），值得提升到 reference。
 
 ## Promotion Candidates
 
@@ -63,7 +63,7 @@ metadata:
 
 适合保留为本反思（不上推）：
 
-- `dtx` 改完必须 `l3build unpack` 的硬约束——已经在 `reference/build-and-test.md` 里隐含（`l3build` 章节），但没做成硬 checklist；本次是纯个人流程失误，属于工作流经验而非架构层面。若下次再踩，考虑升级为 memory feedback。
+- `dtx` 改完必须 `l3build unpack` 的硬约束——已经在 `reference/build-and-test.md` 里隐含（`l3build` 章节），但没做成硬 checklist；本次是纯个人流程失误，属于工作流经验而非架构层面。若下次再犯，考虑升级为 memory feedback。
 
 ## Follow-up
 
@@ -73,7 +73,7 @@ metadata:
 
 ## 相关引用
 
-- 实现位置：`xeCJK/xeCJK.dtx` 中 `\@@_patch_biblatex_pagetracker:` 段（本次改动 68 行注释 + 15 行代码）。
+- 实现位置：`xeCJK/xeCJK.dtx` 中 `\@@_patch_biblatex_pagetracker:` 段（本次改动 68 行注释 + 15 行代码；#999 之后该段改名为 `\@@_boundary_register_biblatex_pagetracker:`）。
 - 回归测试：`xeCJK/testfiles/biblatex-ecglue01.lvt` / `.tlg`（stub 版 `\blx@pagetracker` 触发 `\protected@write` whatsit）。
 - biblatex 上游证据链：`biblatex.sty` L10195（`\blx@pagetracker@context` 定义）、L15618（`\let\blx@pagetracker\blx@pagetracker@context`）、L16439（`\RequireBibliographyStyle`）、`authoryear.bbx` L147（`\ExecuteBibliographyOptions{...pagetracker,...}`）。
 - 同方向对照反思：[[910-verb-null-hbox-drain]]（drain 通用版 vs 专用版）、[[809-810-hyperref-annot-ecglue]]（`\Hy@BeginAnnot` 选择性重放 + 保留 `default` 分支的约束）、[[../decisions/910-verb-drain-vs-drain-verb]]（drain 变体决策）。

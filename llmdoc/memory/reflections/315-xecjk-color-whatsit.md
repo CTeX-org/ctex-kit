@@ -1,6 +1,6 @@
 ---
 name: 315-xecjk-color-whatsit
-description: xeCJK #315 修复反思：当 \special 插入 whatsit 节点时，不能只依赖 \lastkern 检测边界标记，必须保留可跨 whatsit 恢复 glue 的状态
+description: 'xeCJK #315 修复反思：当 \special 插入 whatsit 节点时，不能只依赖 \lastkern 检测边界标记，必须保留可跨 whatsit 恢复 glue 的状态'
 type: reflection
 ---
 

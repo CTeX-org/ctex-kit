@@ -1,6 +1,6 @@
 ---
 name: 1074-drop-l3backend-workaround
-description: 记录 #1074 撤除 l3backend 版本错配 workaround（scripts/sync-l3backend.sh 及三处调用）的过程；上游已把 l3backend 并入 l3kernel，核心教训是撤除条件要看 kpsewhich 实际解析到哪一份文件，不是看旧包在不在（两份同名 .def 可以共存、日期不同）；预判过的失败窗口（CTAN 404 撞上 tlnet 过渡态）没有撞上，但预判本身仍值得记录；撤除的清点范围与引入时对称
+description: '记录 #1074 撤除 l3backend 版本错配 workaround（scripts/sync-l3backend.sh 及三处调用）的过程；上游已把 l3backend 并入 l3kernel，核心教训是撤除条件要看 kpsewhich 实际解析到哪一份文件，不是看旧包在不在（两份同名 .def 可以共存、日期不同）；预判过的失败窗口（CTAN 404 撞上 tlnet 过渡态）没有撞上，但预判本身仍值得记录；撤除的清点范围与引入时对称'
 metadata:
   type: feedback
 ---

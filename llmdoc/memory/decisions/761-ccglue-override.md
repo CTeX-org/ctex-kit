@@ -1,4 +1,4 @@
-# Issue #761: CJKglue 导言区设置被覆盖
+# Issue #761：CJKglue 导言区设置被覆盖
 
 ## 问题
 
@@ -37,5 +37,5 @@
 
 - PR #771，分支 `fix/761-ccglue-override`（原始修复，限定 pdftex/xetex）
 - Issue #1068，反思 [[../reflections/1068-selectfont-resets-ccglue]]（补齐 luatex/uptex）
-- 源码 `ctex/ctex.dtx`、`ctex/ctex-engine.dtx`
+- 源码 `ctex/ctex-kernel.dtx`、`ctex/ctex-engine.dtx`
 - 回归测试 `ctex/test/testfiles/ccglue01.lvt`／`ccglue02.lvt`（pdftex/xetex）、`ccglue03.lvt`（luatex/uptex，#1068）

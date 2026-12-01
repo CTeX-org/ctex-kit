@@ -1,6 +1,6 @@
 ---
 name: 1130-luatex-cjk-script
-description: 记录 #1130 给 LuaLaTeX 下的中文字体默认加 Script=CJK；过程上的教训：llmdoc 要在开 PR 之前更新并随代码一起推送（维护者更正）、`\changes` 正文里的 `=` 只有排版手册才会报错、Fandol 对依赖字体特性的缺陷没有判别力
+description: '记录 #1130 给 LuaLaTeX 下的中文字体默认加 Script=CJK；过程上的教训：llmdoc 要在开 PR 之前更新并随代码一起推送（维护者更正）、`\changes` 正文里的 `=` 只有排版手册才会报错、Fandol 对依赖字体特性的缺陷没有判别力'
 metadata:
   type: feedback
 ---

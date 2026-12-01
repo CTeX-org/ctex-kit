@@ -97,7 +97,7 @@ CJKutf8 路线必须单独覆盖，不能只测 XeTeX：禁用分支用 `\use_i:
 
 因此 2e（`pinyinscope` 环境）对全局赋值变异**没有**判别力——环境自己在开头就调 `\enablepinyin`，正好违反了前提 2。它固定的是该路径的正常输出，价值在于回归测试，而不是对变异有判别力；这里如实记下，不夸大。
 
-**测试项之间会通过残留状态互相干扰，新增项可能破坏既有项的证据。** 补完上述用例后，第 9b 项（`footnote=true` 时脚注内注音）的判据 `3.19995pt` 从基线里消失了——`75766ee9` 有、`1521e53f` 起没有。根因：`\enablepinyin` 的第二个 `\bool_if:NF` 块以 `\bool_if:NF \l_@@_enable_bool` 为条件，我新增的 2c／2d／2f 都在顶层留下 `en=T`，于是 9b 进入环境、调用 `\enablepinyin` 时那个条件不成立，`\@@_restore_footnote:` 没有重新执行，脚注里的注音就没了。逐项二分排查，确认这三项各自都会造成这个问题。修正办法是把它们各自用 `{...}` 包住，让 `en` 的改动不外泄；包好后 `3.19995` 回到基线。**新增测试项后要检查既有项的关键判据是否还在**，而不是只看退出码。
+**测试项之间会通过残留状态互相干扰，新增项可能破坏既有项的证据。** 补完上述用例后，第 9b 项（`footnote=true` 时脚注内注音）的判据 `3.19995pt` 从基线里消失了——`75766ee9` 有、`8719c92e` 起没有。根因：`\enablepinyin` 的第二个 `\bool_if:NF` 块以 `\bool_if:NF \l_@@_enable_bool` 为条件，我新增的 2c／2d／2f 都在顶层留下 `en=T`，于是 9b 进入环境、调用 `\enablepinyin` 时那个条件不成立，`\@@_restore_footnote:` 没有重新执行，脚注里的注音就没了。逐项二分排查，确认这三项各自都会造成这个问题。修正办法是把它们各自用 `{...}` 包住，让 `en` 的改动不外泄；包好后 `3.19995` 回到基线。**新增测试项后要检查既有项的关键判据是否还在**，而不是只看退出码。
 
 **观察点的选择要按「该路径是否确实检查被测状态」来定，不同项的理由可能不同。** 2f 声称覆盖「`\enablepinyin` 把总开关重新置真」这条路径，但初版用 `\xpinyin*{语}` 观察，实测把 `\enablepinyin` 的那个判断条件改成 `\bool_if:NF \c_true_bool`（让 `\enablepinyin` 永不置真总开关）后整份文件仍全绿——因为 `\xpinyin*` 的注音由 `\@@_replace_CJKsymbol:` 装的 `\CJKsymbol` 自动钩子产生，那条路径不检查 `\l_@@_enable_all_bool`。改用 `\xpinyin{长}{chang2}` 后该变异使 `cháng` 消失。注意这与 2b 的原因不同：2b 是观察点自己调 `\enablepinyin` 把状态改回去，2f 是观察点根本不经过被测的那个判断。
 
@@ -115,7 +115,7 @@ CJK 侧 TEST 7 的初版是恒真断言，有两个容易出错的地方值得�
 
 * `xpinyin/xpinyin.dtx`（更新了实现、补充了 `\disablepinyin*` 用户文档及 `\changes`）
 * `Makefile`（同步更新了 `CHANGELOG_PKGS` 与相关注释）
-* `CHANGELOG.md`
+* `xpinyin/CHANGELOG.md`
 * `xpinyin/testfiles/pinyin-scope01.lvt`／`.tlg`、`xpinyin/testfiles-cjk/pinyin-cjkutf8-01.lvt`／`.tlg`（补齐上述回归覆盖）
 
 

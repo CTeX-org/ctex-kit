@@ -69,7 +69,7 @@ Boundary→Default 新增 `\@@_recover_ecglue_source_space:`。只有 `\g_@@_glu
 - color/xcolor push/pop 与 l3color 后端使用 transparent，`\color@b@x` 使用 wrapped-box；颜色 saved marker、专用 pending 与 hlist/whatsit 回退删除。
 - xeCJKfntef 与原生 ulem 使用 `stream-ulem`，其 group 入口和 `\ULon` 共用“仅最外层启动”协议；独立 under-symbol 使用同一 capture。fntef saved-last-node、颜色方向隔离和直接 pending 删除。外层 glue callback 只负责把 framework 已决定的 glue 放到装饰区间外。
 - `\lstinline` 的分隔符和花括号入口使用 `auto` stream，并在共同 deinit 结束；listings 的 token rescan 逻辑继续独立处理 catcode 语义。
-- `\verb` 的 language whatsit 主动 flush 保留，但只负责在 stream 结束前物化节点；biblatex 仍须在 preamble 结束后注册最终 `\let` 目标；l3color/meta/listings/ulem 的薄 wrapper 仍须保持第三方签名或扫描时序。这些适配器不复制边界恢复算法。
+- `\verb` 的 language whatsit 主动 flush 保留，但只负责在 stream 结束前让节点实际进入列表；biblatex 仍须在 preamble 结束后注册最终 `\let` 目标；l3color/meta/listings/ulem 的薄 wrapper 仍须保持第三方签名或扫描时序。这些适配器不复制边界恢复算法。
 
 ## 机制边界
 
@@ -79,7 +79,7 @@ TeX 节点不记录 glue 的来源。已注册命令右侧如果有一枚显式 
 
 **#1003 由 PR #1005 修复**：第一类失败中，末类别 marker 已正确识别为 Default，真正过期的是盒子内部大写字母留下的 `\g_@@_space_factor_int=999`；重放 marker 时同步外层真实 `\spacefactor=1000` 后，盒子外部的源码空格可按直接输入换成 `CJKecglue`。第二类失败的物理节点形状为“`CJK-space` marker + 7pt glue + 零尺寸 hbox”；post-transparent 只在已注册零尺寸盒子和一枚 glue 的范围内移动有 marker 证明的后缀，让既有恢复链自行决定替换或保留 glue。该能力不扫描第二枚 glue、普通 hbox 或 whatsit。
 
-**Boundary→CJK 方向已补上相同的检查（#996，PR #1001，commit 085f4f86）**：`\@@_check_for_glue_skip:` 在 Boundary→CJK 方向也调用 `\@@_skip_if_interword:N`。只有待检查的 glue 为 finite、带 shrink，而且自然宽度等于词间空格时，才可能把它当作源码空格；其他显式 glue 不再被替换为 `CJKglue`。新增的 `\@@_glue_check_expire_stale:` 会在最外层恢复逻辑发现节点列表为空时清除过期 pending，因为空列表中不可能有相邻的 xeCJK marker；capture 活跃时不清除，以便 ulem 等 stream 把 pending 从内部盒子带到命令外的实际边界。这两处修改修复了 `\g_@@_glue_check_pending_bool` 越过 `\hbox` 或 `\setbox` 分组、误把下一个盒子中的显式 `\hskip` 当作源码词间空格的问题。回归测试 `boundary-crossbox01.lvt` 覆盖 issue MWE、`\kern0pt` 处理方法、同一盒子与不同盒子中的显式 glue，以及两个方向的源码空格处理。旧基线 `boundary-space02.tlg` 和 `fntef-space02.tlg` 的 20pt、40pt 是 pending 泄漏造成的错误输出；修复后的 23.33pt、43.33pt 才符合“显式 `\ ` 原样保留”的测试说明。如果显式 glue 与词间空格在节点列表中没有区别，TeX 仍无法判断来源；处理方法见下文「右侧源码空格的机制边界」。
+**Boundary→CJK 方向已补上相同的检查（#996，PR #1001，commit dd4c464e）**：`\@@_check_for_glue_skip:` 在 Boundary→CJK 方向也调用 `\@@_skip_if_interword:N`。只有待检查的 glue 为 finite、带 shrink，而且自然宽度等于词间空格时，才可能把它当作源码空格；其他显式 glue 不再被替换为 `CJKglue`。新增的 `\@@_glue_check_expire_stale:` 会在最外层恢复逻辑发现节点列表为空时清除过期 pending，因为空列表中不可能有相邻的 xeCJK marker；capture 活跃时不清除，以便 ulem 等 stream 把 pending 从内部盒子带到命令外的实际边界。这两处修改修复了 `\g_@@_glue_check_pending_bool` 越过 `\hbox` 或 `\setbox` 分组、误把下一个盒子中的显式 `\hskip` 当作源码词间空格的问题。回归测试 `boundary-crossbox01.lvt` 覆盖 issue MWE、`\kern0pt` 处理方法、同一盒子与不同盒子中的显式 glue，以及两个方向的源码空格处理。旧基线 `boundary-space02.tlg` 和 `fntef-space02.tlg` 的 20pt、40pt 是 pending 泄漏造成的错误输出；修复后的 23.33pt、43.33pt 才符合“显式 `\ ` 原样保留”的测试说明。如果显式 glue 与词间空格在节点列表中没有区别，TeX 仍无法判断来源；处理方法见 `llmdoc/architecture/xecjk-architecture.md`「右侧源码空格的机制边界」。
 
 **rule 按 Default、行内公式按独立 `math` 类别重建边界（#998/#1002）**：rule 和公式都不触发 XeTeX interchar class 转换，但两者的源码空格语义不同。`\vrule` 继续由 `\@@_boundary_if_capture_box_visible:` 根据盒子尺寸和末节点类型按 Default 处理；行内公式则以直接 `$x$` 为 oracle，不能再降为普通西文字母。
 
@@ -113,10 +113,10 @@ post-transparent 的零尺寸盒子前若还有一枚候选或显式 glue，探�
 用户报告 #995/#996/#998 的 A/B 复现（v3.10.3 发行版 vs PR #999 开发分支）已完成根因定位；#1000 是后续独立报告的 siunitx 边界丢失问题：
 
 - **#995 已由 #999 框架顺带修复**。旧 `\set@color`/`\reset@color` 补丁曾在 `\settowidth` 等离线测量场景写 `\g_@@_last_node_tl` 并让旧 whatsit 猜测分支信任陈旧全局 tl，导致 `\settowidth{...}{甲\colorbox{yellow}{乙}}` 污染全局边界状态，使随后相同源码的 `\hbox{丙\special{audit} 丁}` 从 23.33pt 变为 20.0pt。capture/register 框架删除这两个机制（`\set@color`/`\reset@color` 改注册为 `transparent`）后 DELTA=0。回归测试 `xeCJK/testfiles/colorbox-measure01.lvt`：两组 direct-input oracle（含 `\special` whatsit 的盒子、纯文本盒子）在 `\settowidth`+`\colorbox` 测量前后逐次宽度比较（`\wd` 相等）。
-- **#996 已由 PR #1001（commit 085f4f86）修复**：见上文“机制边界”一节 Boundary→CJK 方向对称校验。
-- **#998 已由 PR #1001（commit 14336c4d）修复**：box/wrapped-box 的可见性后备能识别不触发 interchar 转换的 rule 和 math 节点；rule 继续按 Default 重建，公式的精确类别和源码空格语义随后由 #1002 的 `math` 类别补全。
-- **#1000 已由 PR #1001（commit c8c803bf）修复**：siunitx 的 `\unit`、`\qty` 和 `\num` 在 math 模式排版数字与单位，入口的 `\mathon` 会遮住左侧 CJK marker，情况与修复前的 `\eqref` 相同，因此注册为固定 Default 首尾的 `stream` capture（`\@@_boundary_register_siunitx:`）。v2 旧名 `\si`、`\SI` 是独立的顶层命令；注册前分别用 `\cs_if_exist:cT` 检查命令是否存在。`\ang` 会输出角度符号，目前还没有确定应与哪种直接输入比较，因此暂不注册。回归测试 `siunitx-ecglue01.lvt` 包含 9 组 `\BoundaryMatrix`，每组执行 4 种源码空格组合，共 36 个宽度比较，另检查 math 内嵌使用后的 capture 栈是否归零。
-  - **#1092 更正（`f83102bc`，上一条保留为 #1000 时的历史记录）**：“注册为固定 Default 首尾”与“`\ang` 暂不注册”两处已不是当前实现。#1092 把同族 12 个命令（区间、列表、乘积、复数、`\duration`、`\ang`、`\SIrange`、`\SIlist`）也逐个注册，17 个命令全部改为 `auto` stream，并包装 `\siunitx_print_math:n`，在不处于数学模式时先报告 Default；v2 没有该函数则不包装。`\ang` 以首尾字符相同的文本（`30°`）为 oracle。改为 `auto` 的原因是输出首尾可配置成汉字，固定 Default 会在汉字一侧多补 `\CJKecglue`（第一版 `ee4d5112` 因此被审查推翻）。当前设计见 `llmdoc/architecture/xecjk-architecture.md` 兼容补丁表，测试组成见 `llmdoc/reference/build-and-test.md`，过程见 `llmdoc/memory/reflections/1092-siunitx-range-auto-stream.md`。
+- **#996 已由 PR #1001（commit dd4c464e）修复**：见上文“机制边界”一节 Boundary→CJK 方向对称校验。
+- **#998 已由 PR #1001（commit aef70a1b）修复**：box/wrapped-box 的可见性后备能识别不触发 interchar 转换的 rule 和 math 节点；rule 继续按 Default 重建，公式的精确类别和源码空格语义随后由 #1002 的 `math` 类别补全。
+- **#1000 已由 PR #1001（commit 7a8c939a）修复**：siunitx 的 `\unit`、`\qty` 和 `\num` 在 math 模式排版数字与单位，入口的 `\mathon` 会遮住左侧 CJK marker，情况与修复前的 `\eqref` 相同，因此注册为固定 Default 首尾的 `stream` capture（`\@@_boundary_register_siunitx:`）。v2 旧名 `\si`、`\SI` 是独立的顶层命令；注册前分别用 `\cs_if_exist:cT` 检查命令是否存在。`\ang` 会输出角度符号，目前还没有确定应与哪种直接输入比较，因此暂不注册。回归测试 `siunitx-ecglue01.lvt` 包含 9 组 `\BoundaryMatrix`，每组执行 4 种源码空格组合，共 36 个宽度比较，另检查 math 内嵌使用后的 capture 栈是否归零。
+  - **#1092 更正（`f05ab3c7`，上一条保留为 #1000 时的历史记录）**：“注册为固定 Default 首尾”与“`\ang` 暂不注册”两处已不是当前实现。#1092 把同族 12 个命令（区间、列表、乘积、复数、`\duration`、`\ang`、`\SIrange`、`\SIlist`）也逐个注册，17 个命令全部改为 `auto` stream，并包装 `\siunitx_print_math:n`，在不处于数学模式时先报告 Default；v2 没有该函数则不包装。`\ang` 以首尾字符相同的文本（`30°`）为 oracle。改为 `auto` 的原因是输出首尾可配置成汉字，固定 Default 会在汉字一侧多补 `\CJKecglue`（第一版 `20b342c1` 因此被审查推翻）。当前设计见 `llmdoc/architecture/xecjk-architecture.md` 兼容补丁表，测试组成见 `llmdoc/reference/build-and-test.md`，过程见 `llmdoc/memory/reflections/1092-siunitx-range-auto-stream.md`。
 
 四个问题均已发布确认评论；#996/#998/#1000 的 before/after 视觉对比存放在 gh-assets 固定提交 `fcff1eb3`，#995 的 MWE/截图存放在 `gh-assets:issues/995/`。#996、#998、#1000 在 #992 issue 活表上的行按既有惯例——PR #1001 未合并前只作预览，合并后须从合并提交复验再更新为已修复状态。PR #999 body 已加 `Closes #995`。
 

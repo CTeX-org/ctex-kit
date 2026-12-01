@@ -34,7 +34,7 @@ metadata:
 - #873 走的是 boundary check 的 hbox else 分支，根本不进 `\@@_recover_glue_whatsit:`。
 - #880 在 math 模式下 marker 已被吃掉，更进不去 whatsit 恢复链。
 - 收窄 default 分支是另一类问题——“防御任意第三方 whatsit 误触发”。它与 #873 / #880 的根因正交。
-- **核心规律**：修复位置取决于“被遮蔽的节点类型”，不取决于 marker 类型。详见 [[../../architecture/xecjk-architecture]] 中“边界恢复修复点选择矩阵”。
+- **核心规律**：修复位置取决于“被遮蔽的节点类型”，不取决于 marker 类型。这些补丁后来的去向见 [[../../architecture/xecjk-architecture]] 中“旧边界补丁的吸收结果”。
 
 ## 后续
 
@@ -42,6 +42,6 @@ metadata:
 
 ## 实现与测试引用
 
-- 实现：`xeCJK/xeCJK.dtx` `\@@_patch_hd_target:` / `\@@_patch_url_format:`（commit `7c3a2c2e`）。
+- 实现：`xeCJK/xeCJK.dtx` `\@@_patch_hd_target:` / `\@@_patch_url_format:`（commit `c5c98ac4`）。
 - 回归测试：`xeCJK/testfiles/hypdoc-ecglue01.lvt` / `url-ecglue01.lvt`。
 - 反思：[[../reflections/873-880-meta-url-hbox-math-boundary]]。

@@ -1,6 +1,6 @@
 ---
 name: 315-252-476-xecjk-ecglue-fixes
-description: xeCJK #252/#476 修复反思：CJKecglue 的度量必须在正确的 CJK 字体上下文中缓存，且与 #315 一样属于 interchar 边界恢复路径问题
+description: 'xeCJK #252/#476 修复反思：CJKecglue 的度量必须在正确的 CJK 字体上下文中缓存，且与 #315 一样属于 interchar 边界恢复路径问题'
 type: reflection
 ---
 

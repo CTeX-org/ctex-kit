@@ -15,7 +15,7 @@
 - 起初把问题误判成 xeCJK 自己的分组 token 实现细节，先尝试把 `\c_group_begin_token` / `\c_group_end_token` 改成 `\begingroup` / `\endgroup`，但这并没有触及真正的不变量。
 - 初次本地复现失败，因为环境中系统安装的是 xeCJK v3.9.1，未优先使用 `build/unpacked/` 中的当前构建产物验证 unreleased 改动，导致一开始对“问题是否真实存在”判断不稳定。
 - 调查早期过于关注“protected 宏是否会妨碍展开”，差点把问题缩小成 `\protected` 属性；实际上即便换成普通宏，只要 `\char` 不再是原语，xint 这种依赖 `\let` 保存原语语义的包仍会损坏。
-- 错误栈从 `xinttrig.sty` 的 `\xintdefvar` 处爆出，容易让人继续深挖 xint 算术实现；但真正值得优先确认的是 xint 在加载期保存了哪个 token，以及该 token是不是原语。
+- 错误栈从 `xinttrig.sty` 的 `\xintdefvar` 处爆出，容易让人继续深挖 xint 算术实现；但真正值得优先确认的是 xint 在加载期保存了哪个 token，以及该 token 是不是原语。
 
 ## Root Cause
 - 根因不是 xint 的表达式求值本身，而是 xeCJK 在包加载阶段改变了全局 `\char` 的语义身份：从“引擎级原语”变成了“宏包装层”。

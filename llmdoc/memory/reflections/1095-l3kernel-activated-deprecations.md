@@ -1,6 +1,6 @@
 ---
 name: 1095-l3kernel-activated-deprecations
-description: 记录 #1095／PR #1096 排查 l3kernel 2026-09-09 启用两批弃用后 xeCJK、zhnumber、ctex 调试模式测试全红的过程；两次弯路分别是按 CHANGELOG 的 Deprecated 条目认定成因、未读编译日志就提出环境假设
+description: '记录 #1095／PR #1096 排查 l3kernel 2026-09-09 启用两批弃用后 xeCJK、zhnumber、ctex 调试模式测试全红的过程；两次弯路分别是按 CHANGELOG 的 Deprecated 条目认定成因、未读编译日志就提出环境假设'
 metadata:
   type: feedback
 ---

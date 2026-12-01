@@ -24,8 +24,8 @@ pre-push stdin 只描述待更新与远端 ref，不携带 outer 命令是否显
 
 ## 实现依据
 
-`.githooks/pre-push` (`GIT_POSTPUSH` self-wrapper): 执行内层 push 并调用评论检查。
+`.githooks/pre-push`（`GIT_POSTPUSH` self-wrapper）：执行内层 push 并调用评论检查。
 
-`.githooks/check-pr-ci.sh` (terminal status): 以 rc 0/1/2/75 区分成功、CI 失败、无 PR 与待处理 review 活动。
+`.githooks/check-pr-ci.sh`（terminal status）：以 rc 0/1/2/75 区分成功、CI 失败、无 PR 与待处理 review 活动。
 
-`Makefile` (`hooks`, `check-pr-ci`): 提供安装与首次 PR 后补跑入口。
+`Makefile`（`hooks`、`check-pr-ci`）：提供安装与首次 PR 后补跑入口。

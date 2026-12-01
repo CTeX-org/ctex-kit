@@ -7,7 +7,7 @@
 
 1. **`build.lua` 顶部 `version` 字段是唯一手改的版本事实源**
 2. dtx 源文件的版本行统一为 `\GetIdInfo $Id: <file> <ver> <date> ...$`
-   stamp，由本地手跑 `l3build tag` 通过包级重写的 `update_tag` 回写
+   stamp，由本地手动运行 `l3build tag` 通过包级重写的 `update_tag` 回写
 3. **双重 CI 检查** 保证 stamp 不 stale：
    - `check-tag.yml`（PR 检查）：PR 上跑 `l3build tag` + `git diff
      --exit-code`，diff 非零即 fail
@@ -125,6 +125,10 @@ CTAN 解压场景才能发现。这与本决策 `update_tag` 版本 stamp"打包
 本决策在 `l3build tag` 阶段固化，不受此调整影响。
 
 ## 适用范围
+
+> **后续：** 下面是 #937 合入时的范围。xeCJK、xpinyin、zhnumber、xCJK2uni、zhmetrics 此后都已接入
+> 同一机制，当前的覆盖范围见 `llmdoc/reference/build-and-test.md` 的「版本单一事实源与
+> l3build tag」一节。
 
 当前 zhlineskip / ctex。其余包（xeCJK 等）沿旧机制（`support/
 build-config.lua` 的默认 `update_tag` 只改 `{\ExplFileDate}{...}`），

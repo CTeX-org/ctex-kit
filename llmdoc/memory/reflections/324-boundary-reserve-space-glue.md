@@ -1,6 +1,6 @@
 ---
 name: 324-boundary-reserve-space-glue
-description: 反思 xeCJK issue #324 中 CJK→Boundary 宏路径提前输出空格 glue 遮蔽标记 kern，导致边界恢复失效的修复经验
+description: '反思 xeCJK issue #324 中 CJK→Boundary 宏路径提前输出空格 glue 遮蔽标记 kern，导致边界恢复失效的修复经验'
 type: reflection
 ---
 
@@ -25,7 +25,7 @@ type: reflection
   - 非宏路径只执行 `\@@_boundary_group_end:n { CJK-space }`，留下标记 kern；
   - 宏路径却额外执行 `\xeCJK_space_or_xecglue:`，留下一个实际 glue。
   两条路径随后都进入同一套 `Boundary -> CJK` / `Boundary -> Default` 恢复逻辑，因此前端状态本应一致；这种不一致本身就说明实现偏离了状态机设计。
-- 对影响范围的初始判断也偏窄。若只把 #324 看作“`\autoref` 前多一个空格”的局部兼容问题，就容易低估它对 ctex 下游基线的影响；实际受影响的是更底层的边界恢复链，因此任何依赖 xeCJK 且会形成“CJK 后换行再接宏”的文档结构都可能中招。
+- 对影响范围的初始判断也偏窄。若只把 #324 看作“`\autoref` 前多一个空格”的局部兼容问题，就容易低估它对 ctex 下游基线的影响；实际受影响的是更底层的边界恢复链，因此任何依赖 xeCJK 且会形成“CJK 后换行再接宏”的文档结构都可能受影响。
 
 ## Root Cause
 - 根因与现有架构文档中“边界恢复状态机”的第一层完全一致：xeCJK 依赖内部标记 kern，并在后续通过 `\lastkern` 判断前一个边界类型。
@@ -54,4 +54,4 @@ type: reflection
 ## Follow-up
 - 后续再遇到 xeCJK 边界异常时，先按“恢复依赖的最后可观察节点是什么”来排查：如果某条路径在写入标记后又立即追加 glue/whatsit/box 等节点，应优先怀疑它遮蔽了状态机标记，而不是先扩展恢复分支。
 - 对所有涉及 xeCJK 边界恢复的修复，默认把 ctex 的 xetex `l3build check` 视为必要联动验证，而不是可选附加步骤。
-- 若后续继续积累到两三个类似案例，可考虑把“标记节点不得被后续节点遮蔽”的约束正式提升到 `llmdoc/architecture/package-architecture.md`。
+- 若后续继续积累到两三个类似案例，可考虑把“标记节点不得被后续节点遮蔽”的约束正式提升到 `llmdoc/architecture/xecjk-architecture.md` 的「边界恢复状态机」一节。

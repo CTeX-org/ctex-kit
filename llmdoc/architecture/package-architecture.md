@@ -9,7 +9,7 @@
 - `zhnumber` 是 `ctex` 测试和功能链上的直接依赖之一。
 - `support/` 提供整个仓库共享的构建、文档和编码转换基础设施。
 
-从构建依赖看，`ctex/build.lua` 显式声明 `checkdeps = {"../xeCJK", "../zhnumber"}`，因此 `ctex` 的测试工作流会把这两个包解包后的安装文件复制进测试目录，见 `ctex/build.lua:42-69`。
+从构建依赖看，`ctex/build.lua` 显式声明 `checkdeps = {"../xeCJK", "../zhnumber"}`，因此 `ctex` 的测试工作流会把这两个包解包后的安装文件复制进测试目录，见 `ctex/build.lua:31`（`checkdeps`）与 `ctex/build.lua:72-80`（`checkinit_hook`）。
 
 ## ctex 的分层加载架构
 
@@ -22,29 +22,28 @@
 - 支撑宏包：如 `ctexsize.sty`、`ctexheading.sty`
 - 多组运行期 `.def` 配置：引擎、字体集、方案、标题等
 
-其中，`ctexart.cls` / `ctexbook.cls` / `ctexrep.cls` 是用户最常见入口；它们本质上包装标准类并引入 `ctex.sty` 及后续配置层。调查显示该体系依赖运行期按变量选择文件，再由安全输入宏 `\ctex_file_input:n` 完成加载。
+其中，`ctexart.cls` / `ctexbook.cls` / `ctexrep.cls` 是用户最常见入口；它们本质上包装标准类，再附加与 `ctex.sty` 由同一份源码生成的中文配置代码及后续配置层（文档类由 `class` 标签直接生成这部分代码，不载入 `ctex.sty`）。调查显示该体系依赖运行期按变量选择文件，再由安全输入宏 `\ctex_file_input:n` 完成加载。
 
 ### 典型加载链
 
 对标准中文文档类，主加载链可概括为：
 
-1. `ctexart.cls`
-2. `ctex.sty`
-3. `ctex-engine-*.def`
-4. `ctex-fontset-*.def`
-5. `ctex-scheme-*.def`
-6. `ctex-heading-*.def`
+1. `ctexart.cls`（解析选项后载入标准类 `article.cls`）
+2. `ctex-engine-*.def`
+3. 标题定义：文档类内直接包含这部分代码；`ctex.sty` 开启 `heading` 选项或使用 `ctexheading.sty` 时载入 `ctex-heading-*.def`
+4. `ctex-scheme-*.def`
+5. `ctex-fontset-*.def`
 
 这条链不是简单的静态 `\input` 序列，而是由运行期选项与引擎判断驱动：
 
 - 类文件先包装标准类加载流程。
-- `ctex.sty` 建立统一选项、中文功能入口与配置变量。
+- 文档类与 `ctex.sty` 共用的代码建立统一选项、中文功能入口与配置变量。
 - 引擎层决定后续依赖的底层能力与边界行为。
-- 字体集层选择系统/发行版相关默认中文字体映射。
+- 标题层定义章、节、编号和题头格式。
 - 方案层控制 plain/chinese 等文档样式方案。
-- 标题层对章、节、编号和题头格式作最终注入。
+- 字体集层选择系统/发行版相关默认中文字体映射。
 
-关键关系是：`<class> -> ctex-scheme-<chinese|plain>-<class>.def -> ctex-heading-<class>.def`，并与引擎、字体集层交错组合；生成入口见 `ctex/ctex.dtx`，实现分别见 `ctex/ctex-kernel.dtx`、`ctex/ctex-scheme.dtx`、`ctex/ctex-engine.dtx`、`ctex/ctex-fontset.dtx`。
+关键关系是：标题代码之后载入 `ctex-scheme-<chinese|plain>-<class>.def`（没有这个文件时载入 `ctex-scheme-<chinese|plain>.def`），最后载入字体集；生成入口见 `ctex/ctex.dtx`，实现分别见 `ctex/ctex-kernel.dtx`、`ctex/ctex-scheme.dtx`、`ctex/ctex-engine.dtx`、`ctex/ctex-fontset.dtx`。
 
 ### 分层职责
 
@@ -90,9 +89,9 @@
 
 `xeCJK` 用 `\xeCJKsetup{...}` 作为统一键值接口，并提供 `\setCJKmainfont`、`\setCJKsansfont`、`\setCJKmonofont` 等字体设置命令，底层包裹 `fontspec`。这使其在 XeLaTeX 下成为中文字体选择与字符子集配置的主中枢。
 
-`\newCJKfontfamily` 的行为需要分成“字体族注册”和“切换命令定义”两层理解：底层字体族注册仍通过 `\xeCJK_set_family:nnn` 完成，而该过程会继续把字体族信息写入全局属性表并全局注册 NFSS 族；但它为用户声明的字体切换命令本身现在改为用 `\cs_set_protected:Npx` 做局部定义，而不是全局定义。这一语义与 `fontspec` 的 `\newfontfamily` 保持一致：在分组内调用时，切换命令不会泄漏到组外，但已注册的字体族元数据仍可被后续代码复用。
+`\newCJKfontfamily` 的行为需要分成“字体族注册”和“切换命令定义”两层理解：底层字体族注册仍通过 `\xeCJK_set_family:nnn` 完成，而该过程会继续把字体族信息写入全局属性表并全局注册 NFSS 族；但它为用户声明的字体切换命令本身用 `\cs_set_protected:Npe` 做局部定义，而不是全局定义。这一语义与 `fontspec` 的 `\newfontfamily` 保持一致：在分组内调用时，切换命令不会泄漏到组外，但已注册的字体族元数据仍可被后续代码复用。
 
-这一点不仅影响 XeTeX 路径中的 `xeCJK/xeCJK.dtx`，也影响 LuaTeX 路径中 `ctex/ctex-engine.dtx` 的对应实现：LuaTeX 下 `\newCJKfontfamily` 最终走 `\ctex_ltj_set_family:nnn` 注册字体族，而用户可见切换命令同样改为局部定义。因此，遇到“组内声明的新字体切换命令在组外是否仍然存在”这类问题时，应把它视为跨 XeTeX/LuaTeX 两条后端路径共享的接口语义，而不是某一端独有的偶发行为。
+这一点不仅影响 XeTeX 路径中的 `xeCJK/xeCJK.dtx`，也影响 LuaTeX 路径中 `ctex/ctex-engine.dtx` 的对应实现：LuaTeX 下 `\newCJKfontfamily` 最终走 `\ctex_ltj_set_family:nnn` 注册字体族，而用户可见切换命令同样是局部定义（`\cs_set_protected:Npx`）。因此，遇到“组内声明的新字体切换命令在组外是否仍然存在”这类问题时，应把它视为跨 XeTeX/LuaTeX 两条后端路径共享的接口语义，而不是某一端独有的偶发行为。
 
 ## 标点挤压与空白控制
 
@@ -158,17 +157,17 @@ Issue #581 属于输入层而非 command capture：U+200B、U+200C、U+200D、U+
 
 在 `listings` 兼容层中，xeCJK 会覆写 `\lst@InsideConvert@` 与 `\lst@InlineGJ`，关键内部函数是 `\@@_listings_rescan:Nn`、`\@@_listings_inside_convert:nw`、`\@@_listings_inline_group:w`。这一子系统用 `\tl_set_rescan:Nno`（底层即 `\scantokens`）替代 listings 原生基于 `\lccode` + `\lowercase` 的逐字符转换，目的是避免把 charcode > 255 的 CJK 字符临时设为 active。
 
-这条路径的边界在于 rescan 会先字符串化再重新取 token；Issue #378 说明若 `\lstinline` 位于宏参数中，参数传递保留下来的 catcode 6 `#` 会在 rescan 前被错误双写。当前修复是在 `\@@_listings_rescan:Nn` 内先用 `\regex_replace_all { \cP . } { \cA \x{23} }` 把这类 `#` 转成 active `#`，再进入 rescan，从而保持 listings 原有的输出流水线与盒子结构。
+这条路径的边界在于 rescan 会先字符串化再重新取 token；Issue #378 说明若 `\lstinline` 位于宏参数中，参数传递保留下来的 catcode 6 `#` 会在 rescan 前被错误双写。当前修复是在 `\@@_listings_rescan:Nn` 内先逐 token 扫描，用 `\token_if_parameter:NTF` 找出 catcode 6 的 token，再用 `\char_generate:nn` 换成字符码不变的 active token（#879 起；这样用户把 `&` 等其他字符设为 catcode 6 时也不会被换成 `#`），然后进入 rescan，从而保持 listings 原有的输出流水线与盒子结构。
 
 ## 第三方包兼容 hook
 
-xeCJK 在 `xeCJK.dtx` 中通过 `\@@_package_hook:nn` 为多个第三方包（如 `pifont`、`listings`、`ulem` 等）注册兼容 hook。这些 hook 在目标包加载后执行，通常重定义目标包的关键命令以避免与 xeCJK 的 interchar token 机制冲突。
+xeCJK 在 `xeCJK.dtx` 中通过 `\@@_package_hook:nn` 为多个第三方包（如 `pifont`、`listings`、`hyperref` 等）注册兼容 hook。这些 hook 在目标包加载后执行，通常重定义目标包的关键命令以避免与 xeCJK 的 interchar token 机制冲突。
 
 典型模式是在命令中临时调用 `\makexeCJKinactive`（将 `\XeTeXinterchartokenstate` 设为 0），执行目标操作后由 TeX 分组恢复状态。但在垂直模式下调用这些命令时，需要先进入水平模式（`\mode_leave_vertical:`），否则分页可能导致局部赋值泄漏到输出例程。
 
 ## TECkit 映射与文档 driver 约束
 
-`xeCJK/build.lua` 在标准 l3build 配置之外，还在 `unpack_posthook()` 中调用 `make_teckit_mapping()`，动态生成并编译 `.map`/`.tec` 文件。其输入来自 Unicode `Unihan.zip` 中的变体数据，并额外生成全角句号/句点映射。见 `xeCJK/build.lua:28-149`。
+`xeCJK/build.lua` 在标准 l3build 配置之外，还在 `unpack_posthook()` 中调用 `make_teckit_mapping()`，动态生成并编译 `.map`/`.tec` 文件。其输入来自 Unicode `Unihan.zip` 中的变体数据，并额外生成全角句号/句点映射。见 `xeCJK/build.lua:59-184`。
 
 这说明 `xeCJK` 的一部分“功能数据”并不完全静态存放在仓库中，而是在构建阶段生成：
 
@@ -180,9 +179,9 @@ xeCJK 在 `xeCJK.dtx` 中通过 `\@@_package_hook:nn` 为多个第三方包（�
 
 另一个稳定约束是：xeCJK 的文档 driver 不能再假定 CI 或 Linux 环境拥有 Windows 专有字体。当前 driver 已把字体兼容性写成显式条件链：
 
-- 主字体仍使用 `Source Han Serif`。
+- 主字体使用 `Noto Serif CJK SC`。
 - `Ext-B` 字体通过 `\IfFontExistsTF{SimSun-ExtB}` 条件化选择；若缺失，则回退到 `HanaMinB`。
-- `xunicode-symbols.tex` 中的符号字体也不再直接写死 `Segoe UI Symbol`，而是条件化回退到 `Noto Sans Symbols 2`。
+- `xunicode-symbols.tex` 中的符号字体也不再直接写死 `Segoe UI Symbol`，而是以 `FreeSerif` 为主字体，逐字符按 `Noto Sans Symbols 2`、`Symbola`、`Segoe UI Symbol`、`DejaVu Sans` 的顺序回退。
 
 这使文档构建从“依赖某个特定操作系统字体集合”转为“依赖一组可在 CI 中稳定安装的字体族”。因此，未来若再调整 xeCJK 文档示例或 driver，优先延续这种 `\IfFontExistsTF` + 明确 fallback 的模式，而不要重新引入未声明的系统字体硬依赖。
 
@@ -210,7 +209,7 @@ xeCJK 在 `xeCJK.dtx` 中通过 `\@@_package_hook:nn` 为多个第三方包（�
 
 经验上，标题、方案、类选项更偏 `ctex`；字体选择、标点压缩、空白与特殊环境支持更偏 `xeCJK`。
 
-Issue #717 新增的 `\ctexset{ experiment/CJKecglue = ... }` 是这种“统一入口 + XeTeX 代理后端”关系的直接例子。该接口没有把 `CJKecglue` 提升为主 key，而是在 `ctex` keypath 下先建立 `experiment` 子路径，再按引擎分派：XeTeX 把用户传入的 skip 值转成 xeCJK 可接受的 `CJKecglue` 设置，LuaTeX / upTeX 映射到 `xkanjiskip`，pdfTeX 则只发出不支持警告。也就是说，`ctex` 对外暴露的是统一名字，对内承认三条后端语义并不完全同构，因此把该能力显式约束在实验性命名空间中。
+Issue #717 新增的 `\ctexset{ experiment/CJKecglue = ... }` 是这种“统一入口 + XeTeX 代理后端”关系的直接例子。该接口没有把 `CJKecglue` 提升为主 key，而是在 `ctex` keypath 下先建立 `experiment` 子路径，再按引擎分派：XeTeX 把用户传入的 skip 值转成 xeCJK 可接受的 `CJKecglue` 设置，LuaTeX / upTeX / ApTeX 映射到 `xkanjiskip`，pdfTeX 则只发出不支持警告。也就是说，`ctex` 对外暴露的是统一名字，对内承认三条后端语义并不完全同构，因此把该能力显式约束在实验性命名空间中。
 
 Issue #543 的 `experiment/font-size-system` 进一步扩展了这个命名空间的用途：它不对应某个后端包的单一开关，而是控制 `ctex/ctex-kernel.dtx` 内部 `\c_@@_font_size_prop` 的构建数据源。当前预设有 `word`（默认）与 `letterpress` 两套字号表；初始化阶段会对 `\g_@@_font_size_system_tl` 做 `\str_case:onF` 分派，若值不是这两个预设之一，则尝试载入 `ctex-fontsize-<name>.def`，并要求该文件通过公开 API `\ctex_save_font_size:nn` 写入字号数据。Issue #813 将原名 `traditional` 更名为 `letterpress`，以避免与 Traditional Chinese 混淆，并把语义明确收窄到金属活字排印时代的字号体系。找不到对应定义文件时，ctex 会发出 `fontsize-system-not-found` 错误并回退到 `word`。这里还有一个稳定边界：该选项只在类/宏包选项解析期生效，不支持用 `\ctexset` 在运行时切换，因为字号表最终被冻结为常量 prop/seq，后续 `\zihao` 与数学字号声明都直接读取这份编译期常量。
 
@@ -230,29 +229,29 @@ ctex 在 `ctex/ctex-kernel.dtx` 的 class/heading 区段维护对 varioref、cle
 - upTeX → 专用中文度量与字体支持
 - apTeX → 独立引擎适配层
 
-这是整个仓库最关键的架构不变量之一：`ctex` 不试图用一套底层实现覆盖所有引擎，而是把统一接口建立在多后端适配之上。XeTeX、LuaTeX、pdfTeX、upTeX 各自对应不同的底层机制，见 `ctex/ctex-engine.dtx` 与 `ctex/build.lua:46` 的多引擎测试配置。
+这是整个仓库最关键的架构不变量之一：`ctex` 不试图用一套底层实现覆盖所有引擎，而是把统一接口建立在多后端适配之上。XeTeX、LuaTeX、pdfTeX、upTeX 各自对应不同的底层机制，见 `ctex/ctex-engine.dtx` 与 `ctex/build.lua:32` 的多引擎测试配置。
 
 ### 同名宏包不代表同一实现：`CJKfntef` 边界（#381）
 
-XeTeX 下，`xeCJK/xeCJK.dtx:1896` 会把用户请求的 `CJKfntef` 透明替换为 API 基本一致的 `xeCJKfntef`，所以不会载入传统 `CJK.sty`。LuaTeX 没有同构替代：`lua-ul` 提供相近效果，但命令接口和实现模型不同，不能静默冒充 `CJKfntef`。
+XeTeX 下，`xeCJK/xeCJK.dtx:2212` 会把用户请求的 `CJKfntef` 透明替换为 API 基本一致的 `xeCJKfntef`，所以不会载入传统 `CJK.sty`。LuaTeX 没有同构替代：`lua-ul` 提供相近效果，但命令接口和实现模型不同，不能静默冒充 `CJKfntef`。
 
 因此 `ctex/ctex-engine.dtx:878` 在 LuaTeX 后端加载 LuaTeX-ja 前建立硬边界：已经载入 `CJKfntef` 时发出 critical 并中止；尚未载入时注册禁载回调，后续请求只加载失败并得到迁移到 `lua-ul` 的 warning。pdfTeX 保留传统 CJK 路线，XeTeX 保留上述透明替换。判定第三方包兼容性时必须核对实际解析到的 `.sty` 和后端协议，不能只看用户输入的包名。
 
-Issue #717 的 `experiment/CJKecglue` 进一步把这条策略具体化为一个稳定模式：新增跨引擎接口时，可先在 `ctex` keypath 下通过 `.meta:nn` 建立 `experiment` 子路径，再把同一个 key 名映射到各引擎最接近的既有能力。当前 `CJKecglue` 的映射关系是 XeTeX → xeCJK `CJKecglue`，LuaTeX / upTeX → `xkanjiskip`，pdfTeX → warning。这个例子说明，`ctex` 的“统一接口”并不要求所有后端都拥有完全同构的语义；当某个能力只在部分引擎可表达、且观测面本身不同，就应保留实验性命名空间，而不是提前承诺为正式主接口。
+Issue #717 的 `experiment/CJKecglue` 进一步把这条策略具体化为一个稳定模式：新增跨引擎接口时，可先在 `ctex` keypath 下通过 `.meta:nn` 建立 `experiment` 子路径，再把同一个 key 名映射到各引擎最接近的既有能力。当前 `CJKecglue` 的映射关系是 XeTeX → xeCJK `CJKecglue`，LuaTeX / upTeX / ApTeX → `xkanjiskip`，pdfTeX → warning。这个例子说明，`ctex` 的“统一接口”并不要求所有后端都拥有完全同构的语义；当某个能力只在部分引擎可表达、且观测面本身不同，就应保留实验性命名空间，而不是提前承诺为正式主接口。
 
 ### LuaTeX 路线的特殊点：ctex 会主动屏蔽 `ltj-latex`
 
-LuaTeX 路线并不是“原样加载 LuaTeX-ja 全家桶”，而是由 `ctex` 在自己的引擎适配层中接管一部分接口，并通过 `\@namedef{ver@ltj-latex.sty}{}` 主动阻止 `ltj-latex` 再次进入标准加载链。这样做的直接目的，是避免 `ctex` 与 LuaTeX-ja 在 LaTeX 层包装上重复接管同一批接口。
+LuaTeX 路线并不是“原样加载 LuaTeX-ja 全家桶”，而是由 `ctex` 在自己的引擎适配层中接管一部分接口，并通过 `\ctex_disable_package:n { ltj-latex }` 主动阻止 `ltj-latex` 再次进入标准加载链。这样做的直接目的，是避免 `ctex` 与 LuaTeX-ja 在 LaTeX 层包装上重复接管同一批接口。
 
 但这个设计有一个重要副作用：`ltj-latex` 被屏蔽时，依赖它进入加载链的 `lltjcore.sty` 也会一起缺席。后者不只是“普通底层文件”，还携带若干对 LaTeX 原生命令的兼容补丁，因此在排查 LuaLaTeX 专属异常时，不能只看 `ctex-engine-luatex.def` 是否设置了某个参数，还要检查 ctex 是否因此漏接了原本由 `lltjcore` 提供的行为修正。
 
-### v2.5.12 补回 `lltjcore` 的 `\verb`/`\do@noligs` 补丁
+### v2.6.0 补回 `lltjcore` 的 `\verb`/`\do@noligs` 补丁
 
 Issue #556 暴露了这个副作用的具体实例：LuaLaTeX 下 `\verb` 前 xkanjiskip 被吞掉，并不是因为 `autoxspacing` 选项被关闭，而是因为 `ctex` 禁用 `ltj-latex` 后，连带漏掉了 `lltjcore.sty` 对 `\verb` 和 `\do@noligs` 的关键补丁。
 
 `lltjcore` 的核心修正是把 `\verb` 流程里的 `\null`（空 `\hbox{}`）替换为 `\vadjust{}`。对 luatexja 而言，空 `\hbox{}` 会插入一个真实的盒子节点，打断相邻字符边界的观察，从而阻断 xkanjiskip 自动插入；改成 `\vadjust{}` 后则不会在水平列表里留下这个阻断点。
 
-因此，自 v2.5.12 / PR #792 起，`ctex/ctex-engine.dtx` 的 LuaTeX 引擎适配中显式移植了 `lltjcore` 对 `\verb` 与 `\do@noligs` 的相关补丁。这个案例说明：LuaTeX 适配层不仅负责“选择后端”，还要补齐因屏蔽上游入口包而丢失的细粒度兼容行为。
+因此，自 v2.6.0 / PR #792 起，`ctex/ctex-engine.dtx` 的 LuaTeX 引擎适配中显式移植了 `lltjcore` 对 `\verb` 与 `\do@noligs` 的相关补丁。这个案例说明：LuaTeX 适配层不仅负责“选择后端”，还要补齐因屏蔽上游入口包而丢失的细粒度兼容行为。
 
 ### 引擎条件代码的延迟重定义模式
 
@@ -286,7 +285,7 @@ Issue #556 暴露了这个副作用的具体实例：LuaLaTeX 下 `\verb` 前 xk
 
 从发布、构建和运行三个层面看，可以用下面的检索图理解依赖关系：
 
-- 发布聚合：`ctan.lua` -> `CJKpunct | ctex | xCJK2uni | xeCJK | xpinyin | zhmetrics | zhmetrics-uptex | zhnumber | zhspacing`
+- 发布聚合：`.github/workflows/release.yml`（由 `<包名>-v*` tag 触发）-> `CJKpunct | ctex | xCJK2uni | xeCJK | xpinyin | zhlineskip | zhmetrics | zhmetrics-uptex | zhnumber | zhspacing`
 - 构建共享：`*/build.lua` -> `support/build-config.lua`
 - 文档共享：`.dtx` 文档排版 -> `support/ctxdoc.cls`
 - ctex 测试依赖：`ctex/build.lua` -> `../xeCJK`, `../zhnumber`
@@ -306,10 +305,7 @@ Issue #556 暴露了这个副作用的具体实例：LuaLaTeX 下 `\verb` 前 xk
 
 ## xpinyin 依赖的 xeCJK 内部接口
 
-（本节内容原在 `xpinyin/MAINTAINING.md`，该文件已删除。同文件里面向贡献者的部分——xpinyin
-的 PR 以 `xpinyin/maintaining` 为合入目标、维护权安排的时限、两条测试路线都必须跑——曾迁到
-`README.md` / `README-en.md` 的「参与贡献」一节。社区接手维护后，这一节在 #1051 合入 `master`
-前删除；两条测试路线的说明以 `llmdoc/reference/build-and-test.md` 为准。）
+（xpinyin 两条测试路线的说明见 `llmdoc/reference/build-and-test.md`。）
 
 XeTeX 路线（`\@@_adjust_xeCJK_hook:` 及其相关代码）不只是「加载 xeCJK」，还直接使用 xeCJK 的
 内部量。这些接口在 xeCJK 侧多数**没有独立的文档条目**，属内部量，会在上游重构中改名——所以要

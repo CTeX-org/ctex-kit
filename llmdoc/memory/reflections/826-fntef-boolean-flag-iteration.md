@@ -1,13 +1,13 @@
 ---
 name: 826-fntef-boolean-flag-iteration
-description: 反思 xeCJK #826 fntef glue-on-kern-pair 修复在初始提交后经历的 boolean flag + glueshrink 迭代，侧重调试过程与状态污染教训
+description: '反思 xeCJK #826 fntef glue-on-kern-pair 修复在初始提交后经历的 boolean flag + glueshrink 迭代，侧重调试过程与状态污染教训'
 type: reflection
 ---
 
 # [Task Reflection]
 
 ## Task
-- 为 xeCJK #826 的 `\@@_check_for_glue_skip:` 在初始提交 (a0690e67) 之后发生的多轮迭代编写反思。初始修复已正确识别问题（fntef 右侧 finite glue 叠在 CJK kern pair 标记上方），但后续暴露四个新问题：`\l_@@_last_skip` 状态污染、`\quad` 误处理、`\ ` 显式空格误判、fallback 路径错误。
+- 为 xeCJK #826 的 `\@@_check_for_glue_skip:` 在初始提交（2818601e）之后发生的多轮迭代编写反思。初始修复已正确识别问题（fntef 右侧 finite glue 叠在 CJK kern pair 标记上方），但后续暴露四个新问题：`\l_@@_last_skip` 状态污染、`\quad` 误处理、`\ ` 显式空格误判、fallback 路径错误。
 - 总结这段迭代中的根因分析方法、回归诊断信号和最终三层过滤设计的收敛过程。
 
 ## Expected vs Actual

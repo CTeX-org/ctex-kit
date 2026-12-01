@@ -1,6 +1,6 @@
 ---
 name: 976-978-ignored-local-code-review
-description: 反思：PR #976 完成审计漏读被 git 忽略的本地 code-review 报告，导致两项小问题合并后由 #978 补修
+description: '反思：PR #976 完成审计漏读被 git 忽略的本地 code-review 报告，导致两项小问题合并后由 #978 补修'
 type: reflection
 ---
 

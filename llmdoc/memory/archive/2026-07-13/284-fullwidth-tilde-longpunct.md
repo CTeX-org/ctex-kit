@@ -1,6 +1,6 @@
 ---
 name: 284-fullwidth-tilde-longpunct
-description: xeCJK #284 修复反思：将全角波浪号等连接号从 MiddlePunct 改为 LongPunct，以消除不必要的标点压缩节点
+description: 'xeCJK #284 修复反思：将全角波浪号等连接号从 MiddlePunct 改为 LongPunct，以消除不必要的标点压缩节点'
 type: reflection
 ---
 

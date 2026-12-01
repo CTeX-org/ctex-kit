@@ -1,6 +1,6 @@
 ---
 name: "931-biblatex-let-shadow"
-description: "决策: #931 biblatex 补丁点选 `\\let` 目标 `\\blx@pagetracker` 且 hook 时机改用 `\\@@_at_end_preamble:n`——补丁点必须挂到宏包内部 `\\let` 拷贝的目标而非源，且必须在 `\\let` 执行后装 patch，`\\@@_package_hook:nn` 对 nested style-load 场景不够晚"
+description: "决策：#931 biblatex 补丁点选 `\\let` 目标 `\\blx@pagetracker` 且 hook 时机改用 `\\@@_at_end_preamble:n`——补丁点必须挂到宏包内部 `\\let` 拷贝的目标而非源，且必须在 `\\let` 执行后装 patch，`\\@@_package_hook:nn` 对 nested style-load 场景不够晚"
 metadata:
   type: decision
 ---
@@ -55,7 +55,7 @@ xeCJK issue #931：中文参考文献条目首字符前多出一段空白。根�
 
 ## 实现引用
 
-- 实现：`xeCJK/xeCJK.dtx` `\@@_patch_biblatex_pagetracker:` 段（挂在 `\@@_at_end_preamble:n`）。
+- 实现：`xeCJK/xeCJK.dtx` `\@@_boundary_register_biblatex_pagetracker:` 段（挂在 `\@@_at_end_preamble:n`）。
 - 回归测试：`xeCJK/testfiles/biblatex-ecglue01.lvt` / `.tlg`。
 - 反思：[[../reflections/931-biblatex-pagetracker-let-shadow]]。
 - 上游证据链：`biblatex.sty` L10195（`\blx@pagetracker@context`）、L15618（`\let\blx@pagetracker\blx@pagetracker@context`）、L16439（`\RequireBibliographyStyle`）、`authoryear.bbx` L147（`\ExecuteBibliographyOptions{...pagetracker,...}`）。

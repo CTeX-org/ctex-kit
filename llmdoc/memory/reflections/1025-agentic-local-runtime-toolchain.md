@@ -1,6 +1,6 @@
 ---
 name: 1025-agentic-local-runtime-toolchain
-description: 记录 #1025 将三条远端 reusable Agent workflow 本地化、补齐排版工具链并收紧凭据和发布边界的过程
+description: '记录 #1025 将三条远端 reusable Agent workflow 本地化、补齐排版工具链并收紧凭据和发布边界的过程'
 metadata:
   type: feedback
 ---

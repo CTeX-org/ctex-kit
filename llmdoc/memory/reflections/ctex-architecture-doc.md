@@ -1,6 +1,6 @@
 ---
 name: ctex-architecture-doc
-description: 反思: ctex 架构独立文档的创建过程、源码阅读方法与已知文档缺口
+description: 反思：ctex 架构独立文档的创建过程、源码阅读方法与已知文档缺口
 type: reflection
 ---
 

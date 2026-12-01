@@ -33,6 +33,6 @@
 
 ## 相关
 
-- 源码：`ctex/ctex.dtx`
+- 源码：`ctex/ctex-kernel.dtx`
 - 测试：`ctex/test/testfiles/fontsize-system01.lvt`
 - 关联决策：`llmdoc/memory/decisions/717-experiment-cjkecglue.md`

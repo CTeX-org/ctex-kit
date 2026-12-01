@@ -1,6 +1,6 @@
 ---
 name: 1012-fntef-decoration-overlap
-description: 记录 #1012 从改写 ulem 重叠、局部居中和朴素全局相位，收敛到普通 leaders 共享相位、首末裁切与断点连接的过程
+description: '记录 #1012 从改写 ulem 重叠、局部居中和朴素全局相位，收敛到普通 leaders 共享相位、首末裁切与断点连接的过程'
 type: reflection
 ---
 

@@ -5,7 +5,7 @@
 xpinyin 与 xeCJK 的 `AutoFallBack` 同时使用时，拼音被压缩重叠。
 
 缺陷的调用链：xpinyin 的 `\@@_CJKsymbol_hook:` 在量宽盒子里调 `\xeCJK_select_font:` → 后者经内部
-`\@@_select_font:Nn`，而它的第一句就是 `\xeCJK_clear_fallback_font:`（`xeCJK/xeCJK.dtx:10450-10452`）
+`\@@_select_font:Nn`，而它的第一句就是 `\xeCJK_clear_fallback_font:`（见 `xeCJK/xeCJK.dtx` 里 `\@@_select_font:Nn` 的定义）
 → `AutoFallBack` 刚切好的后备字体状态被清掉 → 量宽盒子在主字体下排版、字形缺失、量出的宽度
 只剩 2.8pt（正确值 10.0pt）→ 拼音随后被 `\box_resize_to_wd_and_ht:Nnn` 压缩到这个错误宽度。
 
@@ -58,9 +58,9 @@ xeCJK 自身状态不同步的地方，收益上也不比现方案多。
 - 否则 → 走 `\@@_select_CJK_font:`，即原逻辑 `\cs_if_exist_use:NF \xeCJK_select_font: { \xeCJK@setfont }`。
 - 外层再套一层 `\cs_if_exist:NTF`，xeCJK 版本不提供该状态量时退回原逻辑。
 
-`\xeCJK_reset_fallback_font:` 的语义：未启用后备字体时等于 `\prg_do_nothing:`（`:9881`）；
-切换到后备字体后被重定义为「`\the\font` + `\xeCJK_clear_fallback_font:`」（`:9872-9876`）；
-`\@@_clear_fallback_font:` 再还原（`:9879-9880`）。它是 xeCJK 表达这件事的唯一状态量。
+`\xeCJK_reset_fallback_font:` 的语义：未启用后备字体时等于 `\prg_do_nothing:`（`xeCJK/xeCJK.dtx` 里的初始定义 `\cs_new_eq:NN \xeCJK_reset_fallback_font: \prg_do_nothing:`）；
+切换到后备字体后被重定义为「`\the\font` + `\xeCJK_clear_fallback_font:`」（在 `\@@_fallback_symbol_aux:nnNN` 里）；
+`\@@_clear_fallback_font:` 再还原。它是 xeCJK 表达这件事的唯一状态量。
 
 两个包各自的逻辑都自洽——xeCJK 认为「重选字体意味着放弃后备」，xpinyin 认为「量宽必须切到
 CJK 字体」——冲突只在两者叠加时出现，所以修复落在 xpinyin 侧的条件判断上，不改 xeCJK。
@@ -109,7 +109,7 @@ xeCJK 升级或上述任一接口改名时，除了跑两条测试路线，还�
 只有第 3 项变红（`x10.0`→`x2.8`、缩放比 0.81777→0.22898，新增两条 `Missing character`），
 第 1、2 项区域逐字节不变。把对照字体选成与后备字体不同的 `FandolKai` 是这项判别力的前提。
 该项在导言区用 `\newCJKfontfamily` 另外定义一个字体族，因为 `\setCJKmainfont` 是
-`\@onlypreamble`（`xeCJK/xeCJK.dtx:10854`），正文里用不了。
+`\@onlypreamble`（`xeCJK/xeCJK.dtx` 里的 `\@onlypreamble \setCJKmainfont`），正文里用不了。
 
 字体取 `lmroman10-regular.otf`（`lm`）与 `FandolSong-Regular.otf`（`fandol`），两者已在
 `.github/tl_packages`，不需要新增。

@@ -32,7 +32,7 @@ Issue #382：xeCJK 中连续使用的破折号（U+2014）总宽不符合 CLReq�
 - 改"目标宽度基准"会牵动所有引用该基准的下游计算（包括非破折号的其他 `MiddlePunct` 字符共用的默认基准逻辑），影响面不可控；新增一个只对 U+2014 生效的专用条件，影响面精确限定在破折号这一个字符上。
 - 该条件同时套用在两处调用点（`xeCJK_punct_margin_process:NN` 内部一处、传给 `\@@_save_punct_skip:nNNnnn` 的 glue plus 分量计算一处），保证自然宽度与弹性分量（stretch）使用同一套"是否除以 2"判断，避免两者不一致导致 shrink/stretch 场景下的二次偏差。
 
-**已知代价（接受）**：单个 U+2014 略超 1 字宽（约 1.087 ccwd），三连略欠 1 字宽（约 2.913 ccwd）。这是"只调整两个自由度（kern、margin）去满足两个不变量（中间无缝、总宽正确）"必然存在的近似残差，视为可接受的已知偏差，测试按此实测值断言。
+**已知代价（接受）**：单个 U+2014 略超 1 字宽（约 1.087 ccwd），三连略欠 3 字宽（约 2.913 ccwd）。这是"只调整两个自由度（kern、margin）去满足两个不变量（中间无缝、总宽正确）"必然存在的近似残差，视为可接受的已知偏差。回归测试 `dashwidth01.lvt` 使用 FandolSong，基线里单个、两连、三连破折号恰好占 1、2、3 个字宽，不体现这项残差。
 
 ## 决策 3：合字支持用用户显式 opt-in，不做自动探测
 
@@ -48,7 +48,7 @@ Issue #382：xeCJK 中连续使用的破折号（U+2014）总宽不符合 CLReq�
 
 ## 归属与关联
 
-- 实现：`xeCJK/xeCJK.dtx`（`\@@_long_punct_kerning:N`、`\xeCJK_punct_margin_process:NN`、`\@@_punct_if_full_margin_dash:N`、`PoZheHao` 字符类、`\@@_punct_if_right:N`、`PoZheHaoLigature` 选项），commit `8f67da87`，分支 `issue-382-dash-width`，PR #944。
+- 实现：`xeCJK/xeCJK.dtx`（`\@@_long_punct_kerning:N`、`\xeCJK_punct_margin_process:NN`、`\@@_punct_if_full_margin_dash:N`、`PoZheHao` 字符类、`\@@_punct_if_right:N`、`PoZheHaoLigature` 选项），commit `65e6ce24`，分支 `issue-382-dash-width`，PR #944。
 - 回归测试：`xeCJK/testfiles/dashwidth01.lvt`；`loading01.tlg` 登记新字符类 `\c__xeCJK_PoZheHao_class_int`。
 - 架构文档：`llmdoc/architecture/xecjk-architecture.md` 标点压缩系统一节（破折号宽度算法、`PoZheHao` 字符类、标点度量 feature-blind 限制），以及字符分类体系的特殊 interchar 类小节；#158 已证明单类零注入模板不能直接表达需要区分音节边界的 Hangul。
 - 反思：[[../archive/2026-07-13/382-dash-width-punct-if-right-and-cmap-metrics]]。

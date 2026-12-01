@@ -2,7 +2,7 @@
 
 ## 背景
 
-`fontset=ubuntu`（`ctex/ctex.dtx` `%<*ubuntu>` 段）是唯一没有仿宋（`zhfs` 家族 + `\fangsong` 命令）的预定义字库：`\ttfamily` 直接复用 Noto 宋体顶替。根因是 Noto CJK 不含仿宋字形，Ubuntu 官方（`language-selector` 的 `pkg_depends`）也未预装任何仿宋字体。发版文档（release notes、CTAN 公告等）在 ubuntu 容器里编译，这个空缺同时导致 ctex/xeCJK 手册在该环境下缺仿宋展示（#686 遗留问题的直接成因）。
+`fontset=ubuntu`（`ctex/ctex-fontset.dtx` `%<*ubuntu>` 段）是唯一没有仿宋（`zhfs` 家族 + `\fangsong` 命令）的预定义字库：`\ttfamily` 直接复用 Noto 宋体顶替。根因是 Noto CJK 不含仿宋字形，Ubuntu 官方（`language-selector` 的 `pkg_depends`）也未预装任何仿宋字体。发版文档（release notes、CTAN 公告等）在 ubuntu 容器里编译，这个空缺同时导致 ctex/xeCJK 手册在该环境下缺仿宋展示（#686 遗留问题的直接成因）。
 
 ## 调研过程（issue #908，6 条评论）
 
@@ -64,8 +64,8 @@ TeX Live 提供包依赖声明机制（[官方说明](https://www.tug.org/texliv
 
 ## 影响范围（详见"实现要点"）
 
-- `ctex/ctex.dtx` `%<*ubuntu>` 段：XeTeX/LuaTeX 三级 fallback 探测、DVI 静态 map 分支、upTeX 分支的 `zhfs` 补全。
-- `ctex/ctex.dtx` `\fangsong` 命令定义：移除 `%<!ubuntu>` guard。
+- `ctex/ctex-fontset.dtx` `%<*ubuntu>` 段：XeTeX/LuaTeX 三级 fallback 探测、DVI 静态 map 分支、upTeX 分支的 `zhfs` 补全。
+- `ctex/ctex-fontset.dtx` `\fangsong` 命令定义：移除 `%<!ubuntu>` guard。
 - `ctex/ctex.dtx` 用户文档：`fontset` 选项说明、字体命令小节的 ubuntu 例外说明删除。
 - `ctex/DEPENDS.txt`：新增 `soft lxgw-fonts` 声明。
 - `\changes` 登记于 v2.6.2。
@@ -91,6 +91,6 @@ TeX Live 提供包依赖声明机制（[官方说明](https://www.tug.org/texliv
 ## 关联记录
 
 - Issue #908
-- Commit `eb384977`（分支 `issue-908-ubuntu-fontset`）
+- Commit `f07c5708`（分支 `issue-908-ubuntu-fontset`）
 - `llmdoc/reference/ctex-fontset-mac.md`（`\fontspec_font_if_exist:nTF` 运行时探测先例）
 - `llmdoc/memory/decisions/782-fontset-mac-macos15plus-detection.md`（同类"按引擎能力做运行时字体 fallback，检测失败静默/回退"决策模式）

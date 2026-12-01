@@ -1,6 +1,6 @@
 ---
 name: 1080-upstream-tocloft-fontspec
-description: 记录 #1080 排查 master 定时回归四个红（github472-03/04、files01/02）时的两个互不相干的上游根因——tocloft v2.3i→v3.0a 主版本跳变新增净宽为零的 kern 对，fontspec 起不再显式加载 xparse——以及诊断链路本身有缺口（并行 check 的 diff artifact 路径缺失）时只能靠猜的教训；核心是失败集合的引擎分布差异本该是「不止一个成因」的信号，却先被拿第一个找到的成因去套第二组失败
+description: '记录 #1080 排查 master 定时回归四个红（github472-03/04、files01/02）时的两个互不相干的上游根因——tocloft v2.3i→v3.0a 主版本跳变新增净宽为零的 kern 对，fontspec 2.9h 起不再显式加载 xparse——以及诊断链路本身有缺口（并行 check 的 diff artifact 路径缺失）时只能靠猜的教训；核心是失败集合的引擎分布差异本该是「不止一个成因」的信号，却先被拿第一个找到的成因去套第二组失败'
 metadata:
   type: feedback
 ---
@@ -21,7 +21,7 @@ master 定时回归从 2026-08-17 起失败，四个用例红：`github472-03`�
    `github472-03/04`（仓库里唯一两个 `\usepackage{tocloft}` 的用例）。差异是每个页码后多出
    一对 `\kern -1.0` / `\kern 1.0`——净宽度为零、相邻立即抵消，八份 diff 各 4 行新增、0 行
    删除，无任何非 kern 的新增行（LuaTeX 写作 `\kern-1.0` 无空格，内容相同）。
-2. **`fontspec` 起不再显式加载 `xparse.sty`**。影响 `files01/02`——它们用 `\listfiles`
+2. **`fontspec` 2.9h 起不再显式加载 `xparse.sty`**。影响 `files01/02`——它们用 `\listfiles`
    固定加载文件清单，四份 diff 各只少一行 `xparse.sty`。pdfTeX／upTeX 不经 `fontspec`，所以
    不受影响，这正好解释了引擎分布。
 
@@ -77,7 +77,7 @@ artifact 恒为空（CI 报 `No files were found`，`gh run download` 得到
 家族——那次是把非零缺陷量写成预期值，这次是刷基线前先排除有没有非零缺陷量藏在里面，是同一
 条规则应用在「刷新前」而不是「刷新后」。
 
-## 具体的坑
+## 具体问题
 
 1. **并发跑 `l3build check` 会让先跑的那个崩溃。** 在全套跑的过程中另起了单用例 check，
    两者共用 `build/` 目录，先跑的那个报 `./build/check/part-format01.log: No such file or

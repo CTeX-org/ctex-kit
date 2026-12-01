@@ -74,6 +74,8 @@ post-transparent 探测零尺寸盒子时，marker 后还可能有一枚待检�
 
 ## 当前状态
 
+> 本节记录的是这份决策写成时的状态；现在的测试数量见 `llmdoc/reference/build-and-test.md`。
+
 当前分支按上述设计完成实现和回归：
 
 - `command-boundary01` 的四个旧跳过已改为实际断言，总数为 1668，失败数为 0；

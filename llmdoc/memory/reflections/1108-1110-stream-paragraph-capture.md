@@ -1,6 +1,6 @@
 ---
 name: 1108-1110-stream-paragraph-capture
-description: 记录 #1108／#1110 处理 stream 正文跨段落时 capture 过期的三次提交（只处理第一段、依次跟随每一段、按分组层级登记 \aftergroup），以及被否决的“段落结束即重置全部 capture”和逐段 \aftergroup 带来的平方级回退
+description: '记录 #1108／#1110 处理 stream 正文跨段落时 capture 过期的三次提交（只处理第一段、依次跟随每一段、按分组层级登记 \aftergroup），以及被否决的“段落结束即重置全部 capture”和逐段 \aftergroup 带来的平方级回退'
 metadata:
   type: feedback
 ---

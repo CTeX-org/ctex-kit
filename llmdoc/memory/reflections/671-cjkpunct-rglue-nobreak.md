@@ -1,6 +1,6 @@
 ---
 name: 671-cjkpunct-rglue-nobreak
-description: CJKpunct #671 修复反思：段末右标点 rglue 断行问题的调试经验与节点级测试技术
+description: 'CJKpunct #671 修复反思：段末右标点 rglue 断行问题的调试经验与节点级测试技术'
 type: reflection
 ---
 

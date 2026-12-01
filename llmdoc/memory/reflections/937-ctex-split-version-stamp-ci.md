@@ -94,14 +94,14 @@ $2=`$Id:` $3=file $4=ver）。本地模拟 5 场景（2.6.1 / 2.6.1-rc1 / 2.6.2 
 commit，新 commit 又使回写内容过期。**必须有收敛条件**（这里用"版本号
 相等即跳过"），否则下游一切基于 diff 的校验都失效。zhlineskip 的
 update_tag 天然幂等（version/date 都来自 build.lua 字段，不取 git 元
-数据），ctex 的实现因为要 per-file 的 date/sha 才引入这个坑。
+数据），ctex 的实现因为要 per-file 的 date/sha 才引入这个问题。
 
 ### 协作分支上的 stash pop 冲突
 
 同分支上 myhsia 与我并行改 `ctex/build.lua`，`git stash pop` 在
 `pull --rebase` 后遇到 UU 冲突。处理：`git reset <file>` +
 `git checkout HEAD -- <file>` 恢复已提交版本，再重放自己的改动。多人
-共享 feature 分支时 push 前 `pull --rebase` 应成为肌肉记忆（用户提醒了
+共享 feature 分支时 push 前 `pull --rebase` 应成为固定习惯（用户提醒了
 这一点）。
 
 ### `make tag` 与 `l3build tag` 是两回事
@@ -111,7 +111,7 @@ update_tag 天然幂等（version/date 都来自 build.lua 字段，不取 git �
 
 发版顺序：改 build.lua version → `l3build tag`（stamp）→ commit → PR
 merge → `make tag`（git tag）→ push tag 触发 release。此前仓库无任何
-workflow 跑 `l3build tag`，纯靠维护者自觉 —— 双重 CI 检查补的就是这个洞。
+workflow 跑 `l3build tag`，纯靠维护者自觉 —— 双重 CI 检查补的就是这个缺口。
 
 ## 可写入稳定文档的内容
 

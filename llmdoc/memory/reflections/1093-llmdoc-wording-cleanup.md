@@ -1,6 +1,6 @@
 ---
 name: 1093-llmdoc-wording-cleanup
-description: 记录 #1093 用 6 个并行子代理全库修订 llmdoc 措辞时出现的跨组不一致、集中收尾和不变量验证方法
+description: '记录 #1093 用 6 个并行子代理全库修订 llmdoc 措辞时出现的跨组不一致、集中收尾和不变量验证方法'
 metadata:
   type: feedback
 ---

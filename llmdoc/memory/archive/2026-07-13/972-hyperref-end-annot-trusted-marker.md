@@ -1,6 +1,6 @@
 ---
 name: 972-hyperref-end-annot-trusted-marker
-description: 反思 #972 从普通 default 原型收敛到可信 hyperref-default 的过程，以及 start/end 固定点、组合回归和视觉证据的验证方法
+description: '反思 #972 从普通 default 原型收敛到可信 hyperref-default 的过程，以及 start/end 固定点、组合回归和视觉证据的验证方法'
 metadata:
   type: reflection
 ---

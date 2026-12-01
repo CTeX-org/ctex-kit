@@ -47,7 +47,7 @@ LuaTeX 通过 `\lua_now:n` 直接执行 Lua：
 
 ### XeTeX
 
-XeTeX 路径用 expl3 文件读取完成同一工作：
+XeTeX 等非 LuaTeX 引擎（代码按 `\sys_if_engine_luatex:F` 分支）用 expl3 文件读取完成同一工作：
 
 - `\ior_open:Nn` 打开 `SystemVersion.plist`；
 - `\ior_map_inline:Nn` 逐行扫描；

@@ -1,7 +1,7 @@
-# 决策: 中文 varioref 本地化先以上游 `chinese` locale 为主
+# 决策：中文 varioref 本地化先以上游 `chinese` locale 为主
 
-- 日期: 2026-05-04
-- 关联: Issue #271, latex2e PR #2071
+- 日期：2026-05-04
+- 关联：Issue #271、latex2e PR #2071
 
 ## 背景
 

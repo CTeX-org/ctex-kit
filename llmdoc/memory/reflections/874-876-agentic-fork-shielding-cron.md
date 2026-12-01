@@ -84,9 +84,11 @@ schedule:
 
 ## 相关引用
 
-- 触发约束实现：`.github/workflows/agentic-patrol.yml`、
+- 触发约束实现：当时的 `.github/workflows/agentic-patrol.yml`、
   `.github/workflows/agentic-llmdoc-updater.yml`、
   `.github/workflows/agentic-pr-review.yml`（PR #876 的相关 hunk）。
-- 频率配置：`.github/workflows/agentic-patrol.yml` 的 `schedule` 段（PR #874）。
+- 频率配置：当时的 `.github/workflows/agentic-patrol.yml` 的 `schedule` 段（PR #874）。
+  该文件后来已删除，巡查改由 `issues.opened` 驱动的
+  `.github/workflows/agentic-issue-dispatch.yml` 取代，不再有巡查频率。
 - 已有 agentic 工作流定位：参见 [[reference/build-and-test]] 中
   “CI/CD 配置”小节列出的三条 agentic 工作流。

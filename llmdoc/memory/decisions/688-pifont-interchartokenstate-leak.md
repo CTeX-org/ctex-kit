@@ -1,12 +1,12 @@
 ---
 name: "688-pifont-interchartokenstate-leak"
-description: "决策: pifont hook 中 \\Pifont 在 \\makexeCJKinactive 前先进入水平模式，防止垂直模式下局部赋值通过分页泄漏到输出例程"
+description: "决策：pifont hook 中 \\Pifont 在 \\makexeCJKinactive 前先进入水平模式，防止垂直模式下局部赋值通过分页泄漏到输出例程"
 type: decision
 ---
 
 ## 问题
 
-Issue #688: 使用 `\ding` 等 pifont 命令时，特定分页组合下页眉页脚中文不显示。
+Issue #688：使用 `\ding` 等 pifont 命令时，特定分页组合下页眉页脚中文不显示。
 
 ## 根因
 
@@ -41,8 +41,8 @@ xeCJK 对 pifont 的兼容 hook 中，`\Pifont` 被重定义为：
 ## 回归测试
 
 `xeCJK/testfiles/pifont01.lvt`:
-- TEST 1-2: 验证 `\ding` / `\Pisymbol` 前后 `\XeTeXinterchartokenstate` 恢复为 1
-- TEST 3: 拦截 `\makexeCJKinactive`，验证在垂直模式起始的 `\ding` 调用中，`\makexeCJKinactive` 被调用时已处于水平模式（旧代码返回 vmode，修复后返回 hmode）
+- TEST 1-2：验证 `\ding` / `\Pisymbol` 前后 `\XeTeXinterchartokenstate` 恢复为 1
+- TEST 3：拦截 `\makexeCJKinactive`，验证在垂直模式起始的 `\ding` 调用中，`\makexeCJKinactive` 被调用时已处于水平模式（旧代码返回 vmode，修复后返回 hmode）
 
 ## 影响范围
 

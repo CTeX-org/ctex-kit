@@ -7,7 +7,7 @@ PR #961（myhsia 主导）给 `scripts/extract-changes.py` 加 `all` 版本参�
 5 个包（ctex/xeCJK/zhlineskip/zhmetrics/zhnumber）手工生成的
 `CHANGELOG.md`。我方（Liam 侧）在同一分支追加 CI 检查，确保这批
 CHANGELOG.md 不会在后续 PR 中与 `\changes` 脱节。本反思记录流程分歧的
-收敛过程、新增的跨平台坑，以及与 #937 版本 stamp CI 复用的架构模式。
+收敛过程、新增的跨平台问题，以及与 #937 版本 stamp CI 复用的架构模式。
 
 ## 流程分歧与收敛
 
@@ -48,7 +48,7 @@ diff 非零——即使内容语义完全相同。
 `newline="\n"` 显式写文件，不依赖 shell 重定向的默认行为。**任何"字节
 级 diff 做校验"的生成物，只要还可能被 contributor 在 Windows 上手跑，
 就不能依赖 shell 重定向，必须让生成脚本自己控制 encoding/newline。**
-这是本仓库第一次在 CI 检查设计中显式踩到这个坑（#937 check-tag.yml 的
+这是本仓库第一次在 CI 检查设计中明确遇到这个问题（#937 check-tag.yml 的
 `l3build tag` 走的是 Lua io 库不存在这个问题，没有暴露过）。
 
 ## 回归验证方法：旧版脚本输出当字节级 oracle
@@ -106,18 +106,17 @@ Makefile 成为单一事实源）。
 ## 可写入稳定文档的内容
 
 - **「生成物新鲜度校验」应作为通用架构模式提炼**：#937（版本 stamp）与
-  #961（CHANGELOG.md）是同一模式两个独立实例，`reference/build-and-test.md`
-  的 CI/CD 章节目前分别记录，尚未有一处统一说明"CI 不宜给 write 权限时，
-  生成物同步用「重新生成 + diff 校验」的 CI 检查"这一仓库级约定。下次再出现
-  第三个实例时，应把这条模式抽到独立小节或 `guides/` 下，而不是继续在
-  各自 workflow 段落重复解释。
+  #961（CHANGELOG.md）是同一模式两个独立实例。已写入：
+  `reference/build-and-test.md` 的「生成物新鲜度校验模式」一节统一说明了
+  "CI 不宜给 write 权限时，生成物同步用「重新生成 + diff 校验」的 CI 检查"
+  这一仓库级约定。
 - **跨平台字节一致性约束**：可以补一条到 `reference/coding-conventions.md`
   或 `build-and-test.md`——"任何进 git 且被字节级 diff 校验的生成物，
-  必须由生成脚本自己控制 encoding/newline，不能依赖 shell 重定向"。目前
-  只在本反思和 commit message 里，尚未进入 stable 文档。
-- llmdoc 的 `reference/build-and-test.md` CI/CD 一节需要在下次
-  `/update-doc` 时补入 `check-changelog.yml` 的条目（参照
-  `check-tag.yml` / `check-doc.yml` 的现有写法）。
+  必须由生成脚本自己控制 encoding/newline，不能依赖 shell 重定向"。已写入
+  `reference/build-and-test.md` 的「生成物新鲜度校验模式」一节。
+- 已写入：`reference/build-and-test.md` 的 CI/CD 一节已补入
+  `check-changelog.yml` 的条目（参照 `check-tag.yml` / `check-doc.yml`
+  的写法）。
 
 ## 相关
 
@@ -125,4 +124,4 @@ Makefile 成为单一事实源）。
 - 决策（同构先例）：[[937-version-single-source-l3build-tag]]
 - 既有反馈：`feedback_use_latex_output_as_oracle.md`
 - PR：#961（生成脚本 + CHANGELOG.md 初版），本 session 追加 commit
-  c2919872（check-changelog.yml + `-o` 参数 + Makefile + README）
+  b8c85dac（check-changelog.yml + `-o` 参数 + Makefile + README）
