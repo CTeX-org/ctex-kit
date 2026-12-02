@@ -36,3 +36,17 @@ REPORT CJK depth=0,grouplevel=2,grouptype=14
 ```
 
 链接的 capture 因此以为正文首尾都是西文，按“中、西文之间”在两侧各补一枚 `\CJKecglue`。`\parbox`、`minipage`、`\vbox` 里的字符，脚注正文，以及原语 `\setbox` 的内容都一样被报告给外层；`\sbox` 会暂停 capture，所以对照一行正确。
+
+## 保证范围的讨论
+
+讨论“与直接输入一致”应当保证到哪些写法时用的对照图。测试环境：XeLaTeX，TeX Live 2026，xeCJK master `a296047e`（代码与 v3.10.7-rc4 相同），字体为 Fandol。
+
+考虑保证的写法：
+
+![考虑保证与直接输入一致的写法](https://raw.githubusercontent.com/CTeX-org/ctex-kit/gh-assets/issues/1114/issue1114-scope-guaranteed.png)
+
+考虑登记为已知限制的写法：
+
+![考虑登记为已知限制的写法](https://raw.githubusercontent.com/CTeX-org/ctex-kit/gh-assets/issues/1114/issue1114-scope-not-guaranteed.png)
+
+源文件：[`issue1114-scope.tex`](https://raw.githubusercontent.com/CTeX-org/ctex-kit/gh-assets/issues/1114/issue1114-scope.tex)。每组第一行是带命令的写法，灰色行是拿来比较的写法；左栏是源码，红色的 `␣` 表示源码里的空格；中栏灰底部分是排出的内容，放大 1.5 倍；右栏是 10pt 字号下的宽度。日志里以 `ROW`、`SOLO` 开头的行是全部读数。

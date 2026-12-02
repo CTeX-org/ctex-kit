@@ -1,0 +1,111 @@
+% #1114 讨论用：哪些写法考虑保证与直接输入一致，哪些考虑登记为已知限制。
+% 每组第一行是带命令的写法，下面的灰色行是用来比较的直接输入。
+% 左栏是源码（红色的 ␣ 表示源码里的空格），中栏是排出的内容（灰底，放大 1.5 倍），
+% 右栏是 10pt 字号下的实际宽度。\Logo 是一张 1em 宽的示例图片。
+% 编译：xelatex scope-demo.tex；日志里以 ROW、SOLO 开头的行是全部读数。
+\documentclass{article}
+\usepackage[paperwidth=19cm,paperheight=29cm,margin=6mm]{geometry}
+\usepackage{xeCJK}
+\usepackage{xeCJKfntef}
+\usepackage{xcolor,graphicx}
+\usepackage[colorlinks,urlcolor=blue]{hyperref}
+\setCJKmainfont{FandolSong-Regular.otf}[BoldFont=FandolSong-Bold.otf,ItalicFont=FandolKai-Regular.otf]
+\setCJKsansfont{FandolHei-Regular.otf}[BoldFont=FandolHei-Bold.otf]
+\setCJKmonofont{FandolFang-Regular.otf}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\renewcommand{\thefootnote}{1}
+\newcommand\Logo{\includegraphics[width=1em]{example-image}}
+\newbox\boxA \newbox\boxB
+\newlength\codewd   \setlength\codewd{21em}
+\newlength\samplewd \setlength\samplewd{12.5em}
+% 版面各栏用原语 \hbox to 排，不用 \makebox：后者是 xeCJK 登记过的命令，
+% 相邻两栏的首尾文字会被当作相邻的文字而补上间距。
+\newcommand\Col[2]{\hbox to #1{#2\hss}}
+\ExplSyntaxOn
+\NewDocumentCommand \Code { m }
+  {
+    \group_begin:
+    \xeCJKsetup { CJKecglue = { \skip_horizontal:n { 0pt } } }
+    \footnotesize \ttfamily
+    \tl_set:Ne \l_tmpa_tl { \tl_to_str:n {#1} }
+    \tl_replace_all:Nnn \l_tmpa_tl { ~ }
+      { \textcolor{red!75!black}{\textvisiblespace} }
+    \tl_use:N \l_tmpa_tl
+    \group_end:
+  }
+\ExplSyntaxOff
+\newcommand\Sample[1]{\Col\samplewd{\fboxsep=0pt\colorbox{black!9}{\scalebox{1.5}{\copy#1}}}}
+\newcommand\Verdict{%
+  \ifdim\wd\boxA=\wd\boxB \textcolor{green!45!black}{\sffamily\small 一致}%
+  \else\ifdim\wd\boxA>\wd\boxB
+    \textcolor{red!80!black}{\sffamily\small 多 \the\dimexpr\wd\boxA-\wd\boxB\relax}%
+  \else
+    \textcolor{red!80!black}{\sffamily\small 少 \the\dimexpr\wd\boxB-\wd\boxA\relax}%
+  \fi\fi}
+% #1 编号，#2 带命令的写法，#3 直接输入
+\NewDocumentCommand\Pair{m +v +v}{%
+  \setbox\boxA=\hbox{\endlinechar=-1 \scantokens{#2}}%
+  \setbox\boxB=\hbox{\endlinechar=-1 \scantokens{#3}}%
+  \typeout{ROW #1 | \the\wd\boxA | \the\wd\boxB | \the\dimexpr\wd\boxA-\wd\boxB\relax | #2 | #3}%
+  \par\vspace{7pt}\leavevmode
+  \Col{1.7em}{\sffamily\footnotesize #1}\Col\codewd{\Code{#2}}\Sample\boxA
+  \hbox to 4.6em{\hss\small\the\wd\boxA}\quad\Verdict\par\vspace{2pt}\leavevmode
+  \Col{1.7em}{}\Col\codewd{\color{black!55}\Code{#3}}\Sample\boxB
+  \hbox to 4.6em{\hss\small\color{black!55}\the\wd\boxB}\par}
+% 另一种可以拿来比较的写法：#2 源码，#3 说明
+\NewDocumentCommand\Solo{m +v m}{%
+  \setbox\boxA=\hbox{\endlinechar=-1 \scantokens{#2}}%
+  \typeout{SOLO #1 | \the\wd\boxA | #2}%
+  \par\vspace{2pt}\leavevmode
+  \Col{1.7em}{}\Col\codewd{\color{black!55}\Code{#2}}\Sample\boxA
+  \hbox to 4.6em{\hss\small\color{black!55}\the\wd\boxA}\quad
+  {\sffamily\small\color{black!55}#3}\par}
+\newcommand\Group[1]{\par\vspace{11pt}{\sffamily\bfseries\small #1}\par\vspace{-1pt}}
+\newcommand\Head[1]{{\sffamily\bfseries\large #1}\par\vspace{2pt}}
+\begin{document}
+% 先把后面用到的字体和标点都排一遍，避免首次载入字体影响读数
+\setbox0=\hbox{前abc，。“”（）{\bfseries 前abc，。“”（）}{\itshape 前abc}{\ttfamily 前abc}%
+  \CJKunderline{前abc，。“”（）}\CJKsout{前}\CJKunderdot{前}$x$}
+
+\Head{一、考虑保证与直接输入一致的写法}
+\Group{正文是文字，两侧有没有空格都一样}
+\Pair{1}|前\textbf{abc}后|                 |前{\bfseries abc}后|
+\Pair{2}|前 \textbf{abc} 后|               |前 {\bfseries abc} 后|
+\Pair{3}|x \href{u}{中文} y|               |x 中文 y|
+\Pair{4}|前\href{u}{abc 中文}x|            |前abc 中文x|
+\Group{正文是行内公式}
+\Pair{5}|前\mbox{$x$}后|                   |前$x$后|
+\Pair{6}|前\textcolor{red}{$x$}后|         |前$x$后|
+\Group{正文首尾是全角标点}
+\Pair{7}|他说\CJKunderline{“OK”}吗|        |他说“OK”吗|
+\Pair{8}|x\CJKunderline{中文。}后|         |x中文。后|
+\Group{嵌套一层}
+\Pair{9}|x\textbf{\textcolor{red}{中文}}y| |x{\bfseries 中文}y|
+\Pair{10}|前\href{u}{\textbf{abc}}后|      |前{\bfseries abc}后|
+\Pair{11}|见\CJKunderline{\CJKunderdot{重点}}和 abc| |见重点和 abc|
+\Group{脚注写在字体、颜色命令里；填空线}
+\Pair{12}|重点\textbf{内容\footnote{see abc}}后文| |重点{\bfseries 内容\footnote{see abc}}后文|
+\Pair{13}|姓名：\CJKunderline{\hspace*{2em}}学号：| |姓名：\hspace*{2em}学号：|
+
+\newpage
+\Head{二、考虑登记为已知限制、不保证与直接输入一致的写法}
+\Group{甲　链接、盒子命令的正文里另写了盒子（本 issue）}
+\Pair{14}|中\href{u}{\hbox{y}}文|          |中\hbox{y}文|
+\Pair{15}|中\mbox{\parbox{3em}{y}}文|      |中\parbox{3em}{y}文|
+\Pair{16}|中\mbox{\hbox{y}}文|             |中\hbox{y}文|
+\Solo{16b}|中\mbox{y}文|{另一种比较对象}
+\Group{乙　链接的正文里带脚注（本 issue）}
+\Pair{17}|重点\href{u}{内容\footnote{see abc}}后文| |重点内容\footnote{see abc}后文|
+\Solo{17b}|重点\href{u}{内容}\footnote{see abc}后文|{脚注写在链接外面}
+\Group{丙　正文里没有文字，只有图片、规则一类内容，两侧有空格}
+\Pair{18}|见 \href{u}{\Logo} 图|           |见 \Logo{} 图|
+\Solo{18b}|见~\Logo~图|{两侧写 \texttt{\textasciitilde}}
+\Group{丁　没有输出的命令，两侧都有空格（\#1103）}
+\Pair{19}|中 \mbox{} 文|                   |中 文|
+\Solo{19b}|中 {} 文|{另一种比较对象}
+\Group{戊　线型命令嵌套线型命令，内层以全角左标点开头（\#1091 遗留）}
+\Pair{20}|他说\CJKunderline{\CJKsout{“OK”}}吗| |他说“OK”吗|
+\Group{己　公式、颜色、嵌套、全角左标点叠在一起（\#1091 遗留）}
+\Pair{21}|{中} \uline{\kern1pt$a$\sout{\color{red}（中}}x| |{中} {\kern1pt$a${\color{red}（中}}x|
+\end{document}
