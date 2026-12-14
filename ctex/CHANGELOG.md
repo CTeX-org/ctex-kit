@@ -1,5 +1,6 @@
 ## [ctex-v2.6.7](https://github.com/CTeX-org/ctex-kit/releases/tag/ctex-v2.6.7)
 
+- 修复 LuaLaTeX 下交叉引用后中西文间距缺失的问题（#1136）。
 - `ubuntu` 字库在 XeLaTeX 和 LuaLaTeX 下找不到朱雀仿宋时，改用饮水朱雀仿宋代替 FandolFang（#1131）。
 - 新增 `yinshui` 字库，支持 pdfLaTeX。在 Windows 和 macOS 以外的平台上默认使用饮水字体。已安装 Fandol 的用户仍可显式选择 `fandol` 字库（#1131）。
 
