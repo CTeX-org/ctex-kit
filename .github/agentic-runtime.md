@@ -1,43 +1,22 @@
-# Agentic runtime 来源
+# Agent 工作流的维护边界
 
-本仓库的 Agent 工作流最初展开自
-`Lightspeed-Intelligence/agentic-workflow-template` 的提交
-`2a0bb28e6583d869645e0a0522568df4a5d4d921`。相关 workflow、复合 Action、脚本和
-`.claude/skills/` 此后都由本仓库自行维护；运行时不再检出或调用该上游仓库。
+`.github/workflows/agentic-*.yml` 以完整提交号调用 [agentic-workflow-template](https://github.com/Lightspeed-Intelligence/agentic-workflow-template/tree/b708a0aceafcef25db66fd19536caf45eb31abb1)。三条入口使用同一版本，不跟随 `main`。模型、命令行工具、结果校验、评论发布和通知由上游维护；本地 `.claude/skills/` 仍供交互式使用，不替代上游检出的规范。
 
-需要吸收上游更新时，应以最近一次吸收的上游提交为旧基线，明确选择要搬入的变化，并按本仓库的
-权限隔离和事件固定提交规则重新审查，不能直接把本地文件替换为新的上游版本。
+## 调用与权限
 
-## 已吸收的上游变化
+- PR 审查使用 `pull_request_target`，包括草稿。调用前检查来源仓库，另设 `same_repo_only: true`。不执行 fork 贡献的代码。模型可以运行仓库脚本，因此只对可信的同仓库分支使用自动审查。
+- PR 和 Issue 只分别授权读取内容、写入 PR 或 Issue。只给文档更新传递创建分支和 PR 所需的额外凭据。逐项传参，不用 `secrets: inherit`。Issue 和文档使用各自的通知渠道，PR 不发飞书通知。
+- 当前版本优先运行 Codex，备用为 Claude Code。普通模型失败或无效结果可由备用任务接手；检出、配置等基础设施故障仍可能使工作流失败。`fail_on_blocker: false` 只改变审查意见对检查状态的影响，不免除维护者处理意见的责任。见 `llmdoc/guides/push-and-pr-review-workflow.md`。
+- 上游从 PR 事件的 base SHA 读取本地 `.github/scripts/pr-review/prepare-review-history.sh`。同一 head 重跑更新原审查评论。`.githooks/check-pr-ci.sh` 仍按评论更新时间和后续维护者回复判断是否需要处理。
 
-- 2026-10，上游 `4f9cc66127bb48fdfd9495d40a5fab08bd6d2cfc`：搬入主备对调（Claude Code
-  `claude-opus-5-5` 为主链路，Codex `gpt-6.1-sol` 为 fallback）、CLI 版本（Claude Code
-  2.1.282、Codex 0.159.3）、Claude 调用失败时打印一行转义后的错误原因，以及模型 ID 一致性和
-  失败诊断两项契约测试。保留本仓库自己的做法：主链路 `continue-on-error` 加 `outputs.status`
-  汇总、Codex 的 `priority` 通道与 `high` 推理强度（上游锁为 `medium`）、TeX 工具链与缓存。
-  未搬入上游的环境准备脚本扩展点（`setup_script` / `run-setup-hook.sh`），本仓库由
-  `setup-agent-tools.sh` 完成同样的准备。
+## 工具和缓存
 
-## Agent 的执行权限
+`.github/agentic/caches.json` 描述三组只读缓存。恢复时路径字符串与普通 CI 必须一致，TeX Live 还依赖年度、UTC 周和包清单。修改缓存或升级年度时，同步检查 `_check-doc-package.yml`、`test.yml`、清单和安装脚本。不要使用来自 PR head 的安装器或包清单。
 
-Agent 在一次性 runner 中以默认用户运行，并拥有完整本地执行权限：审查排版 PR 需要它自己跑
-`l3build`、编译 MWE、把 PDF 转成图片比对。Codex 用
-`--dangerously-bypass-approvals-and-sandbox`，Claude 用 `--dangerously-skip-permissions`。
+`.github/scripts/agentic/setup-agent-tools.sh` 按脚本所在目录读取 `.github/tl_packages`、`.github/font-urls.txt` 和饮水安装器。缓存未命中时以固定提交和 SHA-256 校验的 `setup-texlive-action` 入口安装 TeX Live，关闭其内部缓存。上游会把准备脚本的普通失败或超时作为验证限制写入提示词，不能用模型完成审查来证明工具已就绪。
 
-约束 Agent 影响面的是权限边界，不是进程沙箱：
+## 升级检查
 
-- Agent job 只持有只读 `GITHUB_TOKEN`，checkout 后立即移除 Git 凭据，Agent 步骤本身不接收
-  GitHub 写凭据。
-- 外部写入集中在不运行 Agent、也不接收模型 API key 的 publisher job。
-- `pull_request_target` 的可信运行时来自 PR base 提交，被审查的 head checkout 只作为数据。
-- Claude 保留 `--bare` 禁用 `CLAUDE.md` 自动发现，避免被审查的仓库向 Agent 注入项目指令。
-
-这套边界不阻止仓库代码读取进程环境中的模型 API key。判断依据是能触发 Agent 的代码都来自
-本仓库分支，也就是有写权限的协作者。
-
-注意 `pull_request_target` 与 `pull_request` 不同，它对 fork PR 同样提供 secrets，这正是该触发器
-需要谨慎使用的原因。Agent 拥有完整本地执行权限，一旦它按审查需要运行 head checkout 中的测试或
-构建脚本，那些脚本就能读到密钥。因此 PR Review 在 fork PR 上全部跳过（#1111）：三个 job 都以
-`github.event.pull_request.head.repo.full_name == github.repository` 为条件，不检出也不执行
-fork 代码，不要用 `allow-unsafe-pr-checkout: true` 放行。若将来要自动审查 fork PR，必须先重新
-引入凭据隔离，让 Agent 进程不持有模型密钥。
+1. 核对上游 `workflow_call` 输入、最小权限、运行时检出版本、缓存目录限制及评论格式。三个入口一起更新完整 SHA。检查 `check-agentic-workflows.yml` 的运行时提交和只读恢复 Action 是否与上游一致。
+2. 安装 PyYAML、jq、ShellCheck 和 actionlint，执行 `python3 scripts/test-agentic-workflow-contract.py` 与 `check-agentic-workflows.yml` 中的静态检查。
+3. 在同仓库 PR 或手动检查中验证不恢复缓存和尝试恢复缓存两种安装方式。检查日志以区分真实命中和未命中后安装。检查任务不传模型凭据。PR 自身的自动审查使用目标分支上的工作流，不能证明该 PR 中的新调用已在线执行。

@@ -5,16 +5,16 @@ on:
     paths:
       - '.github/workflows/agentic-*.yml'
       - '.github/workflows/check-agentic-workflows.yml'
-      - '.github/actions/**'
+      - '.github/agentic/**'
+      - '.github/workflows/_check-doc-package.yml'
+      - '.github/workflows/test.yml'
       - '.github/scripts/**'
-      - '.claude/skills/**'
       - '.github/tl_packages'
       - '.github/font-urls.txt'
       - '.github/agentic-runtime.md'
       - '.githooks/pre-push'
       - '.githooks/check-pr-ci.sh'
       - 'scripts/test-agentic-workflow-contract.py'
-      - 'scripts/validate-action-metadata.py'
   workflow_dispatch:
 
 permissions:
@@ -38,9 +38,6 @@ jobs:
       - name: Test local Agent workflow contracts
         run: python3 scripts/test-agentic-workflow-contract.py
 
-      - name: Validate composite Action metadata
-        run: python3 scripts/validate-action-metadata.py .github/actions/*/action.yml
-
       - name: Lint Agent shell scripts
         run: |
           shellcheck \
@@ -59,3 +56,54 @@ jobs:
             .github/workflows/agentic-issue-dispatch.yml \
             .github/workflows/agentic-llmdoc-updater.yml \
             .github/workflows/check-agentic-workflows.yml
+
+  setup:
+    if: github.repository == 'CTeX-org/ctex-kit' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [cold, restore]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: Lightspeed-Intelligence/agentic-workflow-template
+          ref: d91ebb736d1e411e5c7c99fcdeb621c8ccdf0ae7
+          path: .trusted-policy
+          sparse-checkout: .github/scripts/agentic
+          persist-credentials: false
+      - name: Read the checked-in cache plan
+        id: plan
+        env:
+          SETUP: .github/scripts/agentic/setup-agent-tools.sh
+        run: python3 -I -B .trusted-policy/.github/scripts/agentic/cache-plan.py
+      - uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        if: matrix.mode == 'restore'
+        with:
+          path: ${{ fromJSON(steps.plan.outputs.groups)[0].path }}
+          key: ${{ fromJSON(steps.plan.outputs.groups)[0].key }}
+      - uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        if: matrix.mode == 'restore'
+        with:
+          path: ${{ fromJSON(steps.plan.outputs.groups)[1].path }}
+          key: ${{ fromJSON(steps.plan.outputs.groups)[1].key }}
+      - uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        if: matrix.mode == 'restore'
+        with:
+          path: ${{ fromJSON(steps.plan.outputs.groups)[2].path }}
+          key: ${{ fromJSON(steps.plan.outputs.groups)[2].key }}
+      - name: Verify setup without model credentials
+        run: |
+          bash .trusted-policy/.github/scripts/agentic/run-setup-hook.sh \
+            .github/scripts/agentic/setup-agent-tools.sh "$GITHUB_WORKSPACE" \
+            "$GITHUB_WORKSPACE" "$RUNNER_TEMP/prompt.txt" review
+          grep -q '已成功执行' "$RUNNER_TEMP/prompt.txt"
+      - name: Verify tools in the next step
+        run: |
+          l3build --version
+          kpsewhich YinshuiSong-Regular.ttf
+          command -v zhmakeindex magick actionlint

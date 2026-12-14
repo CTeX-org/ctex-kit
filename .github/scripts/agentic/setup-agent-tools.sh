@@ -1,25 +1,13 @@
 #!/usr/bin/env bash
-# 为 Agent job 安装排版、PDF 和图像工具。
-#
-# Agent 需要自己跑 l3build、编译 MWE、把 PDF 转成图片比对，因此这些工具必须在
-# Agent 启动前就绪。调用方负责 actions/cache 的 restore 与 save（cache action
-# 无法在脚本内调用），本脚本只负责安装并校验。
-#
-# 需要的环境变量：
-#   TL_VERSION       TeX Live 年度版本
-#   TL_PACKAGE_FILE  TeX Live 包清单路径
-#   FONT_URL_FILE    CJK 字体下载清单路径
-# 可选：
-#   FONT_CACHE       CJK 字体缓存目录，默认 $GITHUB_WORKSPACE/.font-cache
-#   XECJK_FONT_CACHE xeCJK 文档字体缓存目录，默认 $GITHUB_WORKSPACE/.xecjk-font-cache
-
 set -euo pipefail
 
-: "${TL_VERSION:?}"
-: "${TL_PACKAGE_FILE:?}"
-: "${FONT_URL_FILE:?}"
-font_cache="${FONT_CACHE:-$GITHUB_WORKSPACE/.font-cache}"
-xecjk_font_cache="${XECJK_FONT_CACHE:-$GITHUB_WORKSPACE/.xecjk-font-cache}"
+# In PR reviews PWD is the proposed revision, not the trusted checkout.
+github_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$github_dir"
+tl_version=2026
+tl_bin="$RUNNER_TEMP/setup-texlive-action/$tl_version/bin/x86_64-linux"
+font_cache="$GITHUB_WORKSPACE/.font-cache"
+xecjk_font_cache="$GITHUB_WORKSPACE/.xecjk-font-cache"
 
 sudo apt-get update -q
 sudo apt-get install -y --no-install-recommends \
@@ -32,32 +20,38 @@ sudo apt-get install -y --no-install-recommends \
   shellcheck \
   unzip
 
-# TeX Live：缓存命中时只需导出 PATH，未命中时由调用方的 setup-texlive 步骤安装。
-tl_bin="$RUNNER_TEMP/setup-texlive-action/$TL_VERSION/bin/x86_64-linux"
-if [[ -x "$tl_bin/tlmgr" ]]; then
-  echo "$tl_bin" >> "$GITHUB_PATH"
-  export PATH="$tl_bin:$PATH"
+# A reusable workflow can restore caches but its setup hook cannot use an
+# Actions step. Run the pinned Linux installer bundle only on a cold runner.
+if [[ ! -x "$tl_bin/tlmgr" ]]; then
+  installer=$(mktemp -d "$RUNNER_TEMP/texlive-installer.XXXXXXXX")/index.mjs
+  revision=eb78d21f41941476d9121e3a0abcab73265c876f
+  checksum=562fc2c3503c2028864a6707affa92d614c0f40d308280978bf2ac41b1cee442
+  curl -fsSL --retry 3 -o "$installer" \
+    "https://raw.githubusercontent.com/TeX-Live/setup-texlive-action/$revision/dist/index.mjs"
+  printf '%s  %s\n' "$checksum" "$installer" | sha256sum --check --status
+  env INPUT_VERSION="$tl_version" INPUT_CACHE=false INPUT_TLCONTRIB=false \
+    INPUT_UPDATE-ALL-PACKAGES=true INPUT_PACKAGES="$(<tl_packages)" \
+    INPUT_REPOSITORY=https://mirror.ctan.org/systems/texlive/tlnet \
+    node "$installer"
 fi
-if ! command -v tlmgr > /dev/null; then
-  echo "::error::TeX Live 不可用；调用方必须在本步骤前恢复缓存或安装 TeX Live。"
-  exit 1
-fi
+"$tl_bin/tlmgr" version
+echo "$tl_bin" >> "$GITHUB_PATH"
+export PATH="$tl_bin:$PATH"
 command -v l3build
 command -v xelatex
-python3 -I "$(dirname "${BASH_SOURCE[0]}")/../install-yinshui.py"
+python3 -I "$github_dir/scripts/install-yinshui.py"
 
 # 字体：缓存未命中时下载并解出 TTC/TTF，命中时直接使用。
 mkdir -p "$font_cache"
-if [[ ! -f "$font_cache/.done" ]]; then
-  font_url_file="$FONT_URL_FILE"
-  [[ "$font_url_file" == /* ]] || font_url_file="$GITHUB_WORKSPACE/$font_url_file"
+if [[ ! -f "$font_cache/.done" ]] || ! compgen -G "$font_cache/NotoSansCJK-*.ttc" >/dev/null ||
+    ! compgen -G "$font_cache/NotoSerifCJK-*.ttc" >/dev/null; then
   (
     cd "$font_cache"
     while IFS= read -r url || [[ -n "$url" ]]; do
       url=${url%$'\r'}
       case "$url" in '' | '#'*) continue ;; esac
       curl --fail --location --remote-name "$url"
-    done < "$font_url_file"
+    done < "$github_dir/font-urls.txt"
     for archive in *OTC.zip; do
       unzip -ojd . "$archive" '*.ttc'
     done
@@ -67,7 +61,8 @@ if [[ ! -f "$font_cache/.done" ]]; then
 fi
 
 mkdir -p "$xecjk_font_cache"
-if [[ ! -f "$xecjk_font_cache/.done" ]]; then
+if [[ ! -f "$xecjk_font_cache/.done" || ! -f "$xecjk_font_cache/HanaMinB.ttf" ||
+      ! -f "$xecjk_font_cache/NotoSansSymbols2-Regular.ttf" ]]; then
   (
     cd "$xecjk_font_cache"
     curl --fail --location --output HanaMinB.ttf \

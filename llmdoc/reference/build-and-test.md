@@ -1012,52 +1012,18 @@ GitHub Actions 工作流当前包含以下主线：
 - `.github/workflows/lint-test-files.yml`：`.lvt` 测试文件 lint，PR 触发（`paths` 限定 `**/*.lvt` 及检查脚本本身），检查新增行在 `\ExplSyntaxOff` 段的 `\TEST`/`\BEGINTEST`/`\TYPE` 大括号内是否误用 `~`（#893）；与 `.githooks/pre-commit` 共用 `.githooks/check-test-tilde.sh`，约定细节见 `llmdoc/reference/coding-conventions.md`
 - `.github/workflows/release.yml`：按发布 tag 构建并创建 GitHub prerelease 的自动化工作流（stage 1）
 - `.github/workflows/release-ctan-upload.yml`：CTAN 正式投递工作流（stage 2），仅 `workflow_dispatch`，按包由 `ctan-release-<module>` environment 控制是否执行，详见 `llmdoc/guides/release-workflow.md`
-- `.github/workflows/agentic-pr-review.yml`：本地 PR 自动审查实现，由 `pull_request_target` 触发；Draft PR 不会被跳过，打开、推送新提交或重新打开时与普通 PR 一样进入审查；Claude Code `claude-opus-5-5` 是主链路，Codex `gpt-6.1-sol` 是在独立 runner 上运行的后备链路（2026-10 起，此前两者相反），不运行 Agent 的发布 job（publisher）代发评论
-- `.github/workflows/agentic-issue-dispatch.yml`：本地新 Issue 分派实现，只监听 `issues.opened`，按内容选择 bug 分析、需求评审或问题回答；它不再承担周期 CI 和积压 Issue 巡检。**注意 test.yml 的 `file-issue-on-schedule-failure` 用默认 `GITHUB_TOKEN` 开的 Issue 不会触发本工作流**——GitHub 刻意不为 `GITHUB_TOKEN` 产生的事件再启动 workflow（防递归），所以定时失败开出的 Issue 只作提醒、不会自动进入分析；要接入需给本工作流加 `workflow_dispatch`／`repository_dispatch` 入口并用能产生事件的身份触发，但那会推翻契约测试刻意设立的「issue dispatch 无主动触发入口」约束（见 `scripts/test-agentic-workflow-contract.py` 中 `assert "workflow_dispatch:" not in issue`，与 `schedule` 成对），属独立议题
-- `.github/workflows/agentic-llmdoc-updater.yml`：本地 llmdoc 更新实现，每天北京时间 05:00 或手动触发，Agent 只生成候选，独立的校验 job（validator）和 publisher 验证并创建／更新 PR
-- `.github/workflows/check-agentic-workflows.yml`：PR 校验，离线检查三个 Agent workflow 的触发、job 拓扑、固定事件提交、权限、结果契约、本地 Action 和运行时脚本；它还明确对 pre-push hook、Agent shell 脚本和 PR history 脚本运行 ShellCheck
+- `.github/workflows/agentic-pr-review.yml`：同仓库 PR 打开、重新打开或推送提交时审查，包括草稿；不运行 fork PR 的代码。
+- `.github/workflows/agentic-issue-dispatch.yml`：仅由主仓库新 Issue 触发分析和评论。
+- `.github/workflows/agentic-llmdoc-updater.yml`：仅主仓库每天北京时间 05:00 或手动触发，目标为 `master`，默认检查过去 24 小时的提交。
+- `.github/workflows/check-agentic-workflows.yml`：校验本地调用配置、缓存、脚本及推送后的评论检查；同仓库 PR 另测冷安装和只读恢复，不调用模型。
 
-#### agentic 工作流的本地运行时与触发约束
+#### Agent 工作流的调用与验证
 
-三条 workflow、`.github/actions/`、`.github/scripts/agentic/` 和 `.claude/skills/` 都由本仓库维护，运行时不检出或调用远端模板。最初展开自 `Lightspeed-Intelligence/agentic-workflow-template` 的提交 `2a0bb28e6583d869645e0a0522568df4a5d4d921`；这个 SHA 是来源基线，不是调用点。吸收上游变化时，应比较最近一次吸收的上游提交（记录在 `.github/agentic-runtime.md`）和新提交，选择性搬运，再按本仓库的权限、事件提交和缓存规则审查，不能整体覆盖。
+三条入口固定到同一上游提交。上游负责模型执行、校验、发布与备用任务，本仓库保留事件、权限、增量审查历史、TeX 环境、缓存清单和本地推送检查。详见 [运行时维护说明](../../.github/agentic-runtime.md)。
 
-Issue 分派和 llmdoc 更新在 job 级使用 `if: github.repository == 'CTeX-org/ctex-kit'` 限制主仓库执行（#875 / PR #876）。这是 job 级 `if`，能在分配 runner 前挡住 fork 上的定时、手动或 Issue 事件。llmdoc 仍保持每天一次；原 `agentic-patrol.yml` 已由 `issues.opened` 驱动的分派取代，因此不再有巡检频率。历史原因见 [[874-876-agentic-fork-shielding-cron]]，本轮取舍见 [[agentic-template-reuse]]。
+缓存路径和动态标识与普通 CI 对齐。`.github/scripts/agentic/setup-agent-tools.sh` 在安装前切换到可信脚本对应的 `.github` 目录。部署时必须保证这一版本同时包含字体清单、包清单和饮水安装器；PR 工作目录是待审查代码，不能用它补齐缺失文件。字体缓存目录由根 `.gitignore` 排除，避免准备脚本在工作区留下未跟踪的文件。
 
-**Agent 执行权限（#1032 简化后的做法）**：三条 workflow 共六个实际运行 Agent 的 job（每条各一条 Claude 和 Codex 链路），全部以 runner 默认用户运行，拥有完整本地执行权限——审查排版 PR 需要 Agent 自己跑 `l3build`、编译 MWE、把 PDF 转成图片比对。Codex 用 `--dangerously-bypass-approvals-and-sandbox`，Claude 用 `--dangerously-skip-permissions`，与上游模板 `agentic-workflow-template` 一致。约束 Agent 影响面的是权限边界而非进程沙箱：Agent job 只持有只读 `GITHUB_TOKEN`，checkout 后立即移除 Git 凭据；外部写入集中在不运行 Agent、也不接收模型 API key 的 publisher job；PR Review 的可信运行时来自 `pull_request_target` 的 base SHA，被审查的 head checkout 只作为数据；Claude 保留 `--bare` 禁用 `CLAUDE.md` 自动发现，避免被审查仓库向 Agent 注入项目指令。详见 `.github/agentic-runtime.md`。
-
-已接受的风险：这套边界不阻止仓库代码读取 Agent 进程环境中的模型 API key。判断依据是能触发 Agent 的代码都来自本仓库分支，也就是有写权限的协作者。注意 `pull_request_target` 与 `pull_request` 不同，它对 fork PR 同样提供 secrets；由于 Agent 拥有完整本地执行权限，它一旦按审查需要运行 head checkout 中的测试或构建脚本，那些脚本就能读到密钥。判断依据与被否决方案见决策 [[1032-agent-runtime-simplification]]。
-
-**fork PR 不审查（#1111）**：`agentic-pr-review.yml` 的 `claude_review`、`codex_review`、`publish` 三个 job 都以 `github.event.pull_request.head.repo.full_name == github.repository` 为条件，fork PR 上全部显示为 skipped，不检出也不执行 PR 代码，也不在 PR 下发说明；fork PR 由维护者在本地审查。三处缺一不可：被跳过的 `claude_review` 的 `outputs.status` 是空字符串，`codex_review` 和 `publish` 又带 `always()`，只给主链路加这个条件会让 fallback 照常运行并在 checkout 处失败。不要用 `allow-unsafe-pr-checkout: true` 放行 fork 检出（`actions/checkout` 2026-06-18 起默认拒绝在 `pull_request_target` 中检出 fork 代码，#1109 的三个红叉就是这样来的）；要自动审查 fork PR，前提是先把模型密钥移出 Agent 进程。PR Review 运行的是 base 分支的 workflow，修改这些条件的 PR 自身不会用到新条件。取舍见决策 [[1111-pr-review-skip-fork]]。
-
-`claude_review` 的 `continue-on-error` 只加在 Agent CLI 与结果校验两步上。checkout、TeX Live 安装、输入准备等前置步骤失败时这个 job 仍会显红；汇总 step 带 `always()`，照样输出 `status=failure`，fallback 照常接手。
-
-**工具安装**：不再使用复合 Action，改为单个脚本 `.github/scripts/agentic/setup-agent-tools.sh`，由六个 Agent job 各自以普通 step 调用（`bash <prefix>/.github/scripts/agentic/setup-agent-tools.sh`，`<prefix>` 依 workflow 分别是 PR Review 的 `.trusted-base`、Issue Dispatch 的 `consumer`、llmdoc Updater 的 `runtime`）。脚本把调用方已恢复或已安装的 TeX Live 2026 加进 PATH，安装或从缓存取用 Noto CJK、HanaMinB、Noto Sans Symbols 2，并安装 Poppler、ImageMagick、Ghostscript 和 ShellCheck；`actionlint` 由脚本用 `go install` 单独固定版本安装；`zhmakeindex` 从 `Liam0205/zhmakeindex` 的最新 release 取 Linux 二进制，安装方式与 `_check-doc-package.yml`、`release.yml` 一致，但改用匿名 REST API 查版本号，因为 Agent job 的脚本不持有 `GH_TOKEN`。ctex 手册的索引依赖 `zhmakeindex`，缺它时 `l3build doc` 会在生成 PDF 之后才失败，Agent 只能把它记成环境限制而无法完整验证文档编译。脚本自身校验：TeX Live 缺失时 fail closed（`::error::TeX Live 不可用`）、CJK 字体缓存必须同时含 Noto Sans CJK 和 Noto Serif CJK、xeCJK 文档字体缓存必须含 HanaMinB 和 Noto Sans Symbols 2，最后逐个 `command -v` 检查全部工具并打印版本。
-
-**主链路→fallback 的状态契约（2026-08 建立，2026-10 主备对调）**：三条 Agent workflow 的主链路自 2026-10 起是 Claude Code（`claude_review`／`claude_analyze`／`claude_candidate` 加 `validate_claude`），fallback 是 Codex（`codex_*` 加 `validate_codex`）；job ID 与 artifact 名跟随 provider，主备关系由 job 顺序与 `needs` 决定。主链路的 CLI 及后续规范化／导入／打包步骤标为 `continue-on-error: true`，由 `if: always()` 的汇总 step 检查各步骤的 `outcome`，将 `status=success|failure` 写入 job output；失败只发 `::warning::` 和 step summary，随后由 Codex fallback 接手。下游必须读取 `needs.<主链路 job>.outputs.status`，不能读取带 `continue-on-error` 后恒为 `success` 的 `needs.<主链路 job>.result`。llmdoc Updater 的候选生成与独立 `validate_claude` job 各自有 status，fallback 和 publisher 要同时判断两个 status；只有两条链路都没有通过结果时，最终 job 才以非零状态结束。契约测试会检查状态 output、关键步骤标记、汇总来源和所有 `.result` 残留，并用反例验证这些检查的判别力。状态契约最初为 Codex 主链路建立，见 [[../memory/reflections/2026-08-13-agentic-codex-fallback-status]]；对调只换了 provider，契约本身不变。
-
-模型与 CLI 版本（2026-10 吸收上游 `4f9cc66`）：Claude Code 2.1.282 + `claude-opus-5-5`，Codex 0.159.3 + `gpt-6.1-sol`。模型 ID 同时出现在 workflow 的 run-agent 输入、规范化／打包脚本参数、publisher 的 jq 校验和 `publish-change.sh`／`validate-change-artifact.sh` 的白名单里；契约测试 `test_model_ids_are_consistent` 从 workflow 推出唯一的 Codex／Claude 模型，要求其他所有位置与之相等，换模型时漏改一处会直接失败。run-agent 的 Claude 分支在 CLI 失败（退出码非零或 `is_error=true`）时把退出码、`api_error_status`、`subtype` 和截断后的 `result` 压成一行 `::error::` 打印，因为 CLI 的失败原因只在 stdout JSON 里、stderr 为空；`%`、CR、LF 先转义，防止 Issue/PR 派生文本另起一行伪造 workflow 命令，`test_claude_failure_diagnostics` 用假 `node` 覆盖网关 400、注入、非 JSON、空输出、退出码 0 的软失败和成功路径。
-
-`.github/actions/run-agent` 的 Codex 默认 endpoint 是 `https://api.openai.com`，可由 `OPENAI_BASE_URL` 覆盖；生成的 `config.toml` 同时设置 `service_tier = "priority"` 和 `model_reasoning_effort = "high"`。这三项是运行时默认参数，不改变 publisher 的权限边界。上游模板在换到 `gpt-6.1-sol` 时把推理强度显式锁为 `medium`（该模型在 Codex 0.159.3 中默认是 `low`），本仓库保留自己的 `high`，同样是显式写入，不受模型默认值变化影响。
-
-为什么不用复合 Action：复合 Action 的 step 字段合法范围严格小于 job step（`timeout-minutes` 只在 job step 合法），`run` 默认 shell 还带 `pipefail`，管道右侧提前 `exit` 的命令会让整个 step 以非零退出终止——这正是 #1030/#1031 两次连环故障的成因，且没有一次出自审查逻辑本身。普通 job step 调脚本没有这一类字段和默认值差异问题。这条规则本身仍然有效，只是不再约束工具安装：仓库里的 `.github/actions/run-agent`（Codex/Claude CLI 调用）和 `.github/actions/feishu-notify`（通知）仍是复合 Action，`scripts/validate-action-metadata.py` 与契约测试仍要求它们的 composite step 字段表以 GitHub 实际支持范围为准，`run` 里的管道也仍不能在右侧用提前 `exit` 的 `awk`。详见 [[1030-1031-composite-action-semantics]]。
-
-**缓存**：仍留在 workflow 里，因为 cache action 无法在脚本内调用。每个 Agent job 有 TeX Live、CJK 字体、xeCJK 文档字体三类缓存各一个 `actions/cache/restore@v6` 步骤（每条 workflow 的两个 Agent job 合计六个），全部只恢复不保存；未命中时由 `TeX-Live/setup-texlive-action@v4`（TL）或安装脚本自身（字体）直接下载。TL 缓存 key 与 `test.yml` 的 `warmup-tl` 一致（`tl-bypass-<os>-2026-<ISO week>-<tl_packages hash>`），两组字体缓存 key 也复用既有 CI 命名，因此大多数情况下能直接命中已经填好的共享缓存；实际写入共享缓存的仍是可信 CI 的既有流程，Agent job 本身不再触发缓存保存。
-
-**保留的边界（不受本轮简化影响）**：
-
-- `pull_request_target` 的可信 checkout 固定在 PR base SHA（分叉点，见下），被审查的 head 只是数据。
-- 结构化 `review_status` 校验（`COMPLETE` / `INCOMPLETE`）：本轮已证明其价值——Agent 环境损坏时返回 `INCOMPLETE` 会被校验拒收，不会变成假绿。
-- publisher 权限隔离：三条 workflow 都把 Agent 与外部写入分开。PR Agent 只读，publisher 独占 `pull-requests: write`；Issue Agent 固定事件 `github.sha` 且只读，dispatch job 独占 `issues: write`；llmdoc prepare 固定 master SHA，Agent 只打包 `llmdoc/` 候选，独立 validator 从同一 SHA 验证，publisher 才取得 `contents: write` 和 `pull-requests: write`。
-- Claude 的 `--bare`：禁用 `CLAUDE.md` 自动发现，避免被审查仓库注入 Agent 指令。
-- llmdoc Updater 的 `package-base` 重新检出：仍重新把固定 master 提交检出到 `package-base`，只复制 `consumer/llmdoc/` 文件树，比较和补丁生成都在这个新仓库中完成，不读取 Agent 控制的 `.git`。这一层解决的是“Agent 可能通过 `assume-unchanged`、本地提交或 `.git/config`（如 `core.fsmonitor`）让工作区 Git 状态失真”的问题，与本轮删除的三层隔离无关，未改动。
-
-llmdoc prepare 生成的 `task.json` 包含 `since_period`，`recent-commits.txt` 包含精确候选提交；两个候选 prompt 在生成时展开这两个文件的实际绝对路径，并要求 Agent 先读取，不依赖裸文件名。
-
-PR Review publisher 用认证 marker 中的 head SHA 区分评论：同一 head 重跑时更新原评论，不同 head 则新建评论，既避免同一提交的重复评论，也保留不同提交的审查记录。pre-push 必须用 `gh api --paginate --slurp` 读取并展平全部 Issue 评论页；检查维护者是否确认 Bot 评论时，以评论的 `updated_at` 为时间边界，缺失时才回退 `created_at`。只有 OWNER、MEMBER 或 COLLABORATOR 在 Bot 最后更新之后的回复，才算确认当前正文。这样，后续页的审查评论不会被漏掉，维护者在旧正文后的回复也不会掩盖同一 head 重跑产生的新 finding。
-
-`scripts/test-agentic-workflow-contract.py` 固定触发、权限、六处工具安装脚本调用、restore-only 缓存、事件提交、publisher 隔离和结构化结果语义；它还用预期失败的错误样例验证零 finding 的 `COMMENT`、损坏的 `runs.using`、拼错的 composite step 字段、注入 `timeout-minutes` 的复合 Action step、字体 staging 中预置或不完整的内容、同／异 head 评论发布、第二页 Bot 评论、维护者回复早于 Bot `updated_at`。PR Review 的三处 fork 守卫按完整表达式固定，workflow 中不得出现 `allow-unsafe-pr-checkout`；去掉任一守卫、主链路改按 Draft 状态跳过、给 head 检出加上放行选项的反例都必须失败（#1111）。PR Review 的指令隔离契约只固定两件事：提示词指向 base 固定的规范路径（`$GITHUB_WORKSPACE/.trusted-base/.claude/skills/{pr-review,github-comment}/SKILL.md`），以及 Claude 保留 `--bare`；恢复为读取工作树规范或让 Claude 丢掉 `--bare` 的反例都必须失败。llmdoc 通知也必须区分公开结果中的 `blocked` 与 job 执行成功。PR Review 的可信 sparse checkout 还要覆盖 `run-agent` Action 的全部仓库内运行时依赖；契约测试从实际的 `.trusted-base/...` 引用反推依赖闭环（允许 sparse-checkout 的目录前缀覆盖具体文件），并用删除依赖路径的反例确认校验会失败。新增或移动本地 Action 的运行时文件时，必须同时更新所有固定提交 checkout，不能只修改 Action 本身。契约 workflow 的 `pull_request.paths` 必须覆盖契约测试读取或执行的全部仓库文件；独立 shell 文件还要由明确的 ShellCheck 命令检查，不能把 actionlint 对 workflow 内嵌 `run:` 的检查当作替代。修改本地 Agent runtime 后运行契约测试、`scripts/validate-action-metadata.py`、actionlint 和 ShellCheck。设计与教训见 [[1025-agentic-local-runtime-toolchain]]、[[1030-1031-composite-action-semantics]]、[[1032-agent-runtime-simplification]]。
-
-`agentic-pr-review.yml` 由 `pull_request_target` 触发，其工作流定义本身取自 base 分支（`master`）当前状态；但用于可信 checkout 的 `github.event.pull_request.base.sha` 是该 PR 的分叉点（merge base），不是 base 分支当前 HEAD。因此 Agent runtime（本节描述的三条 workflow 与 `.github/scripts/agentic/`）发生改动后，所有分叉点早于该改动的存量 PR 都会持续加载旧运行时，其 Agent job 会在可信 checkout 或工具安装阶段反复失败，直到该分支 rebase 到 `master` 或合并 `master` 为止；close/reopen PR 与单独重跑都不会改变分叉点，因此都不能恢复。这是刻意的安全设计：保证可信运行时的版本与被审查的 diff 有一致基线，代价是运行时改动不会对已存在、分叉点落后的 PR 自动生效。诊断步骤见 `llmdoc/guides/push-and-pr-review-workflow.md`。设计与教训见 [[1030-1031-composite-action-semantics]]。
+`scripts/test-agentic-workflow-contract.py` 离线验证调用方。运行时使用的提交应从上游工作流实际的检出步骤核对，不一定与调用方引用的提交一致。发生安装错误时先看 `Run repository setup script` 和工具检查的日志；上游允许在说明验证限制后继续审查。
 
 ### 测试工作流：`.github/workflows/test.yml`
 
