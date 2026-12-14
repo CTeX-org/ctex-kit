@@ -46,6 +46,10 @@ def main():
         archive = Path(tmp) / "yinshui.zip"
         subprocess.run(["curl", "-fsSL", "--retry", "3", "--max-time", "180", "-o", str(archive), URL], check=True)
         install(archive, home)
+    # Some TeX Live setups use the same directory for TEXMFHOME and the
+    # database-only TEXMFLOCAL tree. New files then need an updated ls-R.
+    if missing_fonts():
+        subprocess.run(["mktexlsr", str(home)], check=True)
     if missing := missing_fonts():
         raise SystemExit("TeX cannot find: " + ", ".join(missing))
 
