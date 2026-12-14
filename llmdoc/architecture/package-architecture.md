@@ -257,6 +257,13 @@ Issue #1136 中，引用末尾的 `\null` 同样会阻断 LuaTeX-ja 在编号与
 
 `setref01`、`setref02`、`setref03` 分别测试仅用 `ctexart`、在 `ctexart` 后加载 `hyperref`、先加载 `hyperref` 再加载 `ctex`。LuaTeX 用例共用 `ctex/test/support/setref-body.tex`，比较 `\ref`、`\pageref` 及其星号形式与直接输入的文字的宽度，也检查中文引用后接西文或汉字、数学上标、`\spacefactor` 和未定义引用的警告与占位符。节点检查与补丁命名见 [#1136 反思](../memory/reflections/1136-luatex-setref.md)。
 
+Issue #1139 在 LuaTeX 适配层处理四个包的兼容问题：
+
+- `breqn`：仅在它后于 `ctex` 加载时，临时将 `\insert`、`\vadjust` 换回原语，加载后恢复。`breqn01`、`breqn02` 分别检查两种加载顺序下 `breqn` 保存的是原语，正文使用的是包装命令。
+- `fancyvrb`：在 `\FV@SetupFont` 末尾关闭抄录内容的 `autoxspacing`。`fancyvrb01` 比较宽度，并检查进入和退出抄录范围时的开关值。
+- LuaMML：`luamml-patches-amsmath` 加载后，若原 Lua 回调、方向节点标识和 `store_column` 可用，仅当零号盒子以 LuaTeX-ja 方向节点紧接数学起始节点开头时，跳过方向节点存列；其余情况交给原回调。`luamml01` 读回 `.mml` 的 XML，逐行核验 `align` 的编号和各列文本，不直接覆盖反向查找数学起始节点的分支。见 [#1139 反思](../memory/reflections/1139-luamml-output.md)。
+- `lua-unicode-math`：加载后仅在 `lltjp-lua-unicode-math.sty` 存在时加载该补丁。`lua-unicode-math01` 检查省略号在数学和正文中分别使用 Latin Modern Math 和饮水宋体。
+
 ### 引擎条件代码的延迟重定义模式
 
 `ctex.sty` 以 `{style,ctex}` 标签从 `ctex-kernel.dtx` 生成，不含引擎标签（`pdftex`、`xetex` 等）。这意味着在 `ctex.sty` 对应的公共代码区域中直接使用 `%<*pdftex|xetex>` docstrip 守卫会被剥离，实际无效。

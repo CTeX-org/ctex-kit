@@ -1,0 +1,35 @@
+\input{regression-test}
+\ifdefined\luatexversion\else
+  \START
+  \TYPE{Only tested with LuaTeX.}
+  \expandafter\END
+\fi
+
+\DocumentMetadata{lang=zh-CN,tagging=on}
+\documentclass{ctexart}
+\usepackage{amsmath}
+\usepackage{unicode-math}
+\begin{document}
+\ExplSyntaxOn
+\luamml_set_filename:n { \jobname.mml }
+\luamml_begin_single_file:
+\ExplSyntaxOff
+前\begin{align}a&=b\\c&=d\end{align}后
+\ExplSyntaxOn
+\luamml_end_single_file:
+\ExplSyntaxOff
+\START
+\directlua{
+  local f = assert(io.open(tex.jobname .. '.mml'))
+  local xml = f:read('*a')
+  f:close()
+  for row in xml:gmatch('<mtr[^>]*>(.-)</mtr>') do
+    local cells = {}
+    for cell in row:gmatch('<mtd[^>]*>(.-)</mtd>') do
+      table.insert(cells, (cell:gsub('<[^>]*>', ''):gsub(string.char(37)..'s', '')))
+    end
+    texio.write_nl('term and log', table.concat(cells, '|'))
+  end
+}
+\OMIT
+\end{document}

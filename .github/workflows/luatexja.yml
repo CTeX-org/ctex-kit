@@ -1,0 +1,58 @@
+name: LuaTeX-ja upstream review
+
+on:
+  schedule:
+    - cron: '27 6 * * 3'
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate reviewed history and offline samples
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p tmp
+          git ls-tree --name-only "$BASE" -- scripts/luatexja/review.tsv > tmp/review-files
+          if [[ -s tmp/review-files ]]; then
+            git show "$BASE:scripts/luatexja/review.tsv" > tmp/previous.tsv
+          else
+            : > tmp/previous.tsv
+          fi
+          python3 -I scripts/luatexja/track.py --check --previous tmp/previous.tsv
+          python3 -I scripts/luatexja/test_track.py
+
+  monitor:
+    if: >-
+      github.event_name != 'pull_request' && github.repository == 'CTeX-org/ctex-kit'
+      && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Compare upstream HEAD with the reviewed baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p tmp
+          status=0
+          python3 -I scripts/luatexja/track.py --monitor tmp/luatexja.md || status=$?
+          cat tmp/luatexja.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: luatexja-review
+          path: tmp/luatexja.md
+          if-no-files-found: error

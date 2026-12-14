@@ -1439,6 +1439,79 @@ cd <pkg> && python3 ../scripts/extract-changes.py "*.dtx" all -o CHANGELOG.md
 - 当用户报告“同一份 dtx 在旧 TeX Live 上失败”时，先看其 `\NeedsTeXFormat` 行——本仓库声明的下限即是 2026-06-01，旧 TeX Live 直接不应被当作支持目标。
 - 升级声明日期（如未来到下一个 LaTeX2e 快照）通常意味着一次成批的 `.tlg` 基线更新；这类基线 PR 不应被当成业务回归处理。
 
+## LuaTeX-ja 上游审查与分页复核（#1140）
+
+`ctex-engine.dtx` 在 LuaTeX 下禁用 `ltj-latex`，改由本地选择补丁。源码有差异不等于中文排版有错。`.github/workflows/luatexja.yml` 只在主仓默认分支每周三 06:27 UTC 或手动运行在线监测，权限只有 `contents: read`。订阅 **LuaTeX-ja upstream review** 的失败通知；它不接入 `test-result`，不改变周回归的 `upstream` 通知，不开 Issue，不改基线或 `.tlg`。普通和 fork PR 只用本地数据，检出合并提交及父提交后用目标分支的审查表检查历史，既不请求上游，也不需要私密凭据。
+
+从仓库根目录运行（Python 3 标准库；只有在线操作需要可访问公开仓库的 `gh`）：
+
+```bash
+mkdir -p tmp
+python3 -I scripts/luatexja/track.py --check
+python3 -I scripts/luatexja/test_track.py
+actionlint .github/workflows/luatexja.yml
+python3 -I scripts/luatexja/track.py --monitor tmp/luatexja.md
+```
+
+在线只解析一次 `commits/HEAD`，再按完整提交 SHA 取递归 Git Trees，不按标签排序，不下载执行任何上游源码。退出码 0 表示 `src/` 两端无变化；1 表示待审查；2 表示检查未完成（限流、截断、缺入口、空补丁目录、清单损坏等）。后两种独立检查均失败；查看 Actions 摘要或下载 `luatexja-review`。失败时先区分数据不完整与实际差异，入口移出 `src/` 时由维护者重新界定范围。两端之间新增又撤销的变化不可见。手动复查选默认分支新建运行；重跑原提交仍读原清单。
+
+### 如何推进基线
+
+1. 阅读报告中两端的源码和完整比较。先看入口、补丁和待分类项，再看外围变化；重命名按删、增列出。删除时核实本地加载、测试引用和旧修正是否仍应保留。类型、模式、原始对象 ID 任一变化都要审；只改日期、版权、注释或版本也不自动忽略。不要用正则推断宏展开、类别码、延迟钩子和动态包名的实际行为。
+2. 从报告复制固定 SHA 重建候选清单，审查者独立运行相同命令并用 `cmp` 与 PR 中的文件比对。示例重建首版，换成新 SHA 即可生成下一版。不要直接重定向到已有快照。
+
+   ```bash
+   sha=2a086ea5121944b66d32ef803077803e6caf531b
+   python3 -I scripts/luatexja/track.py --snapshot "$sha" > tmp/candidate.tsv
+   cmp tmp/candidate.tsv "scripts/luatexja/snapshots/$sha.tsv"
+   ```
+
+3. `scripts/luatexja/snapshots/<完整提交 SHA>.tsv` 首行为 `src` 树 ID，其后每行按制表符分隔路径、类型、模式、对象 ID。目录由路径还原，按 Git 树编码复算摘要。固定样本 `4f104149…`（20261029.0）和 `2a086ea5…`（20261122.0）各 105 个文件，后者为首次审查版本；前者仅供测试。只有 `luatexja.sty` 更新版本和 `patches/lltjcore.sty` 新增间距恢复，两处都报告。
+4. 为新提交添加快照，在 `scripts/luatexja/review.tsv` 末尾空一行追加一组记录。组首两列是提交 SHA 和树 ID。之后每行五列：稳定的场景名、`src/` 路径、结论（已移植、另行处理、不适用、待核实、已撤销）、适用条件和理由、实现或测试证据。首组覆盖三处入口和全部 20 个补丁文件，含入口未注册的文件；后续每条变化路径至少一项，不同场景分别记录。同一路径复用原场景名才能更新其结论；删除需明确撤销或待核实。待核实项附 `#编号` 和具体后续任务，即使文件改变或移除也持续列出，直到显式处理。若本地证据有更新，可在下一次审查时补记。校验只能检查结构，不能代替审查理由和源码。
+5. 在 PR 附旧新源码差异、判断和实验，先跑离线检查；只有审查并合并到默认分支才推进基线。#1139 的四项分别查 `breqn01/02`、`luamml01`、`fancyvrb01`、`lua-unicode-math01`。确认中文要求后才添加回归，用 LaTeX 实际输出建基线，再撤回临时副本中的修正，验证断言能失败。原生结果仅用于定位。
+
+### 分离加载和真实分页实验
+
+仅使用本地安装的 TeX Live 与仓库源码。以下命令在**新建的空目录**中提取 UTF-8 文件，避免系统旧版 ctex 干扰；不要将上游下载目录放入搜索路径。若已存在实验目录，另选新目录。
+
+```bash
+set -eu
+root=$PWD
+work=$root/tmp/1140-page
+mkdir -p tmp
+mkdir "$work" "$work/tex" "$work/negative"
+cp ctex/*.dtx ctex/ctexpunct.spa support/ctxdocstrip.tex support/ctex-zhconv{,-index}.lua "$work/tex/"
+tlmgr info --only-installed luatexja | grep -E '^(revision|cat-version):'
+(
+  cd "$work/tex"
+  luatex -no-shell-escape -halt-on-error ctex.dtx
+  sed '/ver@lltjcore.sty/,$ { /\\if@compatibility \\else/,/\\patchcmd { \\do@noligs }/d; }' \
+    ctex-engine-luatex.def > ../negative/ctex-engine-luatex.def
+  run() {
+    TEXINPUTS="$3:$PWD:" lualatex -no-shell-escape -recorder -halt-on-error \
+      -jobname="$1" "$2\\input{$root/scripts/luatexja/page.tex}" > "$1.out"
+    grep -E '^(FORMAT|VERB-MINUS-TEXTTT|HEADER|GLUE-SP)=' "$1.log"
+    grep -E '^INPUT .*/(ctex.sty|ctex-engine-luatex.def|luatexja(-core)?.sty|ltj-latex.sty|lltjcore.sty)$' "$1.fls" | sort -u
+  }
+  run native '\def\Native{}' "$PWD"
+  run native-off '\def\Native{}\def\Off{}' "$PWD"
+  run ctex '' "$PWD"
+  run ctex-off '\def\Off{}' "$PWD"
+  run negative '' "$work/negative"
+)
+```
+
+2026-12-14 复核：TeX Live 2026，LuaTeX-ja r81233、20261122.0，LaTeX2e 2026-11-01。按 `blob <字节数>\0<原文>` 取 SHA-1，安装的 `luatexja.sty`、`luatexja-core.sty`、`ltj-latex.sty`、`patches/lltjcore.sty` 均与 `2a086ea5…` 一致。`.fls` 中原生加载上述四个文件；ctex 只加载前两个，且 `ctex.sty` 和 `ctex-engine-luatex.def` 来自 `tex/`，反向实验仅后者改为 `negative/`。不要用 `ver@lltjcore.sty` 推断实际加载。若版本标记相同而对象 ID 不同，先单列发行版或搜索路径差异；安装版不能替尚未发行的开发版背书。
+
+`page.tex` 让 30 行 `verbatim` 自然跨页，记录页眉“前A后”两处胶水节点的自然宽度，比较**同一加载路径**内正常页与跨页页眉，不比较不同字体的整页尺寸：
+
+| 默认设置 | 原生路径 | ctex（Fandol） |
+| --- | --- | --- |
+| 开启 | 全程两处各 157649 sp | 第 1 页各 172677 sp；第 2、3 页 `AUTO=0`、各 0 sp；第 4、5 页恢复 |
+| 关闭 | 全程两处各 0 sp | 全程两处各 0 sp |
+
+这证实本组合有可见的页眉间距差异，不等于所有页眉、页脚或行距算法都有问题。后续任务见审查表「分页间距」：确定局部设置与文档默认值的优先级，补测页脚，再决定修正。另以 #556 作反向验证：仅在临时副本去掉 `verb`、`do@noligs` 修正后，`前\verb|foo|后` 减去 `前\texttt{foo}后` 的宽度差从 0 变为 −2.63484 pt，原 `verb01` 的等宽判断可以区分该变化。
+
 ## 上游宏包版本漂移的识别与基线处置
 
 #1048/#1050 排查 CI 红时发现两个独立的上游根因，都不是 LaTeX2e 内核整体升级（上一节覆盖的场景），而是单个宏包相对自己的发布节奏各自漂移：

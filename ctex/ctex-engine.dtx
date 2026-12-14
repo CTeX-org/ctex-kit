@@ -1123,6 +1123,75 @@
   { \RequirePackage { lltjp-listings } }
 %    \end{macrocode}
 %
+% \changes{v2.6.7}{2026/12/14}{修复 \LuaLaTeX{} 下与 \pkg{breqn}、LuaMML、\pkg{fancyvrb} 和
+%   \pkg{lua-unicode-math} 的兼容问题（\#1139）。}
+% \pkg{breqn} 在加载时需要保存原语。参照 \file{ltj-latex.sty}，只在加载期间
+% 恢复原语，随后换回原先的定义。若已加载，则不再注册这对钩子。
+%    \begin{macrocode}
+\@ifpackageloaded { breqn } { }
+  {
+    \ctex_at_begin_package:nn { breqn }
+      {
+        \cs_set_eq:NN \@@_breqn_insert: \insert
+        \cs_set_eq:NN \@@_breqn_vadjust: \vadjust
+        \cs_set_eq:NN \insert \tex_insert:D
+        \cs_set_eq:NN \vadjust \tex_vadjust:D
+      }
+    \ctex_at_end_package:nn { breqn }
+      {
+        \cs_set_eq:NN \insert \@@_breqn_insert:
+        \cs_set_eq:NN \vadjust \@@_breqn_vadjust:
+      }
+  }
+%    \end{macrocode}
+%
+% \pkg{fancyvrb} 自行设置抄录字体，不经过 \tn{verbatim@font}。
+% 与 \file{lltjp-fancyvrb.sty} 一样，只关闭抄录内容内部的中西文自动间距。
+%    \begin{macrocode}
+\ctex_at_end_package:nn { fancyvrb }
+  {
+    \apptocmd \FV@SetupFont
+      { \ltjsetparameter { autoxspacing = false } }
+      { } { \ctex_patch_failure:N \FV@SetupFont }
+  }
+%    \end{macrocode}
+%
+% \pkg{LuaMML} 从第零号盒子读取对齐公式的列。参照 \file{ltj-latex.sty}，
+% 若数学起始节点前有 \pkg{LuaTeX-ja} 的方向节点，就越过该节点。
+% 其他情况仍由 LuaMML 处理。反向查找数学起始节点的路径不需要修改。
+%    \begin{macrocode}
+\group_begin:
+\char_set_catcode_space:n { 32 }
+\cs_gset_protected:Npn\@@_patch_luamml:{
+  \lua_now:e{
+    local cmd = token.create('__luamml_amsmath_add_box_to_row:')
+    local functions = lua.get_functions_table()
+    local original = cmd.cmdname == 'lua_call' and functions[cmd.index]
+    local mml = package.loaded['luamml-table']
+    local dir = luatexja.userid_table and luatexja.userid_table.DIR
+    if type(original) == 'function' and dir and type(mml) == 'table'
+        and type(mml.store_column) == 'function' then
+      local whatsit, user = node.id('whatsit'), node.subtype('user_defined')
+      local math_id = node.id('math')
+      functions[cmd.index] = function(...)
+        local box = tex.box[0]
+        local first = box and box.head
+        if first and first.id == whatsit and first.subtype == user and first.user_id == dir then
+          local start = first.next
+          if start and start.id == math_id and start.subtype == 0 then
+            return mml.store_column(start)
+          end
+        end
+        return original(...)
+      end
+    end
+  }
+}
+\group_end:
+\ctex_at_end_package:nn { luamml-patches-amsmath }
+  { \@@_patch_luamml: }
+%    \end{macrocode}
+%
 % \paragraph{\pkg{Lua} 函数}
 %
 % \changes{v2.5.8}{2021/11/29}{简化部分 \pkg{Lua} 函数。}
@@ -1606,6 +1675,11 @@
         { \ltjsetmathletter { ##1 } }
       #2
     \group_end:
+  }
+\ctex_at_end_package:nn { lua-unicode-math }
+  {
+    \file_if_exist:nT { lltjp-lua-unicode-math.sty }
+      { \RequirePackage { lltjp-lua-unicode-math } }
   }
 \ctex_at_end_package:nn { unicode-math }
   {
