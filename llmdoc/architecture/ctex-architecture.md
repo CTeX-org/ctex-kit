@@ -45,7 +45,7 @@ ctex 不是引擎级实现，而是代理层——它把底层排版能力委托
 | 主宏包 | `ctex.sty` | `style,ctex` |
 | 支撑宏包 | `ctexsize.sty`, `ctexheading.sty`, `ctexpatch.sty`, `ctexhook.sty`, `ctexcap.sty` | 各自标签 |
 | 引擎定义 | `ctex-engine-{pdftex,xetex,luatex,uptex,aptex}.def` | `pdftex`, `xetex` 等 |
-| 字体集 | `ctex-fontset-{windows,mac,macnew,macold,ubuntu,fandol,adobe,founder,hanyi}.def` | `fontset,<name>` |
+| 字体集 | `ctex-fontset-{windows,mac,macnew,macold,ubuntu,yinshui,fandol,adobe,founder,hanyi}.def` | `fontset,<name>` |
 | 方案 | `ctex-scheme-{plain,chinese}.def` + 类变体 | `scheme,generic,<name>`；类变体为 `scheme,<class>,<name>` |
 | 标题 | `ctex-heading-{article,book,report,beamer}.def` | `heading,<class>` |
 | 后端配置 | `ctexbackend.cfg` | `backend` |
@@ -161,7 +161,9 @@ pdfTeX 下 ctex 通过 CJK 宏包处理中文字符。UTF-8 编码的多字节�
 
 - Windows → `windows`
 - macOS → `mac`（分发器，非独立字体集）
-- Linux → `fandol`
+- 其他平台 → `yinshui`（自 2.6.7 起）
+
+`fontset=yinshui` 使用 `yinshui` 字体包中的六个 TrueType 文件。XeTeX、LuaTeX 和 upTeX 分别为宋体、黑体指定粗体，楷体和仿宋只指定常规体。pdfTeX 默认使用 `ctex-zhmap-yinshui.tex`，按输出格式选择 `\pdfmapline` 或 dvipdfmx 映射；`zhmetrics` 的正文粗体仍映射到黑体。`zhmap=zhmCJK` 单独定义字族，`zhmap=false` 不支持此字库。`ctexpunct.spa` 里的六组标点边距由 XeTeX 测得。`fontset=fandol` 仍可显式指定，需要另行安装字体，仍不支持 pdfLaTeX。
 
 ### macOS 分流
 
@@ -177,7 +179,7 @@ pdfTeX 下 ctex 通过 CJK 宏包处理中文字符。UTF-8 编码的多字节�
 
 ### ubuntu 字库仿宋 fallback
 
-`fontset=ubuntu` 的 `zhfs`（仿宋）在 XeTeX/LuaTeX 分支按朱雀仿宋（`lxgw-fonts` 包）→ FandolFang → Noto 宋体三级 `\fontspec_font_if_exist:nTF` 运行时探测选用，与 `\setCJKmonofont` 共用同一次探测结果；pdfTeX(DVI)/upTeX 分支无法运行时探测，走静态映射（Noto 宋体）。详见 `llmdoc/memory/decisions/908-ubuntu-fontset-fangsong.md`。
+`fontset=ubuntu` 的 `zhfs`（仿宋）在 XeTeX/LuaTeX 分支按朱雀仿宋（`lxgw-fonts` 包）→ 饮水朱雀仿宋 → Noto 宋体三级 `\fontspec_font_if_exist:nTF` 运行时探测选用，与 `\setCJKmonofont` 共用同一次探测结果；pdfTeX(DVI)/upTeX 分支无法运行时探测，走静态映射（Noto 宋体）。详见 `llmdoc/memory/decisions/908-ubuntu-fontset-fangsong.md`。
 
 ## 中文字号系统
 

@@ -1,5 +1,7 @@
 # 决策：`fontset=ubuntu` 补齐仿宋，采用三级运行时 fallback 且不做基线 hack
 
+> 下文记录 #908 当时的选型和测量。自 ctex 2.6.7 起，`ubuntu` 的第二候选改为饮水朱雀仿宋，`ctex` 强制依赖 `yinshui` 而非 `fandol`。现行规则见 `llmdoc/architecture/ctex-architecture.md` 的「字体集系统」。
+
 ## 背景
 
 `fontset=ubuntu`（`ctex/ctex-fontset.dtx` `%<*ubuntu>` 段）是唯一没有仿宋（`zhfs` 家族 + `\fangsong` 命令）的预定义字库：`\ttfamily` 直接复用 Noto 宋体顶替。根因是 Noto CJK 不含仿宋字形，Ubuntu 官方（`language-selector` 的 `pkg_depends`）也未预装任何仿宋字体。发版文档（release notes、CTAN 公告等）在 ubuntu 容器里编译，这个空缺同时导致 ctex/xeCJK 手册在该环境下缺仿宋展示（#686 遗留问题的直接成因）。

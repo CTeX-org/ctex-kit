@@ -1,6 +1,6 @@
 \input{regression-test}
 
-\documentclass[fontset=fandol]{ctexart}
+\documentclass[fontset=yinshui]{ctexart}
 
 \begin{document}
 
@@ -16,18 +16,50 @@
     { \TYPE { zhmap~case:~ not~defined } }
 }
 
-\TEST{ctex~fontset~is~fandol}{
+\TEST{ctex~fontset~is~yinshui}{
   \tl_log:N \g__ctex_fontset_tl
 }
 
-\TEST{fandol~song~defined}{
-  \cs_if_exist:cTF { CTEX@family@zhsong }
-    {
-      \cs_log:c { CTEX@family@zhsong }
-      \TYPE { zhsong:~ defined }
-    }
-    { \TYPE { zhsong:~ not~defined } }
+\TEST{platform~defaults}{
+  \group_begin:
+    \cs_set_eq:NN \sys_if_platform_windows:TF \use_ii:nn
+    \cs_set_eq:NN \ctex_if_platform_macos:TF \use_ii:nn
+    \ctex_detect_platform:
+    \TYPE { other:~\g__ctex_fontset_tl }
+    \cs_set_eq:NN \ctex_if_platform_macos:TF \use_i:nn
+    \ctex_detect_platform:
+    \TYPE { macOS:~\g__ctex_fontset_tl }
+    \cs_set_eq:NN \sys_if_platform_windows:TF \use_i:nn
+    \ctex_detect_platform:
+    \TYPE { Windows:~\g__ctex_fontset_tl }
+  \group_end:
+  \tl_gset:Nn \g__ctex_fontset_tl { yinshui }
 }
+
+\TEST{font~families}{
+  \clist_map_inline:nn { songti , heiti , kaishu , fangsong }
+    {
+      \OMIT
+      \hbox_set:Nn \l_tmpa_box { \use:c {#1} 前中后 }
+      \TIMO
+      \dim_compare:nNnTF { \box_wd:N \l_tmpa_box } > { 0pt }
+        { \TYPE { #1:~text~present } } { \TYPE { #1:~no~text } }
+    }
+}
+
+\TEST{fontset~files}{
+  \clist_map_inline:nn { yinshui , fandol }
+    {
+      \file_if_exist:nT { ctex-fontset-#1.def } { \TYPE { #1~fontset~available } }
+      \file_if_exist:nT { ctex-zhmap-#1.tex } { \TYPE { #1~map~available } }
+    }
+}
+
+\sys_if_engine_uptex:T
+  {
+    \TEST{horizontal~and~vertical~font~maps}
+      { \tl_log:N \g__ctex_zhmap_tl }
+  }
 
 \ExplSyntaxOff
 
