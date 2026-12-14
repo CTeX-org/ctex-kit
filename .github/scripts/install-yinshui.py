@@ -38,6 +38,16 @@ def main():
     if not missing_fonts():
         print("All six Yinshui fonts are already available to TeX.")
         return
+    if tlmgr := shutil.which("tlmgr"):
+        print("Trying tlmgr install yinshui.", flush=True)
+        try:
+            subprocess.run([tlmgr, "install", "yinshui"], check=False)
+        except OSError as error:
+            print(f"Could not run tlmgr: {error}", flush=True)
+        if not missing_fonts():
+            print("All six Yinshui fonts are available after tlmgr install.")
+            return
+
     home = Path(subprocess.check_output(["kpsewhich", "-var-value=TEXMFHOME"], text=True).strip())
     if not home.is_absolute():
         raise SystemExit("Expected an absolute TEXMFHOME path")
