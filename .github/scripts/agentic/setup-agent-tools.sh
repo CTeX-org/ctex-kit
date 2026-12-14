@@ -44,6 +44,7 @@ if ! command -v tlmgr > /dev/null; then
 fi
 command -v l3build
 command -v xelatex
+python3 -I "$(dirname "${BASH_SOURCE[0]}")/../install-yinshui.py"
 
 # 字体：缓存未命中时下载并解出 TTC/TTF，命中时直接使用。
 mkdir -p "$font_cache"

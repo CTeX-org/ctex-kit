@@ -52,7 +52,7 @@ makeindex 特殊字符」。当时只看了该文档的标题列表，没有读�
 
 ### Fandol 对依赖字体特性的缺陷没有判别力
 
-`ctex` 的测试默认用 `fontset=fandol`，以免依赖系统字体。Fandol 在 `latn` 和 `hani` 下字形完全
+在 #1130 修复时，`ctex` 的测试默认用 `fontset=fandol`，以免依赖系统字体。Fandol 在 `latn` 和 `hani` 下字形完全
 相同，所以修复前 LuaTeX 的回归测试全部通过，基线里的 `script=latn` 也一直被当作正常回显。
 
 缺陷只在特定字体上出现时，测试要分两层：用 Fandol 固定“传给字体的属性”，再在装有目标字体的机器上

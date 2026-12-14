@@ -374,7 +374,7 @@ oracle 用首尾字符相同的文本，而不是裸写 `$5$`：`xCJKecglue=fals
 
 这一轮扩展形成了几条值得保留的测试约束：
 
-1. 默认优先 `fontset=fandol`。新增测试普遍显式传入 `fontset=fandol`，以避免依赖 CI 或本地系统字体；这已经是 `ctex` 回归测试的首选基线模式。
+1. `ctex` 的回归测试显式指定 `fontset=yinshui`，或使用 `test/support/ctexopts.cfg` 中的相同设置，避免依赖操作系统字体。需要安装 `yinshui`，或把六个 TTF 文件放入测试专用的 `TEXMFHOME/fonts/truetype/public/yinshui/`。
 2. `ctex` 必须按四引擎维护回归视图。`ctex/build.lua` 固定 `checkengines = {"pdftex", "xetex", "luatex", "uptex"}`，因此新增测试时应预期可能需要保存引擎专属 `.tlg`，尤其是 `\loggingoutput`、字号/度量与本地化输出相关场景。
 3. LuaTeX 字体缓存噪声要先预热再比对。凡测试涉及 `\zihao`、`\ccwd`、字体切换或 `1em`/盒子宽度日志时，应像 `ctex/test/testfiles/ccwd-selectfont01.lvt`、`ctex/test/testfiles/zihao-sizes01.lvt`、`ctex/test/testfiles/linestretch-interact01.lvt` 那样，在 `\OMIT ... \TIMO` 区间先做一次字体实例化，避免 LuaTeX 首次加载字体缓存时把一次性噪声写进基线。
 4. `\loggingoutput` 场景要按引擎看待基线。像 `ctex/test/testfiles/heading-break01.lvt`、`ctex/test/testfiles/ctexset-preamble01.lvt` 这类依赖分页、纵向列表或输出例程日志的测试，不同引擎更容易产生结构性差异；保存基线时不要假定单一 `.tlg` 足够。
@@ -388,12 +388,14 @@ oracle 用首尾字符相同的文本，而不是裸写 `$5$`：`xCJKecglue=fals
 
 这些模式说明：`ctex` 回归测试不只是“补一些 .lvt 文件”，而是已经沉淀出一套面向多引擎中文排版的可复用测试方法学。
 
+批量更换字库时，先检查原始编译日志中的错误，确认归一化日志没有变空或截断，再比对页数、断言数量和缺字情况。测试完整执行后再保存基线。参见 `llmdoc/memory/reflections/1131-ctex-yinshui-tests.md`。
+
 ### LuaTeX 下字体 script 的回归（`fontscript-luatex01`，#1130）
 
-#1130 的缺陷是字形被字体的 `locl` 特性替换，只在特定字体（思源、Noto CJK）上出现。Fandol 在 `latn` 和 `hani` 下字形完全相同，所以默认的 `fontset=fandol` 测试看不出这个缺陷：修复前 LuaTeX 的回归测试全部通过。测试因此分成两部分：
+思源和 Noto CJK 等字体的 `locl` 特性会根据脚本标记替换字形。`fontscript-luatex01` 同时检查字体属性和输出字形：
 
-- **字体属性**（所有平台）：用 Fandol 定义字体，排出一个字，从字形（glyph）节点读 `font.getfont(n.font).properties.script`，把 `hani`／`latn` 写进基线。覆盖字体集里的五种字体、`\setCJKfamilyfont`、`\newCJKfontfamily`、`\CJKfontspec`、`\addCJKfontfeatures`、可选项在前在后两种写法、`\defaultCJKfontfeatures`，以及替代字体。
-- **字形**（装有 Noto Serif CJK SC 时）：实际排出“……”，核对两个字形节点的 `char` 仍是 `0x2026`、字体里该字符的宽度等于字号，否则 `tex.error`。CI 三个平台都装了这款字体（`.github/font-urls.txt`）。没有字体的机器跳过这一步，基线文字不变；实际走了哪个分支用 `\iow_log:e` 写在 `\OMIT`／`\TIMO` 之间，只进日志。这与 `fontset-macnew01` 的做法相同。
+- **字体属性**：从字形节点读取 `font.getfont(n.font).properties.script`，覆盖字体集、用户命令、可选项顺序、`\defaultCJKfontfeatures` 和替代字体。饮水朱雀仿宋不提供 `hani`，实测为 `dflt`；测试 `Script` 选项优先级时用饮水宋体区分 `hani` 与 `latn`。
+- **字形**：用饮水宋体和黑体排出“……”，核对两个字形节点的 `char` 仍是 `0x2026`，字符宽度等于字号，否则 `tex.error`。装有 Noto Serif CJK SC 的机器还会对它做相同检查。只有 Noto 部分允许跳过，执行情况通过 `\iow_log:e` 记录在 `\OMIT`／`\TIMO` 之间。
 
 node 模式下被 GSUB 替换的字形，节点的 `char` 会变成私有区码位，所以“`char` 仍等于原码位”可以直接当作“没有被替换”的判据。
 
@@ -438,7 +440,7 @@ upTeX 都没有它。`\ctex_update_stretch:` 按 `linestretch` 是否为 `\maxdi
 - `ctex/test/config-contrib.lua`：contrib 目录相关测试
 - `ctex/test/config-ctxdoc.lua`：`support/ctxdoc.cls` patch 健康检查，测试目录为 `ctex/test/testfiles-ctxdoc/`
 
-其中 `config-ctxdoc` 使用 `testfiledir = "./test/testfiles-ctxdoc"`、`stdengine = "xetex"`、`checkengines = {"xetex"}`，并通过 `checksuppfiles = {"ctxdoc.cls"}` 把本地 `support/ctxdoc.cls` 复制到 check 目录，确保测试覆盖仓库中的当前实现，而不是系统安装版本。该配置现有两类测试：`patch-health.lvt` 传入 `fontset=fandol` 后加载 ctxdoc，验证 patch 在 nonstop 模式下也能以致命错误暴露失败；`resize-function.lvt` 使用 `\loggingoutput` 固定函数条目的节点结构，覆盖 Added 日期、rEXP、pTF 与长函数名的等差档位/极端自适应水平压缩，防止日期行被连带缩放或可展性标记越过边注宽度。
+其中 `config-ctxdoc` 使用 `testfiledir = "./test/testfiles-ctxdoc"`、`stdengine = "xetex"`、`checkengines = {"xetex"}`，并通过 `checksuppfiles = {"ctxdoc.cls"}` 把本地 `support/ctxdoc.cls` 复制到 check 目录，确保测试覆盖仓库中的当前实现，而不是系统安装版本。该配置现有两类测试：`patch-health.lvt` 传入 `fontset=yinshui` 后加载 ctxdoc，验证 patch 在 nonstop 模式下也能以致命错误暴露失败；`resize-function.lvt` 使用 `\loggingoutput` 固定函数条目的节点结构，覆盖 Added 日期、rEXP、pTF 与长函数名的等差档位/极端自适应水平压缩，防止日期行被连带缩放或可展性标记越过边注宽度。
 
 ctxdoc 自 #963 起明确要求 l3doc 2026-06-18；本地 `config-ctxdoc` 在更旧版本上会经 `\ctex_patch_failure:N` 直接终止。l3doc 由 TeX Live 的 `l3kernel` 包提供，遇到该校验时应更新 `l3kernel`，并按下文 usertree 双步同步流程重建 `xelatex` format，避免新类文件与旧 format 中的 expl3 支持层不匹配。
 
@@ -1078,7 +1080,7 @@ PR Review publisher 用认证 marker 中的 head SHA 区分评论：同一 head 
 - `HanaMinB`：作为 `SimSun-ExtB` 缺失时的 Ext-B fallback，覆盖扩展 B 区字符。
 - `Noto Sans Symbols 2`：`xunicode-symbols.tex` 五级符号字体回退链的第二级（参见下文）。
 - `FreeSerif`：通过 `apt install fonts-freefont-ttf` 提供，作为 `xunicode-symbols` 驱动的**主字体**与符号字体回退链起点。
-- `FandolSong` / `FandolFang`：由 TeX Live 自带，主要作为无需系统字体下载时的稳定后备。
+- `yinshui`：`ctex` 的正式依赖。TeX Live 收录前不列入 `.github/tl_packages`，否则 `tlmgr` 会在后备步骤之前中止安装。`ctex` 的测试、文档和发布任务以及 Agent 环境在 TeX Live 就绪后运行 `.github/scripts/install-yinshui.py`。脚本先用 `kpsewhich` 检查六个字体，齐全时直接返回。缺少字体时尝试 `tlmgr install yinshui`，无论退出码如何，都以再次运行 `kpsewhich` 的结果为准。只有字体仍不齐全时，才从 GitHub Release 下载固定的 0.150 压缩包，核对 SHA-256 后只将六个 TTF 写入 `TEXMFHOME`。若 `kpsewhich` 仍找不到字体，就用 `mktexlsr` 刷新该目录的文件名索引后再次检查。部分 runner 将 `TEXMFHOME` 和只查索引的 `TEXMFLOCAL` 设为同一目录。其他包的测试仍需要 `fandol`。
 
 Linux CI 在手工安装或解压字体后，必须执行 `fc-cache -f` 刷新 fontconfig 缓存；否则即使字体文件已落盘，XeTeX / fontspec 仍可能在同一 job 中看不到新字体。
 

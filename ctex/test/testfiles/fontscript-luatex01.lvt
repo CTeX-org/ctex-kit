@@ -5,16 +5,9 @@
 % 落在基线上。ctex 的 \setCJKmainfont 等命令是自己实现的，原先只补
 % NFSSEncoding 和 JFM，没有带上 luatexja-fontspec 默认就有的 Script=CJK。
 %
-% 本文件分两部分：
-%
-% 1. 用 Fandol 字体记录各个入口最终传给字体的 script。Fandol 在 latn 和 hani
-%    下的字形相同，所以这里比较的是字体属性，不是字形。
-% 2. 系统里有 Noto Serif CJK SC 时，实际排出省略号，核对字形没有被替换、
-%    宽度是 1em。没有这个字体的机器跳过这一步，基线里的文字不变。
-%
-% 判别力（已实测）：去掉 \@@_use_global_options:N 里的 Script = CJK 之后，
-% 第一部分所有没有显式指定 Script 的项都由 hani 变成 latn；装有
-% Noto Serif CJK SC 时第二部分报错。
+% Check the script on glyph nodes and the actual ellipsis in Song and Hei.
+% ZhuqueFang has no hani script and falls back to dflt. Use Song for
+% the Script override test. The Noto sample requires a system font.
 
 \input{regression-test}
 
@@ -26,33 +19,33 @@
   }
 \ExplSyntaxOff
 
-\documentclass[fontset=fandol]{ctexart}
+\documentclass[fontset=yinshui]{ctexart}
 
 \pagestyle{empty}
 
 % 没有指定 Script。
-\setCJKfamilyfont{plain}{FandolKai-Regular.otf}
-\newCJKfontfamily\testnewfamily{FandolHei-Regular.otf}
+\setCJKfamilyfont{plain}{YinshuiWenKai-Regular.ttf}
+\newCJKfontfamily\testnewfamily{YinshuiHei-Regular.ttf}
 
 % 字体命令的可选项里指定了 Script，以它为准。可选项在前在后两种写法都检查。
-\setCJKfamilyfont{latinpre}[Script=Latin]{FandolKai-Regular.otf}
-\setCJKfamilyfont{latinpost}{FandolKai-Regular.otf}[Script=Latin]
+\setCJKfamilyfont{latinpre}[Script=Latin]{YinshuiWenKai-Regular.ttf}
+\setCJKfamilyfont{latinpost}{YinshuiWenKai-Regular.ttf}[Script=Latin]
 
 % 替代字体不继承主字体的选项：主字体指定 Script=Latin，替代字体仍是默认值；
 % 替代字体自己的选项里指定时以它为准。
-\setCJKfamilyfont{alternate}{FandolSong-Regular.otf}[
+\setCJKfamilyfont{alternate}{YinshuiSong-Regular.ttf}[
   Script = Latin ,
   AlternateFont = {
-    {`天} {FandolHei-Regular.otf} ,
-    {`地} {FandolFang-Regular.otf} {Script=Latin} ,
+    {`天} {YinshuiHei-Regular.ttf} ,
+    {`地} {YinshuiZhuqueFang-Regular.ttf} {Script=Latin} ,
   } ,
 ]
 
 % \defaultCJKfontfeatures 排在默认值后面，以它为准；字体命令的可选项又排在
 % \defaultCJKfontfeatures 后面。
 \defaultCJKfontfeatures{Script=Latin}
-\setCJKfamilyfont{default}{FandolFang-Regular.otf}
-\setCJKfamilyfont{defaultcjk}{FandolFang-Regular.otf}[Script=CJK]
+\setCJKfamilyfont{default}{YinshuiSong-Regular.ttf}
+\setCJKfamilyfont{defaultcjk}{YinshuiSong-Regular.ttf}[Script=CJK]
 \defaultCJKfontfeatures{}
 
 \begin{document}
@@ -90,11 +83,9 @@
       }
   }
 
-% 排出两个省略号，核对每个字形仍是 U+2026 且宽度等于字号。只在装有
-% Noto Serif CJK SC 时调用。
-\cs_new_protected:Npn \__ctex_test_assert_ellipsis:
+\cs_new_protected:Npn \__ctex_test_assert_ellipsis:n #1
   {
-    \hbox_set:Nn \l__ctex_test_box { \CJKfamily { noto } …… }
+    \hbox_set:Nn \l__ctex_test_box { #1 …… }
     \lua_now:e
       {
         local~glyph=node.id("glyph");
@@ -127,12 +118,13 @@
 \hbox_set:Nn \l__ctex_test_box
   {
     字 { \sffamily 字 } { \ttfamily 字 } { \bfseries 字 } { \itshape 字 }
+    { \songti …… } { \heiti …… }
     { \CJKfamily { plain } 字 } { \testnewfamily 字 }
     { \CJKfamily { latinpre } 字 } { \CJKfamily { latinpost } 字 }
     { \CJKfamily { alternate } 字天地 }
     { \CJKfamily { default } 字 } { \CJKfamily { defaultcjk } 字 }
-    { \CJKfontspec { FandolKai-Regular.otf } 字 }
-    { \CJKfontspec { FandolKai-Regular.otf } [ Script = Latin ] 字 }
+    { \CJKfontspec { YinshuiWenKai-Regular.ttf } 字 }
+    { \CJKfontspec { YinshuiWenKai-Regular.ttf } [ Script = Latin ] 字 }
     { \CJKfamily { plain } \addCJKfontfeatures { Script = Latin } 字 }
   }
 \fontspec_font_if_exist:nTF { Noto~Serif~CJK~SC }
@@ -146,7 +138,7 @@
 
 \START
 
-\TEST{fontset~fonts~use~the~CJK~script}
+\TEST{scripts~of~the~fontset~fonts}
   {
     \__ctex_test_script:nn { rmfamily } { 字 }
     \__ctex_test_script:nn { sffamily } { \sffamily 字 }
@@ -160,7 +152,7 @@
     \__ctex_test_script:nn { setCJKfamilyfont  } { \CJKfamily { plain } 字 }
     \__ctex_test_script:nn { newCJKfontfamily  } { \testnewfamily 字 }
     \__ctex_test_script:nn { CJKfontspec       }
-      { \CJKfontspec { FandolKai-Regular.otf } 字 }
+      { \CJKfontspec { YinshuiWenKai-Regular.ttf } 字 }
   }
 
 \TEST{Script~in~the~font~options~takes~precedence}
@@ -170,7 +162,7 @@
     \__ctex_test_script:nn { options~after~name  }
       { \CJKfamily { latinpost } 字 }
     \__ctex_test_script:nn { CJKfontspec         }
-      { \CJKfontspec { FandolKai-Regular.otf } [ Script = Latin ] 字 }
+      { \CJKfontspec { YinshuiWenKai-Regular.ttf } [ Script = Latin ] 字 }
     \__ctex_test_script:nn { addCJKfontfeatures  }
       { \CJKfamily { plain } \addCJKfontfeatures { Script = Latin } 字 }
     \__ctex_test_script:nn { after~addCJKfontfeatures~group }
@@ -195,6 +187,13 @@
       { \CJKfamily { defaultcjk } 字 }
   }
 
+\TEST{Yinshui~keeps~the~CJK~ellipsis}
+  {
+    \__ctex_test_assert_ellipsis:n { \songti }
+    \__ctex_test_assert_ellipsis:n { \heiti }
+    \TYPE { Song~and~Hei:~two~full-width~U+2026~glyphs }
+  }
+
 \TEST{Noto~Serif~CJK~SC~keeps~the~CJK~ellipsis}
   {
     % 统一基线只说明检查在什么条件下执行，不把跳过写成通过。实际走了哪个
@@ -204,7 +203,7 @@
       { fontscript-luatex01:~Noto~Serif~CJK~SC~is~\l__ctex_test_noto_tl }
     \TIMO
     \str_if_eq:VnT \l__ctex_test_noto_tl { installed }
-      { \__ctex_test_assert_ellipsis: }
+      { \__ctex_test_assert_ellipsis:n { \CJKfamily { noto } } }
     \TYPE { ellipsis~glyph~check:~only~when~Noto~Serif~CJK~SC~is~installed }
   }
 
