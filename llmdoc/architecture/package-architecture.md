@@ -253,6 +253,10 @@ Issue #556 暴露了这个副作用的具体实例：LuaLaTeX 下 `\verb` 前 xk
 
 因此，自 v2.6.0 / PR #792 起，`ctex/ctex-engine.dtx` 的 LuaTeX 引擎适配中显式移植了 `lltjcore` 对 `\verb` 与 `\do@noligs` 的相关补丁。这个案例说明：LuaTeX 适配层不仅负责“选择后端”，还要补齐因屏蔽上游入口包而丢失的细粒度兼容行为。
 
+Issue #1136 中，引用末尾的 `\null` 同样会阻断 LuaTeX-ja 在编号与后续汉字之间插入 `xkanjiskip`。若 `hyperref` 已保存 `\real@setref`，LuaTeX 适配层就修改它；否则修改 `\@setref`，后加载的 `hyperref` 也会保存修改后的定义。替换 `\null` 的 `\CTEX@setref@end` 不输出盒子，只在水平模式下将 `\spacefactor` 重置为 `1000`，保留原有的空格处理。
+
+`setref01`、`setref02`、`setref03` 分别测试仅用 `ctexart`、在 `ctexart` 后加载 `hyperref`、先加载 `hyperref` 再加载 `ctex`。LuaTeX 用例共用 `ctex/test/support/setref-body.tex`，比较 `\ref`、`\pageref` 及其星号形式与直接输入的文字的宽度，也检查中文引用后接西文或汉字、数学上标、`\spacefactor` 和未定义引用的警告与占位符。节点检查与补丁命名见 [#1136 反思](../memory/reflections/1136-luatex-setref.md)。
+
 ### 引擎条件代码的延迟重定义模式
 
 `ctex.sty` 以 `{style,ctex}` 标签从 `ctex-kernel.dtx` 生成，不含引擎标签（`pdftex`、`xetex` 等）。这意味着在 `ctex.sty` 对应的公共代码区域中直接使用 `%<*pdftex|xetex>` docstrip 守卫会被剥离，实际无效。
