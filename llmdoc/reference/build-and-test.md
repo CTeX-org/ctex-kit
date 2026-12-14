@@ -1080,7 +1080,7 @@ PR Review publisher 用认证 marker 中的 head SHA 区分评论：同一 head 
 - `HanaMinB`：作为 `SimSun-ExtB` 缺失时的 Ext-B fallback，覆盖扩展 B 区字符。
 - `Noto Sans Symbols 2`：`xunicode-symbols.tex` 五级符号字体回退链的第二级（参见下文）。
 - `FreeSerif`：通过 `apt install fonts-freefont-ttf` 提供，作为 `xunicode-symbols` 驱动的**主字体**与符号字体回退链起点。
-- `yinshui`：`ctex` 默认字库和跨平台测试使用的六个字体。共享清单暂时保留 `fandol`，供其他包中仍指定该字库的用例使用。
+- `yinshui`：`ctex` 的正式依赖。TeX Live 收录前不列入 `.github/tl_packages`，否则 `tlmgr` 会在后备步骤之前中止安装。`ctex` 的测试、文档和发布任务以及 Agent 环境在 TeX Live 就绪后运行 `.github/scripts/install-yinshui.py`。脚本先用 `kpsewhich` 检查六个文件，缺少时从 GitHub Release 下载固定的 0.150 压缩包，核对 SHA-256 后只将六个 TTF 写入 `TEXMFHOME`，再检查一次。各镜像收录后应把 `yinshui` 加入共享清单。其他包的测试仍需要 `fandol`。
 
 Linux CI 在手工安装或解压字体后，必须执行 `fc-cache -f` 刷新 fontconfig 缓存；否则即使字体文件已落盘，XeTeX / fontspec 仍可能在同一 job 中看不到新字体。
 
