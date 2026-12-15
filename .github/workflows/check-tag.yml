@@ -140,10 +140,37 @@ jobs:
           fetch-depth: 0
       # l3build tag 是纯 texlua 文本操作, 只需 l3build + latex-bin (texlua),
       # 不需要字体/引擎, 走最小安装 (~30s, action 内部有 cache).
-      - name: Install TeX Live (minimal, l3build only)
+      - &tl1
+        name: Install TeX Live (try 1, ctan.math.illinois.edu)
+        id: tl1
+        continue-on-error: true
+        timeout-minutes: 10
         uses: TeX-Live/setup-texlive-action@v4
         with:
           packages: l3build latex-bin
+          repository: https://ctan.math.illinois.edu/systems/texlive/tlnet
+
+      - &tl2
+        name: Install TeX Live (try 2, ftp.fau.de)
+        id: tl2
+        if: steps.tl1.outcome == 'failure'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: TeX-Live/setup-texlive-action@v4
+        with:
+          packages: l3build latex-bin
+          repository: https://ftp.fau.de/ctan/systems/texlive/tlnet
+
+      - &tl3
+        name: Install TeX Live (try 3, mirror.ctan.org)
+        id: tl3
+        if: steps.tl2.outcome == 'failure'
+        timeout-minutes: 30
+        uses: TeX-Live/setup-texlive-action@v4
+        with:
+          packages: l3build latex-bin
+          repository: https://mirror.ctan.org/systems/texlive/tlnet
+
       - name: l3build tag must be a no-op
         working-directory: ./ctex
         run: |
@@ -161,10 +188,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install TeX Live (minimal, l3build only)
-        uses: TeX-Live/setup-texlive-action@v4
-        with:
-          packages: l3build latex-bin
+      - *tl1
+      - *tl2
+      - *tl3
       - name: l3build tag must be a no-op
         working-directory: ./zhlineskip
         run: |
@@ -184,10 +210,9 @@ jobs:
       - uses: actions/checkout@v7
       # 共享 update_tag 只改 `{\ExplFileDate}{...}`, 不读 git log, 所以不像
       # ctex 那样需要 fetch-depth: 0.
-      - name: Install TeX Live (minimal, l3build only)
-        uses: TeX-Live/setup-texlive-action@v4
-        with:
-          packages: l3build latex-bin
+      - *tl1
+      - *tl2
+      - *tl3
       - name: l3build tag must be a no-op
         working-directory: ./xeCJK
         run: |
@@ -214,10 +239,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # 与 xeCJK 同理: 共享 update_tag 不读 git log, 不需要 fetch-depth: 0.
-      - name: Install TeX Live (minimal, l3build only)
-        uses: TeX-Live/setup-texlive-action@v4
-        with:
-          packages: l3build latex-bin
+      - *tl1
+      - *tl2
+      - *tl3
       - name: l3build tag must be a no-op
         working-directory: ./xpinyin
         run: |
@@ -256,10 +280,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install TeX Live (minimal, l3build only)
-        uses: TeX-Live/setup-texlive-action@v4
-        with:
-          packages: l3build latex-bin
+      - *tl1
+      - *tl2
+      - *tl3
       - name: l3build tag must be a no-op
         working-directory: ./zhnumber
         run: |
@@ -277,10 +300,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install TeX Live (minimal, l3build only)
-        uses: TeX-Live/setup-texlive-action@v4
-        with:
-          packages: l3build latex-bin
+      - *tl1
+      - *tl2
+      - *tl3
       - name: l3build tag must be a no-op
         # 目录是 xCJK2uni/ 而 module 是小写 xcjk2uni, 这里必须用目录名.
         working-directory: ./xCJK2uni
@@ -304,10 +326,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install TeX Live (minimal, l3build only)
-        uses: TeX-Live/setup-texlive-action@v4
-        with:
-          packages: l3build latex-bin
+      - *tl1
+      - *tl2
+      - *tl3
       - name: l3build tag must be a no-op
         working-directory: ./zhmetrics
         run: |

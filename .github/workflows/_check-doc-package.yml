@@ -71,23 +71,43 @@ jobs:
           echo "Added to PATH: $TL_BIN"
           "$TL_BIN/tlmgr" version
 
-      # cache miss / cache 损坏 fallback. 复用 release.yml 单 mirror 打法
-      # (illinois pin), 抖动时 rerun --failed 一次就好.
-      - name: Install TeX Live (fallback)
+      - name: Install TeX Live (try 1, ctan.math.illinois.edu)
+        id: tl1
         if: steps.bypass-cache.outputs.cache-hit != 'true' || steps.export-path.outcome == 'failure'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: TeX-Live/setup-texlive-action@v4
+        with:
+          version: ${{ inputs.tl-version }}
+          package-file: .github/tl_packages
+          update-all-packages: true
+          cache: false
+          repository: https://ctan.math.illinois.edu/systems/texlive/tlnet
+
+      - name: Install TeX Live (try 2, ftp.fau.de)
+        id: tl2
+        if: steps.tl1.outcome == 'failure'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: TeX-Live/setup-texlive-action@v4
+        with:
+          version: ${{ inputs.tl-version }}
+          package-file: .github/tl_packages
+          update-all-packages: true
+          cache: false
+          repository: https://ftp.fau.de/ctan/systems/texlive/tlnet
+
+      - name: Install TeX Live (try 3, mirror.ctan.org)
+        id: tl3
+        if: steps.tl2.outcome == 'failure'
         timeout-minutes: 30
         uses: TeX-Live/setup-texlive-action@v4
         with:
           version: ${{ inputs.tl-version }}
           package-file: .github/tl_packages
-          repository: https://ctan.math.illinois.edu/systems/texlive/tlnet
           update-all-packages: true
-          # 关掉 setup-texlive 内部 cache, 走我们自己的 bypass-cache.
           cache: false
-
-      - name: Provide Yinshui fonts for ctex
-        if: inputs.pkg == 'ctex'
-        run: python3 -I .github/scripts/install-yinshui.py
+          repository: https://mirror.ctan.org/systems/texlive/tlnet
 
       - name: Install zhmakeindex
         env:
