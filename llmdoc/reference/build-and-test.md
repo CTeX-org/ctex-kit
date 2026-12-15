@@ -79,7 +79,7 @@
 
 因此很多包级 `*_prehook` / `*_posthook` 逻辑只有结合这个共享文件才能正确理解。见 `support/build-config.lua:275-319`。
 
-`support/ctxdoc.cls` 以 `fontset=yinshui` 加载 `ctex`。共享的 `doc` 包装函数在模块不是 `ctex` 且 `typesetsuppfiles` 含 `ctxdoc.cls` 时执行 `dep_install({"../ctex"})`，失败即返回。排版期间将 `texmfdir` 临时设为 `"../ctex/" .. unpackdir`，使手册使用本仓库解包的 `ctex`，排版结束后恢复原值。`ctex` 自身不重复安装。
+`support/ctxdoc.cls` 以 `fontset=yinshui` 加载 `ctex`。对 `typesetsuppfiles` 含 `ctxdoc.cls` 的其他模块，`support/build-config.lua` 将仓库内的 `ctex` 源文件和解包所需的辅助文件复制到当前模块的 `build/doc-ctex/`，用 LuaTeX 解包，失败即返回。排版时将 `texmfdir` 临时指向该目录，结束后恢复原值。并行构建多个包时，每个包只清理自己的依赖目录，不会删除其他手册正在读取的文件。`ctex` 自身不重复解包。
 
 换字体时，先确认测试仍能区分新旧算法，再更新基线。对每份手册和示例，检查日志中的 `Missing character`，用 `pdffonts` 核对 PDF 实际字体。例如 `jiazhu` 的等宽字族用饮水文楷补足饮水朱雀仿宋缺少的㈠至㈨。见 [换字体后的标点与文档验证](../memory/reflections/1131-yinshui-docs-and-ci.md)。
 

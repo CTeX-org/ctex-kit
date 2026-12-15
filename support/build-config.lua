@@ -272,6 +272,21 @@ end
 
 target_list.saveall = { desc = "Saves all test validation log", func = saveall }
 
+-- Each manual needs its own ctex files: parallel unpack jobs clear their output.
+local function unpack_doc_ctex(dir)
+  local err = cleandir(dir)
+  if err ~= 0 then return err end
+  for _, glob in ipairs({"ctex*.dtx", "ctexpunct.spa"}) do
+    err = cp(glob, "../ctex", dir)
+    if err ~= 0 then return err end
+  end
+  for _, file in ipairs({"ctxdocstrip.tex", "ctex-zhconv.lua", "ctex-zhconv-index.lua"}) do
+    err = cp(file, supportdir, dir)
+    if err ~= 0 then return err end
+  end
+  return run(dir, "luatex -interaction=nonstopmode -halt-on-error ctex.dtx")
+end
+
 doc_prehook  = doc_prehook  or null_function
 doc_posthook = doc_posthook or null_function
 unhooked_doc = doc
@@ -282,9 +297,10 @@ doc = function (...)
   if module ~= "ctex" then
     for _, file in ipairs(typesetsuppfiles) do
       if file == "ctxdoc.cls" then
-        local err = dep_install({"../ctex"})
+        local dir = builddir .. "/doc-ctex"
+        local err = unpack_doc_ctex(dir)
         if err ~= 0 then return err end
-        texmfdir = "../ctex/" .. unpackdir
+        texmfdir = dir
         break
       end
     end
