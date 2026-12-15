@@ -8,9 +8,7 @@
 
 ## 决策
 
-fork PR 一律不执行 PR 代码，PR Review 在 fork PR 上不运行。`claude_review`、`codex_review`、`publish` 三个 job 都以 `github.event.pull_request.head.repo.full_name == github.repository` 为条件，fork PR 上全部显示为 skipped，不在 PR 下发说明。fork PR 由维护者在本地审查。
-
-三处都要写这个条件：`claude_review` 被跳过时 `outputs.status` 是空字符串，`codex_review` 的 `always() && ... != 'success'` 仍然成立；`publish` 带 `always()`，也会运行并报“均执行失败”。只给主链路加条件，fork PR 上仍是红叉。
+自动审查不执行 fork PR 的代码，不在 PR 下发说明，由维护者在本地审查。`agentic-pr-review.yml` 在调用前检查 `github.event.pull_request.head.repo.full_name == github.repository`，并设置上游的 `same_repo_only: true`，使主审、备用和发布都遵守同一条件。
 
 ## 被否决的方案
 
