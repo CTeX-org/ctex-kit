@@ -1046,7 +1046,7 @@ GitHub Actions 工作流当前包含以下主线：
 - `HanaMinB`：作为 `SimSun-ExtB` 缺失时的 Ext-B fallback，覆盖扩展 B 区字符。
 - `Noto Sans Symbols 2`：`xunicode-symbols.tex` 五级符号字体回退链的第二级（参见下文）。
 - `FreeSerif`：通过 `apt install fonts-freefont-ttf` 提供，作为 `xunicode-symbols` 驱动的**主字体**与符号字体回退链起点。
-- `yinshui`：`ctex` 的正式依赖，与其他 TeX Live 包一样列在 `.github/tl_packages` 中，由 `setup-texlive-action`、`warmup-tl` 和 Agent 环境安装。TeX Live 自 r81558（0.150）起收录，CI 不再从 GitHub Release 下载后备字体。`tl_packages` 的哈希值参与 TeX Live 缓存键，修改后缓存随之失效。若镜像尚未同步，安装会在 `tlmgr` 阶段报包不存在，按镜像故障处理并重跑。其他包的测试仍需要 `fandol`。
+- `yinshui`：`ctex` 的正式依赖，与其他 TeX Live 包一样列在 `.github/tl_packages` 中，由 `setup-texlive-action`、`warmup-tl` 和 Agent 环境安装。TeX Live 自 r81558（0.150）起收录，CI 不再从 GitHub Release 下载后备字体。`tl_packages` 的哈希值参与 TeX Live 缓存键，修改后缓存随之失效。若某个镜像尚未同步，安装失败后自动改用下一个镜像。其他包的测试仍需要 `fandol`。
 
 Linux CI 在手工安装或解压字体后，必须执行 `fc-cache -f` 刷新 fontconfig 缓存；否则即使字体文件已落盘，XeTeX / fontspec 仍可能在同一 job 中看不到新字体。
 
@@ -1099,7 +1099,7 @@ PR 触发时跑 `dorny/paths-filter@v4`，检测哪些包目录被改，输出 6
 **阶段 0.5 — `warmup-tl` job（cache 预热）：**
 `needs: changes`，`matrix.os = [ubuntu, macos, windows]` 3 job 并行。每 OS 1 个 job 跑 setup-texlive-action 装 + update，把 cache 填到当前 TLnet 最新 baseline。caller 命中缓存时，这是**唯一会实际运行 install-tl** 的地方 — 收敛 mirror 请求，避免 7 个 caller job × 3 OS = 21 路并发轰炸 mirror 触发 ETIMEDOUT。
 
-3 次 retry 换不同 mirror：try 1 `ctan.math.illinois.edu`（timeout 10min），try 2 `ftp.fau.de`（timeout 10min），try 3 `mirror.ctan.org` 自动重定向（timeout 30min）。try 1/2 短超时让换 mirror 反应快。
+TeX Live 安装顺序统一为 `ctan.math.illinois.edu` → `ftp.fau.de/ctan` → `mirror.ctan.org`（自动重定向）。只有前一次安装失败才换镜像，第三次仍失败则任务失败。工作流中三次安装分别限时 10、10、30 分钟。预热、各包测试、文档、发布均保留按周共享的缓存；版本校验与 CTAN 上传按原有最小依赖安装。Agent 的 `setup-agent-tools.sh` 在没有可用的 `tlmgr` 时使用相同顺序，分别限时 4、4、6 分钟，给 20 分钟内的其他初始化步骤留出时间。
 
 历史：早期尝试 `SETUP_TEXLIVE_ACTION_FORCE_UPDATE_CACHE=1` 让 warmup 把 update 后的 TL 保到 uniqueKey（= primaryKey + uuid），让 caller 跳过 update 省 70s/caller。实测**不生效** — GH actions/cache 在 restoreCache 时按 restoreKeys 数组的 primaryKey 精确匹配优先，caller 命中老的纯 primaryKey entry（无 uuid），跳过 warmup 的 uniqueKey。现在的做法是绕开 setup-texlive-action 自带的缓存：warmup-tl 用 `actions/cache@v6` 把 update 之后的整个 TEXDIR 存到自定义的 bypass key，caller 命中后只把 `bin/<platform>` 加进 PATH，不再运行 setup-texlive-action；只有未命中或缓存损坏时才回退到 setup-texlive-action（`update-all-packages: true`），这样才能与仓库 `.tlg` baseline 一致。见 `test.yml` 里 `warmup-tl` job 上方的注释。
 
@@ -1111,7 +1111,7 @@ PR 触发时跑 `dorny/paths-filter@v4`，检测哪些包目录被改，输出 6
 之所以拆 caller job 而非用 `matrix.pkg` 维度，是为了消除 GH Actions 在动态 name（`${{ matrix.pkg }} on ...`）strategy expansion 前注册 placeholder check 用未渲染模板作 name 然后 cancel 的"幽灵 job"行为。
 
 每个实例步骤：
-- 装 TL：先用 `actions/cache@v6` 恢复 `warmup-tl` 存下的 bypass cache，命中后只把 `bin/<platform>` 加进 PATH 并跑一次 `tlmgr version`，不运行 setup-texlive-action。未命中或这一步失败时才走回退路径：2 次 retry 换 mirror（try 1 `mirror.ctan.org` 自动重定向，try 2 illinois），各 timeout 15min，随后用 `tlmgr update --self --list` 确认 mirror 可达。回退路径里 setup-texlive 在 `Updating packages` 阶段要联网拉 tlmgr db checksum，单 mirror 网络抖动时这步可能失败 — PR #899 实测 windows 命中。retry 2 次降低这种 transient failure 让 job 挂的概率。
+- 安装 TeX Live：优先恢复预热缓存。未命中或 `tlmgr version` 检查失败时，按上述顺序安装。任一镜像安装成功后都运行 `tlmgr update --self --list`，防止 `tlmgr` 因下载失败而改用本地旧数据库。命中有效缓存则不联网。
 - 装字体（`actions/cache@v6` 缓存 `$GITHUB_WORKSPACE/.font-cache/`，key 含 `.github/font-urls.txt` 的 hash；zip 解完即删只留 ttc）
 -（仅 `needs-unihan: true` 的 caller，目前只有 xpinyin）缓存并下载 `support/Unihan.zip`：unpack 阶段的 `texlua xpinyin.lua` 要用它生成拼音数据库，weekly cache key 与 `_check-doc-package.yml`（xeCJK 用）完全一致，两条 workflow 互相填对方的缓存。
   - `Unihan.zip` 不固定版本：CI 每周下载最新版，本地构建也会重新下载，所以断言具体汉字数据库读音的用例会随上游数据变化（例如 Unihan 18.0 把「噷」的首选读音从 hm 改成 xin1）。要测的是规则本身而不是某个字的收录读音时，用 `\setpinyin` 固定输入（实例见 `xpinyin/testfiles/pinyin-query01.lvt` 第 5d 项的注释，以及 `llmdoc/memory/lessons-learned.md` 的「上游数据变化让被测规则失去数据载体时，用受控输入固定被测值」）。
@@ -1157,7 +1157,7 @@ PR 阶段专用校验（#935），补 test.yml 的"文档 dtx→PDF 可编译性
 - **9 个 caller job**：每包一个 `uses: ./.github/workflows/_check-doc-package.yml`，job 级 if 保证未受影响包不启动 runner（仿 test.yml + _test-package.yml 的 caller-per-pkg 结构，避开 matrix.pkg 幽灵 cancelled job）。
 - **`check-doc-result` 汇总**：与 test-result 同构，branch protection 单点盯。
 
-TL cache 共享：用同一个 `tl-bypass-<os>-<ver>-<week>-<hash>` key（与 test.yml warmup-tl / release.yml 完全一致）。PR 触发时 test.yml warmup-tl 同 head sha 并行填 cache，本 workflow 大多数情况 100% cache hit; cache miss 走 setup-texlive-action fallback（单 mirror illinois pin，抖动时 rerun --failed）。
+文档任务与测试预热、发布任务共用按平台、TeX Live 年份、周次和依赖清单哈希区分的缓存。若预热尚未完成或缓存不可用，文档任务也按上述顺序尝试三个镜像。
 
 Verify 层：`scripts/verify-doc-output.sh` 按 `typesetfiles` 逐 PDF 检查 `build/doc/*.pdf` 存在 + `%PDF` magic + `>= 1024` 字节最小大小（防 dvipdfmx fatal 后残留 stub `%PDF` header）。`typesetfiles={}` 的包（zhmetrics-uptex）期望零 PDF 单独短路通过。
 

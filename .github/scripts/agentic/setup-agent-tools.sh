@@ -29,10 +29,16 @@ if [[ ! -x "$tl_bin/tlmgr" ]]; then
   curl -fsSL --retry 3 -o "$installer" \
     "https://raw.githubusercontent.com/TeX-Live/setup-texlive-action/$revision/dist/index.mjs"
   printf '%s  %s\n' "$checksum" "$installer" | sha256sum --check --status
-  env INPUT_VERSION="$tl_version" INPUT_CACHE=false INPUT_TLCONTRIB=false \
-    INPUT_UPDATE-ALL-PACKAGES=true INPUT_PACKAGES="$(<tl_packages)" \
-    INPUT_REPOSITORY=https://mirror.ctan.org/systems/texlive/tlnet \
-    node "$installer"
+  # Leave time for the other tools within the 20-minute setup budget.
+  install_tl() {
+    env INPUT_VERSION="$tl_version" INPUT_CACHE=false INPUT_TLCONTRIB=false \
+      INPUT_UPDATE-ALL-PACKAGES=true INPUT_PACKAGES="$(<tl_packages)" \
+      INPUT_REPOSITORY="https://$1/systems/texlive/tlnet" \
+      timeout --kill-after=10s "$2" node "$installer"
+  }
+  install_tl ctan.math.illinois.edu 4m ||
+    install_tl ftp.fau.de/ctan 4m ||
+    install_tl mirror.ctan.org 6m
 fi
 "$tl_bin/tlmgr" version
 echo "$tl_bin" >> "$GITHUB_PATH"

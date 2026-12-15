@@ -126,6 +126,39 @@ def require_all(source: str, fragments: tuple[str, ...], label: str) -> None:
     assert not missing, f"{label} 缺少合同片段: {missing}"
 
 
+def test_tl_mirrors() -> None:
+    """Run the Agent retry chain offline, using the warmup job as reference."""
+    steps = workflow('test')['jobs']['warmup-tl']['steps']
+    mirrors = [step['with']['repository'] for step in steps
+               if step.get('uses', '').startswith('TeX-Live/setup-texlive-action@')]
+    assert len(mirrors) == 3
+    for name in ('_test-package', '_check-doc-package', 'release', 'release-ctan-upload', 'check-tag'):
+        groups = [[step for step in job.get('steps', [])
+                   if step.get('uses', '').startswith('TeX-Live/setup-texlive-action@')]
+                  for job in workflow(name)['jobs'].values()]
+        assert any(groups), name
+        for attempts in filter(bool, groups):
+            assert [step['with']['repository'] for step in attempts] == mirrors, name
+            assert [step.get('continue-on-error', 'false') for step in attempts] == ['true', 'true', 'false']
+            for prev, step in zip(attempts, attempts[1:]):
+                assert step['if'] == f"steps.{prev['id']}.outcome == 'failure'", name
+
+    setup = read(ROOT / SETUP)
+    start = setup.index('  install_tl()')
+    chain = setup[start:setup.index('\nfi', start)]
+    with tempfile.TemporaryDirectory(prefix='ctex-tl-') as directory:
+        tmp = Path(directory)
+        (tmp / 'tl_packages').write_text('yinshui\n')
+        node = tmp / 'node'
+        node.write_text('#!/bin/bash\necho "$INPUT_REPOSITORY"\n[[ $INPUT_REPOSITORY == "$target" ]]\n')
+        node.chmod(0o700)
+        for index, target in enumerate([*mirrors, 'none']):
+            result = run(['bash', '-euc', 'tl_version=2026; installer=stub; ' + chain],
+                         cwd=tmp, check=False, env={'PATH': f'{tmp}:/usr/bin:/bin', 'target': target})
+            assert result.stdout.splitlines() == mirrors[:index + 1]
+            assert (result.returncode == 0) == (index < len(mirrors))
+
+
 def test_tool_setup_script(setup_source: str) -> None:
     """安装脚本必须校验字体完整性，并且不在 Agent 启动前留下未验证的工具链。"""
     require_all(
@@ -253,6 +286,7 @@ def test_pre_push_bot_comment_audit() -> None:
 if __name__ == '__main__':
     test_callers()
     test_cache_manifest()
+    test_tl_mirrors()
     test_tool_setup_script(read(ROOT / SETUP))
     test_pre_push_bot_comment_audit()
     print('Agent workflow contracts passed.')

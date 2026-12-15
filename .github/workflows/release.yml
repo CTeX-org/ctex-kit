@@ -355,17 +355,43 @@ jobs:
         echo "Added to PATH: $TL_BIN"
         "$TL_BIN/tlmgr" version
 
-    - name: Install TeX Live (fallback, cache miss or corrupt)
+    - name: Install TeX Live (try 1, ctan.math.illinois.edu)
+      id: tl1
       if: steps.bypass-cache.outputs.cache-hit != 'true' || steps.export-path.outcome == 'failure'
+      continue-on-error: true
+      timeout-minutes: 10
+      uses: TeX-Live/setup-texlive-action@v4
+      with:
+        version: ${{ env.TL_VERSION }}
+        package-file: .github/tl_packages
+        update-all-packages: true
+        cache: false
+        repository: https://ctan.math.illinois.edu/systems/texlive/tlnet
+
+    - name: Install TeX Live (try 2, ftp.fau.de)
+      id: tl2
+      if: steps.tl1.outcome == 'failure'
+      continue-on-error: true
+      timeout-minutes: 10
+      uses: TeX-Live/setup-texlive-action@v4
+      with:
+        version: ${{ env.TL_VERSION }}
+        package-file: .github/tl_packages
+        update-all-packages: true
+        cache: false
+        repository: https://ftp.fau.de/ctan/systems/texlive/tlnet
+
+    - name: Install TeX Live (try 3, mirror.ctan.org)
+      id: tl3
+      if: steps.tl2.outcome == 'failure'
       timeout-minutes: 30
       uses: TeX-Live/setup-texlive-action@v4
       with:
         version: ${{ env.TL_VERSION }}
         package-file: .github/tl_packages
-        repository: https://ctan.math.illinois.edu/systems/texlive/tlnet
         update-all-packages: true
-        # 关闭 setup-texlive 内部 cache, 我们自己用 bypass-cache.
         cache: false
+        repository: https://mirror.ctan.org/systems/texlive/tlnet
 
     - name: Install zhmakeindex
       run: |
