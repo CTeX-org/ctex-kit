@@ -39,7 +39,6 @@ echo "$tl_bin" >> "$GITHUB_PATH"
 export PATH="$tl_bin:$PATH"
 command -v l3build
 command -v xelatex
-python3 -I "$github_dir/scripts/install-yinshui.py"
 
 # 字体：缓存未命中时下载并解出 TTC/TTF，命中时直接使用。
 mkdir -p "$font_cache"

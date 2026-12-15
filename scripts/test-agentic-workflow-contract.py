@@ -140,7 +140,7 @@ def test_tool_setup_script(setup_source: str) -> None:
         "Agent 工具安装脚本",
     )
     require_all(setup_source, ("sha256sum --check --status", 'INPUT_CACHE=false',
-                               '"$tl_bin/tlmgr" version', '"$github_dir/scripts/install-yinshui.py"',
+                               '"$tl_bin/tlmgr" version',
                                '"$github_dir/font-urls.txt"'), "Agent setup")
     with tempfile.TemporaryDirectory(prefix="ctex-tool-setup-") as tmp_name:
         tmp = Path(tmp_name)
