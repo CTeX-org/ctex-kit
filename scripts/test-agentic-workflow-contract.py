@@ -38,7 +38,11 @@ def test_callers():
         refs.add(ref)
         assert job['permissions'] == permissions
         guard = REPO_GUARD
-        inputs = {'restore_setup_caches': 'true', 'setup_script': SETUP, 'use_feishu_notify': 'true'}
+        inputs = {
+            'restore_setup_caches': 'true', 'setup_script': SETUP, 'use_feishu_notify': 'true',
+            'fail_on_setup_error': 'true', 'setup_timeout_minutes': '20', 'agent_timeout_minutes': '60',
+            'codex_reasoning_effort': 'high', 'codex_service_tier': 'priority',
+        }
         fields = ['ANTHROPIC_API_KEY', 'ANTHROPIC_BASE_URL', 'OPENAI_API_KEY', 'OPENAI_BASE_URL']
         mapping = {field: field for field in fields}
         if name == 'pr-review':
@@ -83,7 +87,13 @@ def test_cache_manifest():
     check = workflow('check-agentic-workflows')
     assert check['permissions'] == {'contents': 'read'}
     assert '.github/agentic/**' in check['on']['pull_request']['paths']
-    steps = check['jobs']['setup']['steps']
+    smoke = check['jobs']['setup']
+    steps = smoke['steps']
+    setup, = [step for step in steps if step.get('id') == 'setup']
+    assert setup['env'] == {'FAIL_ON_SETUP_ERROR': 'true', 'SETUP_HOOK_TIMEOUT': '20m'}
+    assert int(smoke['timeout-minutes']) > int(setup['timeout-minutes']) == 22
+    assert SETUP in setup['run'] and 'run-setup-hook.sh' in setup['run']
+    assert 'continue-on-error' not in setup
     assert len([s for s in steps if s.get('uses', '').startswith('actions/cache/restore@')]) == 3
     assert not any('secrets.' in str(s) or 'actions/cache@' in str(s) for s in steps)
 

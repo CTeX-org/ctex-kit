@@ -1023,7 +1023,7 @@ GitHub Actions 工作流当前包含以下主线：
 
 缓存路径和动态标识与普通 CI 对齐。`.github/scripts/agentic/setup-agent-tools.sh` 在安装前切换到可信脚本对应的 `.github` 目录。部署时必须保证这一版本同时包含字体清单、包清单和饮水安装器；PR 工作目录是待审查代码，不能用它补齐缺失文件。字体缓存目录由根 `.gitignore` 排除，避免准备脚本在工作区留下未跟踪的文件。
 
-`scripts/test-agentic-workflow-contract.py` 离线验证调用方。运行时使用的提交应从上游工作流实际的检出步骤核对，不一定与调用方引用的提交一致。发生安装错误时先看 `Run repository setup script` 和工具检查的日志；上游允许在说明验证限制后继续审查。
+`scripts/test-agentic-workflow-contract.py` 离线验证调用方。运行时使用的提交应从上游工作流实际的检出步骤核对，不一定与调用方引用的提交一致。三条入口和工具检查都启用严格安装。`Run repository setup script` 失败会阻止模型启动，不能靠备用模型绕过。升级时除检查调用参数，还应复验旧候选保护、同一提交补建 PR、已合入分支复用和 `BLOCKED` 通知，不能仅凭安装成功判断行为一致。
 
 ### 测试工作流：`.github/workflows/test.yml`
 

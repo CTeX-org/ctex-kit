@@ -60,7 +60,7 @@ jobs:
   setup:
     if: github.repository == 'CTeX-org/ctex-kit' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -72,7 +72,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: Lightspeed-Intelligence/agentic-workflow-template
-          ref: d91ebb736d1e411e5c7c99fcdeb621c8ccdf0ae7
+          ref: f03dd3ab77ef6bd69c1dc9897283e71b6f933f3d
           path: .trusted-policy
           sparse-checkout: .github/scripts/agentic
           persist-credentials: false
@@ -97,11 +97,15 @@ jobs:
           path: ${{ fromJSON(steps.plan.outputs.groups)[2].path }}
           key: ${{ fromJSON(steps.plan.outputs.groups)[2].key }}
       - name: Verify setup without model credentials
+        id: setup
+        timeout-minutes: 22
+        env:
+          FAIL_ON_SETUP_ERROR: 'true'
+          SETUP_HOOK_TIMEOUT: 20m
         run: |
           bash .trusted-policy/.github/scripts/agentic/run-setup-hook.sh \
             .github/scripts/agentic/setup-agent-tools.sh "$GITHUB_WORKSPACE" \
             "$GITHUB_WORKSPACE" "$RUNNER_TEMP/prompt.txt" review
-          grep -q '已成功执行' "$RUNNER_TEMP/prompt.txt"
       - name: Verify tools in the next step
         run: |
           l3build --version
