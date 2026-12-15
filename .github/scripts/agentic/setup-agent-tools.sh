@@ -6,7 +6,6 @@ github_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$github_dir"
 tl_version=2026
 tl_bin="$RUNNER_TEMP/setup-texlive-action/$tl_version/bin/x86_64-linux"
-font_cache="$GITHUB_WORKSPACE/.font-cache"
 xecjk_font_cache="$GITHUB_WORKSPACE/.xecjk-font-cache"
 
 sudo apt-get update -q
@@ -46,25 +45,6 @@ export PATH="$tl_bin:$PATH"
 command -v l3build
 command -v xelatex
 
-# 字体：缓存未命中时下载并解出 TTC/TTF，命中时直接使用。
-mkdir -p "$font_cache"
-if [[ ! -f "$font_cache/.done" ]] || ! compgen -G "$font_cache/NotoSansCJK-*.ttc" >/dev/null ||
-    ! compgen -G "$font_cache/NotoSerifCJK-*.ttc" >/dev/null; then
-  (
-    cd "$font_cache"
-    while IFS= read -r url || [[ -n "$url" ]]; do
-      url=${url%$'\r'}
-      case "$url" in '' | '#'*) continue ;; esac
-      curl --fail --location --remote-name "$url"
-    done < "$github_dir/font-urls.txt"
-    for archive in *OTC.zip; do
-      unzip -ojd . "$archive" '*.ttc'
-    done
-    rm -f -- *.zip
-    touch .done
-  )
-fi
-
 mkdir -p "$xecjk_font_cache"
 if [[ ! -f "$xecjk_font_cache/.done" || ! -f "$xecjk_font_cache/HanaMinB.ttf" ||
       ! -f "$xecjk_font_cache/NotoSansSymbols2-Regular.ttf" ]]; then
@@ -83,12 +63,6 @@ if [[ ! -f "$xecjk_font_cache/.done" || ! -f "$xecjk_font_cache/HanaMinB.ttf" ||
 fi
 
 shopt -s nullglob
-sans_fonts=("$font_cache"/NotoSansCJK-*.ttc)
-serif_fonts=("$font_cache"/NotoSerifCJK-*.ttc)
-if (( ${#sans_fonts[@]} == 0 || ${#serif_fonts[@]} == 0 )); then
-  echo '::error::CJK 字体缓存不完整。'
-  exit 1
-fi
 for required in HanaMinB.ttf NotoSansSymbols2-Regular.ttf; do
   if [[ ! -f "$xecjk_font_cache/$required" ]]; then
     echo "::error::xeCJK 字体缓存缺少文件：$required"
@@ -97,7 +71,6 @@ for required in HanaMinB.ttf NotoSansSymbols2-Regular.ttf; do
 done
 
 sudo mkdir -p /usr/share/fonts/truetype
-sudo cp -- "${sans_fonts[@]}" "${serif_fonts[@]}" /usr/share/fonts/truetype/
 sudo cp -- "$xecjk_font_cache"/*.ttf /usr/share/fonts/truetype/
 
 # 让 fontconfig 也能找到 TeX Live 自带的 OpenType 字体，供 MWE 直接按名调用。

@@ -73,7 +73,7 @@ def test_cache_manifest():
     caches = [step['with'] for job in jobs.values() for step in job['steps']
               if step.get('uses', '').startswith('actions/cache@')]
     manifest = json.loads(read(ROOT / '.github/agentic/caches.json'))
-    assert len(manifest) == 3
+    assert len(manifest) == 2
     for group in manifest:
         path = '${{ ' + group['root'] + ' }}/' + group['path']
         producer, = [c for c in caches if c['path'].replace('${{ inputs.tl-version }}', version) == path]
@@ -83,7 +83,7 @@ def test_cache_manifest():
         assert group['key'] == template and set(group) == {'root', 'path', 'key'}
         for filename in re.findall(r'{hashFiles:([^}]+)}', template):
             assert (ROOT / filename).is_file()
-    assert [g['path'] for g in manifest] == [f'setup-texlive-action/{version}', '.font-cache', '.xecjk-font-cache']
+    assert [g['path'] for g in manifest] == [f'setup-texlive-action/{version}', '.xecjk-font-cache']
     check = workflow('check-agentic-workflows')
     assert check['permissions'] == {'contents': 'read'}
     assert '.github/agentic/**' in check['on']['pull_request']['paths']
@@ -94,7 +94,7 @@ def test_cache_manifest():
     assert int(smoke['timeout-minutes']) > int(setup['timeout-minutes']) == 22
     assert SETUP in setup['run'] and 'run-setup-hook.sh' in setup['run']
     assert 'continue-on-error' not in setup
-    assert len([s for s in steps if s.get('uses', '').startswith('actions/cache/restore@')]) == 3
+    assert len([s for s in steps if s.get('uses', '').startswith('actions/cache/restore@')]) == len(manifest)
     assert not any('secrets.' in str(s) or 'actions/cache@' in str(s) for s in steps)
 
 
@@ -167,24 +167,18 @@ def test_tool_setup_script(setup_source: str) -> None:
             "set -euo pipefail",
             "command -v l3build",
             "command -v xelatex",
-            "::error::CJK 字体缓存不完整。",
             "::error::xeCJK 字体缓存缺少文件：",
         ),
         "Agent 工具安装脚本",
     )
     require_all(setup_source, ("sha256sum --check --status", 'INPUT_CACHE=false',
-                               '"$tl_bin/tlmgr" version',
-                               '"$github_dir/font-urls.txt"'), "Agent setup")
+                               '"$tl_bin/tlmgr" version'), "Agent setup")
     with tempfile.TemporaryDirectory(prefix="ctex-tool-setup-") as tmp_name:
         tmp = Path(tmp_name)
         workspace = tmp / "workspace"
         workspace.mkdir()
-        font_cache = workspace / ".font-cache"
         xecjk_cache = workspace / ".xecjk-font-cache"
-        for cache in (font_cache, xecjk_cache):
-            cache.mkdir()
-            (cache / ".done").write_text("", encoding="utf-8")
-
+        xecjk_cache.mkdir()
         # 从脚本里取出字体完整性校验片段，用预置的不完整缓存验证它会失败。
         validator = setup_source[
             setup_source.index("shopt -s nullglob") : setup_source.index("sudo mkdir -p /usr/share/fonts")
@@ -192,21 +186,14 @@ def test_tool_setup_script(setup_source: str) -> None:
         env = os.environ | {
             "GITHUB_WORKSPACE": str(workspace),
             # 片段读取脚本内部变量名，直接以同名环境变量注入。
-            "font_cache": str(font_cache),
             "xecjk_font_cache": str(xecjk_cache),
         }
-        empty = run(["bash", "-euo", "pipefail", "-c", validator], env=env, check=False)
-        assert empty.returncode != 0, "空的 CJK 字体缓存必须被拒绝"
-
-        (font_cache / "NotoSansCJK-Regular.ttc").write_bytes(b"cache")
-        partial = run(["bash", "-euo", "pipefail", "-c", validator], env=env, check=False)
-        assert partial.returncode != 0, "只有 Sans 的 CJK 字体缓存必须被拒绝"
-
-        (font_cache / "NotoSerifCJK-Regular.ttc").write_bytes(b"cache")
         missing_xecjk = run(["bash", "-euo", "pipefail", "-c", validator], env=env, check=False)
         assert missing_xecjk.returncode != 0, "xeCJK 文档字体缺失必须被拒绝"
 
         (xecjk_cache / "HanaMinB.ttf").write_bytes(b"cache")
+        partial = run(["bash", "-euo", "pipefail", "-c", validator], env=env, check=False)
+        assert partial.returncode != 0, "缺少符号字体的缓存必须被拒绝"
         (xecjk_cache / "NotoSansSymbols2-Regular.ttf").write_bytes(b"cache")
         run(["bash", "-euo", "pipefail", "-c", validator], env=env)
 

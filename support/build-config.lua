@@ -277,7 +277,20 @@ doc_posthook = doc_posthook or null_function
 unhooked_doc = doc
 doc = function (...)
   doc_prehook()
+  -- ctxdoc needs the repository's ctex, even before its TeX Live release.
+  local saved_texmfdir = texmfdir
+  if module ~= "ctex" then
+    for _, file in ipairs(typesetsuppfiles) do
+      if file == "ctxdoc.cls" then
+        local err = dep_install({"../ctex"})
+        if err ~= 0 then return err end
+        texmfdir = "../ctex/" .. unpackdir
+        break
+      end
+    end
+  end
   local retval = unhooked_doc(...)
+  texmfdir = saved_texmfdir
   doc_posthook()
   return retval
 end

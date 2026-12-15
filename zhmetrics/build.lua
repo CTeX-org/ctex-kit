@@ -27,16 +27,14 @@ typesetexe   = "latex"
 
 
 function docinit_hook()
-  cp("zhmCJK-test.tex", unpackdir, typesetdir)
-  return 0
-end
-
-function doc_posthook()
-  for _, i in pairs(typesetfiles) do
-    local name = jobname(i)
-    run(typesetdir, "dvipdfmx " .. name)
-    cp(name .. ".pdf", typesetdir, currentdir)
+  -- Keep the shared TFM and its aliases local to both doc and ctan builds.
+  local status = run(typesetdir, "texlua zhmCJK.lua map")
+  if status ~= 0 then return status end
+  if not lfs.isfile(typesetdir .. "/zhmCJK.tfm") then
+    print(" ! Failed to generate zhmCJK.tfm with pltotf")
+    return 1
   end
+  return ren(typesetdir, "texfonts.map.template", "texfonts.map")
 end
 
 function copyctan_posthook()
@@ -63,3 +61,11 @@ function copyctan_posthook()
 end
 
 dofile("../support/build-config.lua")
+
+-- Convert each DVI before l3build copies the PDF and propagate failures.
+local typeset_dvi = typeset
+function typeset(file, dir, cmd)
+  local status = typeset_dvi(file, dir, cmd)
+  if status ~= 0 then return status end
+  return run(dir, "dvipdfmx " .. jobname(file))
+end

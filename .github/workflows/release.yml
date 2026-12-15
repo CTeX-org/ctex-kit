@@ -19,8 +19,6 @@ permissions:
   actions: read
 
 env:
-  NOTO_SANS_URL: https://github.com/notofonts/noto-cjk/releases/download/Sans2.004/03_NotoSansCJK-OTC.zip
-  NOTO_SERIF_URL: https://github.com/notofonts/noto-cjk/releases/download/Serif2.002/04_NotoSerifCJKOTC.zip
   # 跟 test.yml 顶层 env 保持一致, 复用 PR #901 weekly bypass cache.
   TL_VERSION: '2026'
 
@@ -402,19 +400,17 @@ jobs:
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-    - name: Install CJK fonts
+    - name: Install xeCJK extra fonts
+      if: steps.parse.outputs.pkg == 'xeCJK'
       run: |
         sudo apt-get install -y --no-install-recommends fonts-freefont-ttf
         HANAMINB_URL="https://github.com/googlefonts/chinese/raw/gh-pages/fonts/HanaMin/HanaMinB.ttf"
         NOTO_SYMBOLS2_URL="https://github.com/notofonts/symbols/releases/download/NotoSansSymbols2-v2.008/NotoSansSymbols2-v2.008.zip"
-        curl -LO ${{ env.NOTO_SANS_URL }}
-        curl -LO ${{ env.NOTO_SERIF_URL }}
         curl -fsSL -o HanaMinB.ttf "$HANAMINB_URL"
         curl -LO "$NOTO_SYMBOLS2_URL"
         sudo mkdir -p /usr/share/fonts/truetype
-        for f in *OTC.zip; do unzip -ojd /usr/share/fonts/truetype "$f" "*.ttc"; done
-        for f in NotoSansSymbols2-*.zip; do unzip -ojd /usr/share/fonts/truetype "$f" "*.ttf"; done
-        cp HanaMinB.ttf /usr/share/fonts/truetype/
+        for f in NotoSansSymbols2-*.zip; do sudo unzip -ojd /usr/share/fonts/truetype "$f" "*.ttf"; done
+        sudo cp HanaMinB.ttf /usr/share/fonts/truetype/
         fc-cache -f
 
     # TL 的 opentype / truetype 目录纳入 fontconfig, 与 _check-doc-package.yml 的
