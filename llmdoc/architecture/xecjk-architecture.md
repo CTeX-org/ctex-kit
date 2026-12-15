@@ -446,6 +446,8 @@ Boundary→Default 与 Boundary→CJK 现在使用相同的检查（#996，PR #1
 
 ## 字体管理
 
+手册通过 `ctxdoc` 使用饮水字体，`loading01.lvt` 也显式设置饮水宋体。单独加载 `xeCJK` 时，`LoadFandol` 仍默认为 `true`：未设置 CJK 字体时会尝试加载 Fandol。是否更换默认字体是后续议题（#1144）。
+
 ### 分层设计
 
 ```
@@ -547,7 +549,7 @@ kern = -max( bound_l + bound_r,
 
 **两端补偿 margin（`\xeCJK_punct_margin_process:NN`）**：破折号属于 `MiddlePunct`，原公式两端各补偿 `(目标宽 - dimen) / 2`（各半份空白，使标点在其目标宽度内居中）。但对未启用合字的 U+2014，连用时中间被上面的 kern 挤掉的空白，恰好等于单个字符两端总空白（而非半份），若仍按半份补偿，连用总宽会系统性偏差。修复为新增条件 `\@@_punct_if_full_margin_dash:N`（判定：字符是 U+2014 且未被归入 `PoZheHao` 类），成立时补偿两端**各一整份**（不除以 2）。该条件同时作用于 margin 计算本身与它传给 `\@@_save_punct_skip:nNNnnn` 的 glue plus（stretch）分量——两处必须保持同一份"是否除以 2"的判断，否则自然宽度与弹性分量会不一致。
 
-代价（相对 CLReq 理想值的已知偏差，均在可接受范围）：单个 U+2014 略超 1 字宽（约 1.087 ccwd），三连略欠 3 字宽（约 2.913 ccwd）——这是"仅调整两个自由度（kern、margin）去满足两个不变量（中间无缝、总宽正确）"必然存在的近似残差。测试 `dashwidth01.lvt` 使用 FandolSong，基线里单个、两连、三连破折号恰好占 1、2、3 个字宽（`字—字` 30pt、`字——字` 40pt、`字———字` 50pt），不体现这项残差。
+代价（相对 CLReq 理想值的已知偏差，均在可接受范围）：单个 U+2014 略超 1 字宽（约 1.087 ccwd），三连略欠 3 字宽（约 2.913 ccwd）——这是"仅调整两个自由度（kern、margin）去满足两个不变量（中间无缝、总宽正确）"必然存在的近似残差。测试 `dashwidth01.lvt` 使用 饮水宋体，基线里单个、两连、三连破折号恰好占 1、2、3 个字宽（`字—字` 30pt、`字——字` 40pt、`字———字` 50pt），不体现这项残差。
 
 ### PoZheHao 字符类（合字 opt-in，#382）
 
@@ -601,7 +603,7 @@ xeCJK 所有标点尺寸（`dimen`/`width`/`bound` 等）均通过 `\fontcharwd`
 
 ### #975 的预设修正与方向性标点对策略（#443、#481、#488、#511）
 
-xeCJK v3.10.3 用三项窄修覆盖了 #443、#481、#488，同时保留现有 `PunctStyle`、显式字符对设置和禁则行为。#511 所讨论的完整标点模型重构仍是长期边界。
+xeCJK v3.10.3 用三项窄修覆盖了 #443、#481、#488，同时保留现有 `PunctStyle`、显式字符对设置和禁则行为。#511 所讨论的完整标点模型重构仍是长期边界。下表保留当时的字体和测量值。
 
 | Issue | v3.10.3 行为 | 实现与回归证据 |
 |---|---|---|
@@ -609,6 +611,8 @@ xeCJK v3.10.3 用三项窄修覆盖了 #443、#481、#488，同时保留现有 `
 | #481 港台/日文居中标点相邻时过度挤压 | `quanjiao` 默认启用 `optimize-kerning`，用两枚标点的实际边界下限约束通用 pair kern | 专用 Noto Serif CJK TC 字体面下 `。』？！` 从旧路径 26.04pt 恢复为 31.82pt，JP 字体面从 25pt 恢复为 27.19pt；不能用 `Language=` 替代专用字体面，因为 `\XeTeXglyphbounds` 不观察 GSUB 后字形 |
 | #488 `FullLeft→FullRight` 不应压掉自然空白 | 新增 `enabled-left-right-kerning` 样式键，默认 `true`；`quanjiao` 设为 `false`，只取消左标点后接右标点的自动压缩 | Noto Serif CJK SC 下 `（？` 与插入零 kern 阻断自动压缩的自然参考等宽；显式 `\xeCJKsetkern`、`enabled-global-setting=false`、`banjiao`、nobreak 调用、`FullRight→FullLeft` 与 `）（` 均有独立断言 |
 | #511 标点模型重构讨论 | 当前实现仍使用 `FullLeft`/`FullRight`、special-punct 列表、单个 `PunctStyle` 实例和 feature-blind 度量 | #975 修正三个具体默认值/策略，不处理语义化句末传播、文种/书写方向 profile、竖排、GSUB 后度量或通用有向 pair matrix |
+
+当前 `punctuation-model-975.lvt` 用饮水宋体验证开明式和左右标点间距。居中标点 `。』？！` 在新旧算法下的宽度分别为：文鼎明体（`bsmi00lp.ttf`）31.43555 pt 和 25.08789 pt，原之味明体（`HaranoAjiMincho-Regular.otf`）27.19 pt 和 25 pt。只切换饮水宋体的语言不能区分两种算法。
 
 方向策略落在标点样式层，而不是直接改 `FullLeft→FullRight` transition。`\@@_save_punct_kerning:NN` 必须先 `\UseInstance` 载入当前样式，再判断字符对方向；只有前标点不是 `FullRight` 且后标点是 `FullRight` 时进入 `\@@_save_left_right_kerning:NN`，反方向和同侧组合仍走通用计算。关闭自动压缩时保存零 kern，但原 transition 中的 `\xeCJK_no_break:` 不变，因此自然空白不会变成可断点。
 
