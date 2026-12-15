@@ -179,7 +179,7 @@ xeCJK 在 `xeCJK.dtx` 中通过 `\@@_package_hook:nn` 为多个第三方包（�
 
 另一个稳定约束是：xeCJK 的文档 driver 不能再假定 CI 或 Linux 环境拥有 Windows 专有字体。当前 driver 已把字体兼容性写成显式条件链：
 
-- 主字体使用 `Noto Serif CJK SC`。
+- `ctxdoc` 通过 `fontset=yinshui` 选择饮水宋体。`xeCJK/xeCJK.dtx` 的 `SP` 和 `Hangul` 子区也用 `YinshuiSong-Regular.ttf`，分别指定简体中文和韩文。
 - `Ext-B` 字体通过 `\IfFontExistsTF{SimSun-ExtB}` 条件化选择；若缺失，则回退到 `HanaMinB`。
 - `xunicode-symbols.tex` 中的符号字体也不再直接写死 `Segoe UI Symbol`，而是以 `FreeSerif` 为主字体，逐字符按 `Noto Sans Symbols 2`、`Symbola`、`Segoe UI Symbol`、`DejaVu Sans` 的顺序回退。
 
@@ -298,7 +298,7 @@ Issue #1139 在 LuaTeX 适配层处理四个包的兼容问题：
 
 - 发布聚合：`.github/workflows/release.yml`（由 `<包名>-v*` tag 触发）-> `CJKpunct | ctex | xCJK2uni | xeCJK | xpinyin | zhlineskip | zhmetrics | zhmetrics-uptex | zhnumber | zhspacing`
 - 构建共享：`*/build.lua` -> `support/build-config.lua`
-- 文档共享：`.dtx` 文档排版 -> `support/ctxdoc.cls`
+- 文档共享：`.dtx` 文档排版 -> `support/ctxdoc.cls` → 本仓库的 `ctex`（`fontset=yinshui`），构建时的搜索路径见 `llmdoc/reference/build-and-test.md`。
 - ctex 测试依赖：`ctex/build.lua` -> `../xeCJK`, `../zhnumber`
 - XeTeX 运行时：`ctex` -> `xeCJK`
 - XeTeX 运行时：`xpinyin` -> `xeCJK`（依赖若干具体内部接口，不只是加载关系；清单见下面「xpinyin 依赖的 xeCJK 内部接口」）

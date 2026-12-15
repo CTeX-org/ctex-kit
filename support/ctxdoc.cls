@@ -28,7 +28,7 @@
 \PassOptionsToClass{a4paper,full}{l3doc}
 \ProcessOptions
 \LoadClass{l3doc}[2026-06-18]
-\RequirePackage[UTF8, punct=kaiming, heading, linespread=1.2, sub3section]{ctex}
+\RequirePackage[UTF8, fontset=yinshui, punct=kaiming, heading, linespread=1.2, sub3section]{ctex}
 \ExplSyntaxOn
 \msg_new:nnn { ctxdoc } { patch-failure }
   { Failed~to~patch~command~`#1'. }

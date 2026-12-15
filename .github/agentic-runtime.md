@@ -11,9 +11,9 @@
 
 ## 工具和缓存
 
-`.github/agentic/caches.json` 描述三组只读缓存。恢复时路径字符串与普通 CI 必须一致，TeX Live 还依赖年度、UTC 周和包清单。修改缓存或升级年度时，同步检查 `_check-doc-package.yml`、`test.yml`、清单和安装脚本。不要使用来自 PR head 的安装器或包清单。
+`.github/agentic/caches.json` 描述两组只读缓存（TeX Live 和 xeCJK 附加字体）。恢复时路径字符串与普通 CI 必须一致，TeX Live 还依赖年度、UTC 周和包清单。修改缓存或升级年度时，同步检查 `_check-doc-package.yml`、`test.yml`、清单和安装脚本。不要使用来自 PR head 的安装器或包清单。
 
-`.github/scripts/agentic/setup-agent-tools.sh` 按脚本所在目录读取 `.github/tl_packages`、`.github/font-urls.txt` 和饮水安装器。缓存未命中时以固定提交和 SHA-256 校验的 `setup-texlive-action` 入口安装 TeX Live，关闭其内部缓存。
+`.github/scripts/agentic/setup-agent-tools.sh` 按脚本所在目录读取 `.github/tl_packages`。饮水、文鼎明体和原之味明体由 TeX Live 安装，另行下载 HanaMinB 和 Noto Sans Symbols 2。缓存未命中时以固定提交和 SHA-256 校验的 `setup-texlive-action` 入口安装 TeX Live，关闭其内部缓存。
 
 三条入口均开启 `fail_on_setup_error`。准备脚本缺失、非零退出或超时时，当前任务失败，模型不启动。主任务在准备阶段失败时，也不会转给备用模型。脚本限时 20 分钟，步骤另留 2 分钟清理；每个模型任务总计 60 分钟，包含安装时间。工具检查使用与上游工作流相同的运行时提交 `f03dd3ab77ef6bd69c1dc9897283e71b6f933f3d`，不依赖提示词中的成功文案。
 

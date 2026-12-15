@@ -36,6 +36,7 @@ unpackfiles         = {module .. ".dtx"}
 stdengine           = "pdftex"
 supportdir          = "../support/"
 typesetexe          = "xelatex"
+typesetsuppfiles    = {"ctxdoc.cls"}
 dofile(supportdir .. "build-config.lua")
 
 -- CTAN upload 走 release-ctan-upload.yml workflow 触发. uploader / email
@@ -75,23 +76,10 @@ function update_tag(file, content, tagname, tagdate)
 end
 
 --[================== "Hacks" to `l3build` | Do not Modify ==================]--
--- docinit_hook 在 typeset 前给 build/local 准备额外文件:
---   1. ctxdoc.cls / ctxdocstrip.tex / ctex-zhconv*.lua 来自 ../support/
---      (跟 ctex/xeCJK 一样, 用 ctex-kit 的 ctxdoc 排版类)
---   2. README.md cp 到包根目录, l3build ctan 打包 zip 时要带上
---
--- 不再从 mirrors.ctan.org 下载 Noto CJK 字体: zhlineskip.dtx driver 部分已
--- 跟 xeCJK 对齐用 fontconfig 风格字体名 (`Noto Serif CJK SC` 而非
--- `NotoSerifCJKsc-Medium.otf`), 走系统 fontconfig 查找. CI 上 release.yml
--- 的 "Install CJK fonts" step 已 fontfetch + fc-cache; 本地开发需自行装
--- Noto CJK (Debian: `fonts-noto-cjk`; mac: `brew install --cask
--- font-noto-serif-cjk-sc font-noto-sans-cjk-sc`).
 function docinit_hook()
-  for _,i in ipairs{"ctxdoc.cls", "ctxdocstrip.tex", "ctex-zhconv*.lua"} do
+  for _,i in ipairs{"ctxdocstrip.tex", "ctex-zhconv*.lua"} do
     cp(i, supportdir, localdir)
   end
-  -- ctanreadme 是 support/build-config.lua 里设的默认值 ("README.md"),
-  -- 此处隐式继承. 不在 build.lua 单独覆写, 跟其他包 (ctex/xeCJK) 保持一致.
   cp(ctanreadme, unpackdir, currentdir)
   return 0
 end

@@ -8,6 +8,7 @@ sourcefiles  = {"CJKpunct.dtx", "CJKpunct.spa"}
 unpackfiles  = {"CJKpunct.dtx"}
 installfiles = {"CJKpunct.sty", "CJKpunct.spa"}
 typesetfiles = {"CJKpunct.dtx"}
+typesetsuppfiles = {"ctxdoc.cls"}
 unpackexe    = "pdftex"
 typesetexe   = "xelatex"
 

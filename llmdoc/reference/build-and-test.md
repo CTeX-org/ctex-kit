@@ -79,6 +79,10 @@
 
 因此很多包级 `*_prehook` / `*_posthook` 逻辑只有结合这个共享文件才能正确理解。见 `support/build-config.lua:275-319`。
 
+`support/ctxdoc.cls` 以 `fontset=yinshui` 加载 `ctex`。对 `typesetsuppfiles` 含 `ctxdoc.cls` 的其他模块，`support/build-config.lua` 将仓库内的 `ctex` 源文件和解包所需的辅助文件复制到当前模块的 `build/doc-ctex/`，用 LuaTeX 解包，失败即返回。排版时将 `texmfdir` 临时指向该目录，结束后恢复原值。并行构建多个包时，每个包只清理自己的依赖目录，不会删除其他手册正在读取的文件。`ctex` 自身不重复解包。
+
+换字体时，先确认测试仍能区分新旧算法，再更新基线。对每份手册和示例，检查日志中的 `Missing character`，用 `pdffonts` 核对 PDF 实际字体。例如 `jiazhu` 的等宽字族用饮水文楷补足饮水朱雀仿宋缺少的㈠至㈨。见 [换字体后的标点与文档验证](../memory/reflections/1131-yinshui-docs-and-ci.md)。
+
 ### 6. CTAN 上传配置生成器
 
 `ctex_kit_uploadconfig{...}` 为接入 CTAN 投递的包生成 `uploadconfig` 表，`uploader` / `email` 不落 git，而是在 build.lua 加载时通过 `os.getenv("CTAN_UPLOADER")` / `CTAN_EMAIL` 从环境读取。目前 `xeCJK` / `ctex` / `xpinyin` / `zhnumber` / `zhlineskip` 的 `build.lua` 已接入，供 `release-ctan-upload.yml`（stage 2 CTAN 投递）的 `l3build upload` 使用。完整投递流程见 `llmdoc/guides/release-workflow.md`。
@@ -107,6 +111,8 @@
 `xeCJK/build.lua` 则在标准骨架之上增加 TECkit 映射生成逻辑，是“共享框架 + 包级特化”的典型例子。见 `xeCJK/build.lua:1-196`。
 
 `zhmetrics-uptex/build.lua` 已从原先的自定义打包脚本迁移为标准 l3build 结构（旧脚本保留为 `build-legacy.lua`）。它声明 `module = "zhmetrics-uptex"`、`packtdszip = true`、`unpackfiles = {}`（无 `.dtx` 需要解包）、`tdslocations` 显式指定 TDS 安装路径。由于该包没有 `.dtx` 文档源且不使用 `support/build-config.lua`，其构建独立于主干共享框架。
+
+`zhmetrics-uptex` 仍安装 `upzhfandolfonts.tex`。独立的饮水映射是后续议题（#1145），与 `ctex` 自己的 upTeX 字体映射分开。
 
 ## 测试框架
 
@@ -307,7 +313,7 @@ xeCJK 也是 0**——三档齐全才说明是本包修好的，不是「修回�
 
 `gh-assets:issues/1002/` 的四套外部矩阵每套包含 272 个单元；当前实现下 `false-default`、`false-custom`、`true-default`、`true-custom` 均为 272／272。#992 第 28 行的四个旧跳过已经改为实际断言。不过 #992 的公开活表仍只记录已合并实现：PR 合并后必须从合并提交重新运行矩阵，才能把对应红叉改成绿勾。完整决策见 [[../memory/decisions/1002-inline-math-boundary-oracle]]。
 
-`xeCJK/testfiles/command-boundary02.lvt` 提供 15 个 paragraph/node oracle，锁定宽度比较看不见的节点语义：段落模式 box、带源码空格的 transparent、CJK link stream、ulem 外层非装饰 CJKglue、普通显式 elastic glue、词间空格同构 glue、`\null` 与赋值型 `\null`、`\cs` 的西文/CJK 末尾，以及 `\kern0pt` 处理方法。新增三项分别确认：盒子内部末尾大写字母后的源码空格变成 5pt `CJKecglue`；有源码空格时，`\null` 后的恢复链把显式 7pt glue 换成 5pt；没有源码空格时，7pt glue 原样保留。节点测试启用 `\loggingoutput`；FandolFang 等 lazy font family 必须在 `\START` 前预热，否则首次 fontspec Info 会污染规范化日志并在不同平台产生伪 diff。
+`xeCJK/testfiles/command-boundary02.lvt` 的前 15 项测试检查仅靠宽度比较看不出的段落和节点行为：段落模式下的盒子、带源码空格的 transparent、CJK link stream、ulem 外层非装饰 CJKglue、普通显式 elastic glue、词间空格同构 glue、`\null` 与赋值型 `\null`、`\cs` 的西文/CJK 末尾，以及 `\kern0pt` 处理方法。新增三项分别确认：盒子内部末尾大写字母后的源码空格变成 5pt `CJKecglue`；有源码空格时，`\null` 后的恢复链把显式 7pt glue 换成 5pt；没有源码空格时，7pt glue 原样保留。节点测试启用 `\loggingoutput`。测试在 `\START` 前用 `\ttfamily` 排一行中文，提前加载饮水朱雀仿宋，避免首次加载时的 fontspec 消息进入测试日志，造成平台间的额外差异。
 
 同一文件新增 TEST 16–19 固定 post-transparent 的 `\@@_boundary_post_transparent_relocate_glue:` 在候选 glue 为无限阶（fil/fill）时不搬运这条判断条件（#1085）：TEST 16（`\hfill`）与 TEST 17（`\hfil`）直接固定 `\hfill CJK文字 \hfill\null` 类居中写法里节点序须为「marker、glue、盒子」，撤掉修复会红；TEST 19 在 `\begingroup`／`\endgroup` 包住正文时复核同一断言。TEST 18 用 finite 的 `\hskip 30pt` 覆盖判断条件不收紧成 `\@@_skip_if_interword:N` 那种 finite+shrink+等宽词间空格判据这一条边界，但对 #1085 本身无判别力——finite glue 在新旧逻辑下都照常搬运，撤掉修复重跑该测试不在 diff 里，只作正向锚点。四项均未增删测试文件，`command-boundary02.lvt` 仍是同一个文件，标准测试数不变（#1085 时为 123／123）。
 
@@ -497,7 +503,7 @@ xpinyin 接入按 tag 构建发布包的自动化流程后，此前唯一的验�
 - `xpinyin/testfiles/pinyin-tone02.lvt`：用 `\loggingoutput` 固定 shipout 的实际字形，是正面证据，与字体度量是否巧合无关。
 - `xpinyin/testfiles/pinyin-setup01.lvt`：`\xpinyinsetup` 中能用尺寸观察的六个键（`ratio`／`vsep`／`hsep`／`pysep`／`font`／`format`），用「改前 vs 改后」的差值而非绝对值。
 - `xpinyin/testfiles/pinyin-scope01.lvt`：注音的开关与作用域，同样用 `\loggingoutput` 固定节点列表。改变格式而不改变尺寸的键也归这里——`multiple`（只给多音字拼音附加格式）、`format` 的着色效果（作用于全部拼音）与 `footnote`，因为尺寸比较对它们完全不可见。三个键都有「设 vs 不设」两格对照，缺了对照那一半就只固定了缺省值下的输出、而非键的语义：`footnote` 起初只写了缺省 `false` 下脚注不注音，终审盲审据此指出「设了 `footnote=true` 后脚注真的会注音」从未被验证，现补 9b 项（脚注拼音 3.19995pt，与正文注音的 3.99994pt 可区分）。`multiple` 与 `format` 互为对照且都必需：只有前者时，把两者的作用范围搞混（例如让 `format` 也只作用于多音字）不会被任何用例发现；基线用不同颜色（红／蓝）区分两者的 `\special{color push}`。
-- `xpinyin/testfiles/pinyin-fallback01.lvt`（3 项，#997）：xeCJK 的 `AutoFallBack` 与注音量宽盒子的交互。主字体故意取没有 CJK 字形的 `lmroman10-regular.otf`，后备字体取 `FandolSong-Regular.otf`，逼出后备字体这条路径。三项分别是：后备字体下的自动注音、显式指定非首选读音（同样经过量宽盒子）、以及「主字体自带 CJK 字形、紧跟在西文之后」的对照项。**判据是 `\loggingoutput` 节点列表里量宽盒子自身的宽度，不是整体宽度**——整体宽度对这个缺陷没有判别力，见下文。
+- `xpinyin/testfiles/pinyin-fallback01.lvt`（3 项，#997）：xeCJK 的 `AutoFallBack` 与注音量宽盒子的交互。主字体故意取没有 CJK 字形的 `lmroman10-regular.otf`，后备字体取饮水宋体（`YinshuiSong-Regular.ttf`），第 3 项用饮水文楷（`YinshuiWenKai-Regular.ttf`）直接排出汉字。三项分别是：后备字体下的自动注音、显式指定非首选读音（同样经过量宽盒子）、以及「主字体自带 CJK 字形、紧跟在西文之后」的对照项。**判据是 `\loggingoutput` 节点列表里量宽盒子自身的宽度，不是整体宽度**——整体宽度对这个缺陷没有判别力，见下文。
 - `xpinyin/testfiles-cjk/pinyin-cjkutf8-01.lvt`：CJKutf8/pdfTeX 路线，覆盖上述前两类断言的等价内容。**这条线的尺寸断言比 XeTeX 那条弱**：T1 Latin Modern 下锐音、钝音、caron 的合成结果宽高全同（实测 ht 均 6.88875pt、wd 均 13.333pt），只有 macron 与「无重音」可区分，因此**尺寸**比较拦不住二／三／四声之间的对调——实测把 `\'` 与 `` \` `` 对调，XeTeX 那五个文件全红，本文件也会红，但红的是下面 TEST 6 的节点证据、尺寸断言本身照旧通过（「五个」含 #997 新增的 `pinyin-fallback01`，它的基线含拼音字形、同一变异同样影响它，该数字是新增用例后重跑所得而非按文件数推算）。故补 TEST 6 用 `\loggingoutput` 固定实际节点作正面证据（T1 下一声／三声走 `\accent`、二声／四声是预组合字形，两者在基线里的节点结构不同）。另注意该 config 的 `stdengine` 是 `pdftex`，基线文件名就是不带引擎后缀的 `.tlg`；早先误存的 `.pdftex.tlg` 从不参与比对，是个悄无声息的空基线。
 
 **按键的可观察量分文件，而不是按「键」这个概念聚在一起。** `multiple` 一度只写在 `pinyin-setup01.lvt` 的覆盖清单里、并由 `pinyin-scope01.lvt` 交叉引用指向它，但两个文件都没有它的用例——盲审把这条列为重要问题：读注释的人会以为该键有回归保护。真实原因是它改的是颜色而非尺寸，放在以宽高比较为手段的 `setup01` 里本就无法断言。现在它落在 `scope01`，判据是 `\special{color push rgb 1 0 0}` 进基线，并用三格对照（多音字「重」着色、单音字「文」同样设了键也不着色、不设键的「重」不着色）保证判别力：只写第一格时，把「是否多音字」的判断去掉也照样通过。变异实测两个方向都会红——无条件套用该格式时红色 push 由 1 变 2，完全忽略该键时变 0。
@@ -536,7 +542,7 @@ xpinyin 接入按 tag 构建发布包的自动化流程后，此前唯一的验�
 | 把 `\cs_if_eq:NNTF` 的 T／F 分支互换 | 产物与「无条件重选」**逐字节相同**，不是独立的失败方式 |
 | 把重选整个删掉（函数体置空，或 hook 里不再调用） | **5/5 全绿，产物与基线逐字节相同** |
 
-也就是说「**整个重选分支被跳过**」这一侧没有用例能拦住，是已接受的覆盖缺口。注意这个否定要限定在「整个分支被跳过」上：第 3 项确实是另一种失败方式的唯一防线——保持条件结构不动、只让 `\@@_select_CJK_font:` 重选到**错误的 CJK 族**（例如在它开头插一句 `\CJKfamily{\CJKrmdefault}`），实测只有第 3 项变红（`x10.0`→`x2.8`、缩放比 0.81777→0.22898，并新增两条 `Missing character`），第 1、2 项区域逐字节不变。把第 3 项的对照字体换成与后备字体不同的 `FandolKai` 正是它获得这项判别力的前提。原因是进入 `\@@_CJKsymbol_hook:` 时**实际当前字体**（`\fontname\font`）已经是 CJK 字体——xeCJK 的 interchar 进入 CJK 类时就切好了，hook 运行在那之后；只有 NFSS 参数（`\f@family`）还停在西文族 `lmr`，而决定量宽的是前者。已在十余种上下文（紧跟西文／标点／`\emph`／数学／`\textsf`／字号变化／`\mbox`／`\sbox`／`\hbox`／`\vbox`／`tabular`／`minipage`／`\section`／`pinyinscope`／嵌套注音／脚注／切换 CJK 族）逐一探测，`\fontname\font` 无一例外已是 CJK 字体。
+也就是说「**整个重选分支被跳过**」这一侧没有用例能拦住，是已接受的覆盖缺口。注意这个否定要限定在「整个分支被跳过」上：第 3 项确实是另一种失败方式的唯一防线——保持条件结构不动、只让 `\@@_select_CJK_font:` 重选到**错误的 CJK 族**（例如在它开头插一句 `\CJKfamily{\CJKrmdefault}`），实测只有第 3 项变红（`x10.0`→`x2.8`、缩放比 0.81777→0.22898，并新增两条 `Missing character`），第 1、2 项区域逐字节不变。第 3 项必须选用不同于后备字体的对照字体；上述测量使用 `FandolKai`，当前用饮水文楷。原因是进入 `\@@_CJKsymbol_hook:` 时**实际当前字体**（`\fontname\font`）已经是 CJK 字体——xeCJK 的 interchar 进入 CJK 类时就切好了，hook 运行在那之后；只有 NFSS 参数（`\f@family`）还停在西文族 `lmr`，而决定量宽的是前者。已在十余种上下文（紧跟西文／标点／`\emph`／数学／`\textsf`／字号变化／`\mbox`／`\sbox`／`\hbox`／`\vbox`／`tabular`／`minipage`／`\section`／`pinyinscope`／嵌套注音／脚注／切换 CJK 族）逐一探测，`\fontname\font` 无一例外已是 CJK 字体。
 
 **探针要取对量**：探针打印的 `\TU/lmr/m/n/10` 是 NFSS 状态，不是实际字体，不能据此判断「不重选会量出西文宽度」。用 `\f@family` 一类 NFSS 参数回答「当前用什么字体排版」会得到系统性错误的结论，必须读 `\fontname\font`。
 
@@ -674,7 +680,7 @@ xpinyin 支持把拼音里的 `ü` 直接写出来（等价于既有的 `v` 写�
    名字的别名再用。
 
 **盒子度量选哪一维要先验证它真的会变，而且度量本身不足以固定排出的是哪个字。**
-缺字时字体会用同一个占位字形，宽度往往变成同一个值——实测「七」与「柒」的宽度
+当前 `legacy-entry01.tlg` 中，饮水宋体的「七」和「柒」同宽（10 pt），高度分别为 8.27 pt 和 8.35 pt。以下是换字体前的测量。缺字时字体会用同一个占位字形，宽度往往变成同一个值——实测「七」与「柒」的宽度
 都是 2.8pt，分辨不出内容；改用**高度**才区分开这两个字（`ht=7.33` 的「七」vs `ht=7.75`
 的「柒」）。但高度同样不足以固定字形：实测 FandolSong 下「柒」「九」「佰」的 `ht` 都是
 7.75，一个让 Financial 的 7 排成「九」的缺陷能通过全部度量断言（实测度量没有任何 diff）。
@@ -758,12 +764,12 @@ out of engine range`），而 `l3build check` 没有按文件指定引擎的机�
   `rod-engine01` 那一次给了 `\zhrodbox`，`\zhrod` 的报错分支只能另开 `rod-engine02`
   （否则它完全没有测试覆盖——把该分支改成静默的 `\typeout` 两套 check 仍全绿，
   实测）。与 #1008 的 `counter-options01/02` 拆分同源。
-- `zhnumber/testfiles-cjk/rod01.lvt`（仅 xetex）：测算筹实际输出。开头几项用
+- `zhnumber/testfiles-cjk/rod01.lvt`（仅 XeTeX）：与手册一样用饮水文楷（`YinshuiWenKai-Regular.ttf`）排算筹和默认的 `slash` 负号（U+FF3C）。`overlay` 负号需要 U+20E5，改用 `JuliaMono-Regular.ttf`。两款字体都有算筹，但各自只支持一种负号。开头几项用
   `\zhrod` 的可展开性把字符序列捕获进基线（`\tl_set:Ne` + `\tl_log:N`），逐字固定「排的
   是哪个码位」——判据是字符序列本身而非长度，`units=vertical` 时个位实际取的是 Unicode
   的 `TENS DIGIT` 区（U+1D369 起，纵画），`UNIT DIGIT` 区（U+1D360 起）反而是横画，与
   区名字面相反。末项用 `\loggingoutput` 把盒子内容本身写进基线，固定实际
-  排出的字形与字距（未压缩 50.0pt vs 压缩后 44.4pt）——只有度量不足以固定「排的是哪个
+  排出的字形与字距（饮水文楷未压缩时为 50.0 pt，插入两处 −1.4 pt 的字距后为 47.20001 pt）——只有度量不足以固定「排的是哪个
   字」，这与 `legacy-entry01` 已记的教训同源。负号 `overlay` 的回归还覆盖默认
   `zero=fill` 下的单独 `-` 与 `zerochar={}` 下的 `-0`：只有确有可叠字符时才追加
   U+20E5，避免输出孤立组合字符；把守卫退回只检查 `zero=omit` 的旧实现时，这两项各自
@@ -1021,7 +1027,7 @@ GitHub Actions 工作流当前包含以下主线：
 
 三条入口固定到同一上游提交。上游负责模型执行、校验、发布与备用任务，本仓库保留事件、权限、增量审查历史、TeX 环境、缓存清单和本地推送检查。详见 [运行时维护说明](../../.github/agentic-runtime.md)。
 
-缓存路径和动态标识与普通 CI 对齐。`.github/scripts/agentic/setup-agent-tools.sh` 在安装前切换到可信脚本对应的 `.github` 目录。部署时必须保证这一版本同时包含字体清单、包清单和饮水安装器；PR 工作目录是待审查代码，不能用它补齐缺失文件。字体缓存目录由根 `.gitignore` 排除，避免准备脚本在工作区留下未跟踪的文件。
+`.github/agentic/caches.json` 声明 TeX Live 与 xeCJK 附加字体两组只读缓存。`.github/scripts/agentic/setup-agent-tools.sh` 从可信检出的 `.github` 目录读取 `tl_packages`，饮水随 TeX Live 安装。不要用待审查分支的文件补齐安装依赖。
 
 `scripts/test-agentic-workflow-contract.py` 离线验证调用方。运行时使用的提交应从上游工作流实际的检出步骤核对，不一定与调用方引用的提交一致。三条入口和工具检查都启用严格安装。`Run repository setup script` 失败会阻止模型启动，不能靠备用模型绕过。升级时除检查调用参数，还应复验旧候选保护、同一提交补建 PR、已合入分支复用和 `BLOCKED` 通知，不能仅凭安装成功判断行为一致。
 
@@ -1040,19 +1046,8 @@ GitHub Actions 工作流当前包含以下主线：
 
 #### CI 字体策略
 
-当前 CI 已把“字体可用性”视为稳定基础设施，而不是临时环境细节。工作流中实际依赖的字体层次包括：
-
-- `Noto Sans CJK` / `Noto Serif CJK` OTC：跨平台 CJK 基础字体，也是 xeCJK 文档 driver 的主 CJK 文档字体（#686 起）。
-- `HanaMinB`：作为 `SimSun-ExtB` 缺失时的 Ext-B fallback，覆盖扩展 B 区字符。
-- `Noto Sans Symbols 2`：`xunicode-symbols.tex` 五级符号字体回退链的第二级（参见下文）。
-- `FreeSerif`：通过 `apt install fonts-freefont-ttf` 提供，作为 `xunicode-symbols` 驱动的**主字体**与符号字体回退链起点。
-- `yinshui`：`ctex` 的正式依赖，与其他 TeX Live 包一样列在 `.github/tl_packages` 中，由 `setup-texlive-action`、`warmup-tl` 和 Agent 环境安装。TeX Live 自 r81558（0.150）起收录，CI 不再从 GitHub Release 下载后备字体。`tl_packages` 的哈希值参与 TeX Live 缓存键，修改后缓存随之失效。若某个镜像尚未同步，安装失败后自动改用下一个镜像。其他包的测试仍需要 `fandol`。
-
-Linux CI 在手工安装或解压字体后，必须执行 `fc-cache -f` 刷新 fontconfig 缓存；否则即使字体文件已落盘，XeTeX / fontspec 仍可能在同一 job 中看不到新字体。
-
-这套策略对应最近文档驱动兼容性修复的两个关键约束：
-
-- `xeCJK/xeCJK.dtx` driver 不再假定 CI 上一定存在 `SimSun-ExtB`，而是通过 `\IfFontExistsTF` 回退到 `HanaMinB`。
+- **测试和手册**：`yinshui` 自 TeX Live r81558（0.150）起提供饮水字体。测试、文档、发布和 Agent 环境均从 `.github/tl_packages` 安装，不再单独下载 Noto CJK 合集，也不显式安装 `fandol` 或 `lxgw-fonts`。`fontscript-luatex01` 只在系统已有 `Noto Serif CJK SC` 时加测它。
+- **额外字体**：`xeCJK` 手册在缺少 `SimSun-ExtB` 时用 `HanaMinB`；符号表使用 `FreeSerif`（`fonts-freefont-ttf`）和 `Noto Sans Symbols 2`。仅 `xeCJK` 的文档与发布任务、Agent 环境另装这些字体。文档和 Agent 任务用 `.xecjk-font-cache/` 缓存下载的两款字体，发布任务直接下载。按字体名查找前要用 `fc-cache -f` 刷新 fontconfig。
 - `xunicode-symbols.tex` 不再使用“整段单字体 if-else”模式，而是采用**逐字符多级字体回退链** `FreeSerif → Noto Sans Symbols 2 → Symbola → Segoe UI Symbol → DejaVu Sans`（#878 / PR #886）：每个 codepoint 通过 `\tex_iffontchar:D \tex_font:D #1` 测试当前字体，未命中则 `\cs_if_exist_use:N` 切下一级候选。CI 端的 `fonts-freefont-ttf` 与下载的 `Noto Sans Symbols 2` 是回退链的**最低保证**而非全部，确保发布产物 PDF 完整；用户机器只要装有链上任意覆盖目标字符的字体即可正常排版。设计细节见 [[architecture/xecjk-architecture]] 中 `xunicode-symbols.tex` 一节与反思 [[878-xunicode-symbols-multilevel-fallback]]。
 
 #### `.github/tl_packages` 维护约束
@@ -1068,7 +1063,7 @@ PR #799 暴露了一个稳定信号：`xeCJK/testfiles/listings-hash01.lvt` 新�
 
 这条约束不仅适用于宏包依赖，测试用到的字体同样要同步这份白名单。#1041 的 xpinyin 测试用 `DejaVuSerif.ttf`（避开 Latin Modern 缺 U+01D6 的问题）和 `FreeSerif.otf`（`pinyin-setup01.lvt` 的 `font` 键对照字体），因此 `.github/tl_packages` 补了 `dejavu` 与 `gnu-freefont`——这两个 TeX Live 包分别提供上述字体文件，新增测试字体前应先核对是哪个包提供。
 
-核对的结论也包括「不需要新增」这一种，同样要留下痕迹。#997 的 `pinyin-fallback01.lvt` 用 `lmroman10-regular.otf`（主字体，故意选没有 CJK 字形的）与 `FandolSong-Regular.otf`（后备字体），逐个核对后确认它们由 `lm` 与 `fandol` 提供，两者已在 `.github/tl_packages`（分别是第 39、24 行），因此这次没有改这个文件——顺带也没有触发下文那条「改动该文件等价于强制 CI 缓存失效」的路径。
+例如，`pinyin-fallback01.lvt` 的主字体来自 `lm`，后备字体和直接命中的对照字体来自 `yinshui`。`zhnumber` 的 `rod01.lvt` 还用到 `juliamono`，`xeCJK` 的 `punctuation-model-975.lvt` 还用到 `arphic-ttf` 和 `haranoaji`。这些包都已列入 `.github/tl_packages`。
 
 核对要**逐个走一遍**，不能只补自己意识到的那几个。同一批改动里，pdfTeX 那条线新引入的 `CJKutf8`、`lmodern` 和 `gbsn` 字体族当时并未逐个核对归属，事后查明恰好已被既有的 `cjk`（提供 `CJKutf8.sty` 与 `c70gbsn.fd`）、`lm`、`arphic` 覆盖——也就是说那次没出问题是运气，而不是流程起了作用。核对方式是对每个新引入的 `\usepackage`、字体文件名和字体族分别跑 `tlmgr search --file --global`，再用 `grep -qx` 确认包名确实在白名单里；漏掉的后果是本地完整 TeX Live 通过而 CI 在精简环境里缺包失败（`.log` 为空、`.tlg` 比对失败，根因不在输出差异）。
 
@@ -1083,7 +1078,7 @@ CI 现在的结构（PR #899 后）：
 **阶段 0 — `changes` job (paths filter):**
 PR 触发时跑 `dorny/paths-filter@v4`，检测哪些包目录被改，输出 6 个 bool（ctex / xeCJK / xpinyin / zhnumber / CJKpunct / zhlineskip）。push / schedule / workflow_dispatch 触发时 filter 不影响，全跑。同时把 `TL_VERSION`（顶层 env，如 `'2026'`）作 `tl-version` output 透传给 caller（workflow_call inputs 不能直接引用顶层 env）。
 
-依赖反查：ctex 依赖 xeCJK + zhnumber，所以改 xeCJK 或 zhnumber 同样会让 ctex job 跑；xpinyin 的 XeTeX 路线以工作树里的 xeCJK 为运行时依赖（`checkdeps` + `checkinit_hook`），所以改 `xeCJK/**` 也会让 xpinyin job 跑。公共改动（`.github/workflows/test.yml`，`.github/workflows/_test-package.yml`，`.github/font-urls.txt`，`scripts/check-parallel.sh`，`support/**`，`Makefile`）让所有 6 个包都跑。
+依赖反查：ctex 依赖 xeCJK + zhnumber，所以改 xeCJK 或 zhnumber 同样会让 ctex job 跑；xpinyin 的 XeTeX 路线以工作树里的 xeCJK 为运行时依赖（`checkdeps` + `checkinit_hook`），所以改 `xeCJK/**` 也会让 xpinyin job 跑。公共改动（`.github/workflows/test.yml`，`.github/workflows/_test-package.yml`，`scripts/check-parallel.sh`，`support/**`，`Makefile`）让所有 6 个包都跑。
 
 #### 新增被多个 workflow 共用的脚本时要一起改触发白名单
 
@@ -1112,7 +1107,6 @@ TeX Live 安装顺序统一为 `ctan.math.illinois.edu` → `ftp.fau.de/ctan` �
 
 每个实例步骤：
 - 安装 TeX Live：优先恢复预热缓存。未命中或 `tlmgr version` 检查失败时，按上述顺序安装。任一镜像安装成功后都运行 `tlmgr update --self --list`，防止 `tlmgr` 因下载失败而改用本地旧数据库。命中有效缓存则不联网。
-- 装字体（`actions/cache@v6` 缓存 `$GITHUB_WORKSPACE/.font-cache/`，key 含 `.github/font-urls.txt` 的 hash；zip 解完即删只留 ttc）
 -（仅 `needs-unihan: true` 的 caller，目前只有 xpinyin）缓存并下载 `support/Unihan.zip`：unpack 阶段的 `texlua xpinyin.lua` 要用它生成拼音数据库，weekly cache key 与 `_check-doc-package.yml`（xeCJK 用）完全一致，两条 workflow 互相填对方的缓存。
   - `Unihan.zip` 不固定版本：CI 每周下载最新版，本地构建也会重新下载，所以断言具体汉字数据库读音的用例会随上游数据变化（例如 Unihan 18.0 把「噷」的首选读音从 hm 改成 xin1）。要测的是规则本身而不是某个字的收录读音时，用 `\setpinyin` 固定输入（实例见 `xpinyin/testfiles/pinyin-query01.lvt` 第 5d 项的注释，以及 `llmdoc/memory/lessons-learned.md` 的「上游数据变化让被测规则失去数据载体时，用受控输入固定被测值」）。
 - 跑 `Test <pkg>`（case 分支）：
@@ -1152,14 +1146,14 @@ Issue 用默认 `GITHUB_TOKEN` 创建，因此**不会**自动触发 `agentic-is
 
 PR 阶段专用校验（#935），补 test.yml 的"文档 dtx→PDF 可编译性"维度。只在 `pull_request` 触发。结构：
 
-- **`on.pull_request.paths` 白名单**：除 9 个包目录外，还含公共依赖与基础设施——`support/**`、`scripts/verify-doc-output.sh`、`check-doc.yml` 与 `_check-doc-package.yml` 本体、`.github/tl_packages`、`.github/font-urls.txt`。不在这份清单里的文件改动**不会触发本 workflow**。
-- **`changes` job**：精简版 paths-filter，9 个 bool（ctex/xeCJK/CJKpunct/zhnumber/xCJK2uni/xpinyin/zhmetrics/zhmetrics-uptex/zhlineskip）。其 `_all` filter 需与上面的 `on.paths` 保持一致。**无依赖传递** — `l3build doc` 只 typeset 自身 `typesetfiles`，xeCJK 变动不会跑 ctex 的 doc。
+- **`on.pull_request.paths` 白名单**：除 9 个包目录外，还含公共依赖与基础设施——`support/**`、`scripts/verify-doc-output.sh`、`check-doc.yml` 与 `_check-doc-package.yml` 本体、`.github/tl_packages`。不在这份清单里的文件改动**不会触发本 workflow**。
+- **`changes` 任务**：各包目录的改动通常只触发本包。公共文件以及 `ctex/*.dtx`、`ctex/build.lua` 列入 `_all`，触发全部九个文档任务，因为使用 `ctxdoc` 的其他包也要加载仓库版 `ctex`。
 - **9 个 caller job**：每包一个 `uses: ./.github/workflows/_check-doc-package.yml`，job 级 if 保证未受影响包不启动 runner（仿 test.yml + _test-package.yml 的 caller-per-pkg 结构，避开 matrix.pkg 幽灵 cancelled job）。
 - **`check-doc-result` 汇总**：与 test-result 同构，branch protection 单点盯。
 
 文档任务与测试预热、发布任务共用按平台、TeX Live 年份、周次和依赖清单哈希区分的缓存。若预热尚未完成或缓存不可用，文档任务也按上述顺序尝试三个镜像。
 
-Verify 层：`scripts/verify-doc-output.sh` 按 `typesetfiles` 逐 PDF 检查 `build/doc/*.pdf` 存在 + `%PDF` magic + `>= 1024` 字节最小大小（防 dvipdfmx fatal 后残留 stub `%PDF` header）。`typesetfiles={}` 的包（zhmetrics-uptex）期望零 PDF 单独短路通过。
+`scripts/verify-doc-output.sh` 逐份检查 `build/doc/` 中预期的 PDF 是否存在、以 `%PDF` 开头且至少有 1024 字节。清单须与 `typesetfiles` 同步：`zhmetrics` 检查 `zhmCJK.pdf` 和 `zhmCJK-test.pdf`，`xeCJK` 检查 `xeCJK.pdf` 和 `xunicode-symbols.pdf`。`zhmetrics-uptex` 的 `typesetfiles` 为空，不要求 PDF。
 
 **这三条判据都是容器级的，对「编译成功但正文被污染」完全没有判别力**（`scripts/verify-doc-output.sh:69-88`）。#1054 的实证：l3backend 版本错配下 `l3build doc` exit 0、PDF 页数与体积都正常，三条判据全过，只有版面上散落 `0gray 0` 一类泄漏文本。这是已登记的技术债，见 `memory/doc-gaps.md` 的「`verify-doc-output.sh` 缺内容级哨兵」。
 
@@ -1169,23 +1163,21 @@ Verify 层：`scripts/verify-doc-output.sh` 按 `typesetfiles` 逐 PDF 检查 `b
 
 理由是上面那条盲区：排版类问题（溢出行、字形缺失、颜色 special 泄漏）退出码都是 0，只能看版面，所以要让 PR 编出来的 PDF 可以直接下载做目视检查。
 
-成功路径只传 PDF 不传 log——成功的 log 没有诊断价值，而 `xeCJK.log` 有近百 KB。存储方面：公开仓库的 Actions 存储不计费，保留期取仓库默认 90 天到期自动删除，且与 TL／字体 cache 是两套独立配额，不互相挤占（后者在 2026 年 8 月时已用 9.71 GB，接近 10 GB 上限，这也是不把 PDF 塞进 cache 的原因）。
+成功时只上传 PDF，不上传日志。要排查缺字，需在本地保留编译日志。存储方面：公开仓库的 Actions 存储不计费，保留期取仓库默认 90 天到期自动删除，且与 TL／字体 cache 是两套独立配额，不互相挤占（后者在 2026 年 8 月时已用 9.71 GB，接近 10 GB 上限，这也是不把 PDF 塞进 cache 的原因）。
 
 验收方式可参考 #1054 的做法：下载 artifact 后 `pdftotext` 再检索泄漏模式（`gray 0`、`0gray`、`1.0 0.0`），当时 `xeCJK.pdf`（249 页，是 #1054 时的页数）与 `xunicode-symbols.pdf` 的计数均为 0。
 
-#### 3 个包的 CI-only 特殊处理
-
-首轮 CI 暴露 3 包 typeset 缺陷（从未在 CI 上被 typeset 过），已在同 PR 一并修复：
+#### 文档构建中的字体依赖与覆盖范围
 
 - **xpinyin**：`xpinyin.dtx` 的 `\newfontfamily\PinYinFont{TeX Gyre Adventor}` 走 fontconfig friendly name。TL 装了 tex-gyre 但字体不在 fontconfig 索引 → workflow 加 `/etc/fonts/conf.d/09-texlive-opentype.conf` 让 fc-cache 扫 TL opentype/truetype 目录。无条件执行，别的包只是索引多几百字体。
-- **zhmetrics**: TL zhmetrics 包只装 gbk/unicode 分片 tfm，**不含**顶层 `zhmCJK.tfm`/`.map` — 这两个是 `zhmCJK.lua map` 在 `copyctan_posthook` 里生成后 CTAN admin 手工上传独立文件，TL 打包时未纳入。`zhmCJK.dtx` typeset 请求 `zhm35b` 走 fontname map 失败。修法：workflow 加 `pkg==zhmetrics` pre-doc step，用包内 `zhmCJK.lua` 生成 tfm/map，装到 `TEXMFHOME` 并 `mktexlsr`。`.github/tl_packages` 补 `fontware`（提供 `pltotf`）。build.lua 不变。`zhmCJK-test.pdf` 从 verify expected 移除 — `zhmCJK-test.tex` 硬编码 simsun.ttc/simhei.ttf 文件名 fontconfig alias 救不了，是包内部字体安装 demo 与文档 CI 目标无关。
+- **zhmetrics**：手册和示例都用饮水。`zhmetrics/build.lua` 的 `docinit_hook` 在 `build/doc/` 运行 `texlua zhmCJK.lua map`，检查 `pltotf`（`fontware`）生成的 `zhmCJK.tfm`，再将 `texfonts.map.template` 改名为 `texfonts.map`，让 TeX 在本目录读取 `zhmCJK.map`。不需要在 CI 中写入 `TEXMFHOME`。`typeset` 在每份文件经 `latex` 排版后调用 `dvipdfmx`，转换失败即返回错误。
 - **zhspacing**（暂不覆盖）：从 caller 里删除。`zhfont.sty`/`zhmath.sty`/`zhspacing.sty` 硬依赖 SimSun/SimHei/KaiTi/FangSong/Sun-Ext*/Times New Roman 商业字体，且深挖后发现 `zhspacing.sty` 自身有时序 bug（`\@iforloop`/`\@nil` undefined，之前被 SimSun 早退错误掩盖）。上次 tag `zhspacing-20160514` 后 10 年未维护，`release.yml` 也从未真正验证过它的 typeset 链路。属于包本身 CI 改造范畴，不合适塞进"新增 workflow 校验"这类 infra PR。followup issue 单独跟。详见 [[935-check-doc-zhspacing-blockers]]。
 
 关键约束：**`l3build ctan` 不能作为 PR 校验的等价替代**，因为它内部硬编码调 `l3build check`（`l3build-ctan.lua` 的 `ctan()`），整套 regression 会重跑，ctex 单包 20+ min 与 test.yml 完全重复。用 `l3build doc` 精确对应"文档编译性"维度是取舍后的选择，见 [[935-check-doc-vs-ctan]]。
 
 #### fontconfig alias 对 XeTeX/fontspec 无效
 
-尝试过 `<alias binding=strong>` / `<match target=scan>` / `<match target=pattern>` 三种 fontconfig alias 写法给 CI 上不存在的商业字体（SimSun/SimHei）提供 Noto CJK 替代，均对 XeTeX/fontspec **无效** — `fc-match SimSun → Noto Serif CJK SC` 生效，`fc-list :family=SimSun` 有输出，但 `xelatex \newfontfamily{SimSun}` 依然报 "cannot be found"。XeTeX 内部字体查找路径不完全走 fontconfig，alias 层拦不住 fontspec。**CI 上要给不存在的字体提供替代，唯一稳定办法是直接 patch dtx/sty 里的字体名**（workspace 内 sed 就地修改，不改仓库源文件）。
+尝试过 `<alias binding=strong>` / `<match target=scan>` / `<match target=pattern>` 三种 fontconfig alias 写法给 CI 上不存在的商业字体（SimSun/SimHei）提供 Noto CJK 替代，均对 XeTeX/fontspec **无效** — `fc-match SimSun → Noto Serif CJK SC` 生效，`fc-list :family=SimSun` 有输出，但 `xelatex \newfontfamily{SimSun}` 依然报 "cannot be found"。XeTeX 内部字体查找路径不完全走 fontconfig，alias 层拦不住 fontspec。手册应直接指定可用的字体文件，或先探测再选择后备字体。
 
 ### Release 工作流：`.github/workflows/release.yml`
 
@@ -1206,7 +1198,7 @@ release 自动化在以下 tag 推送时触发：
 
 - 安装 TeX Live
 - 安装 `zhmakeindex`
-- 安装 CJK 字体并在 Linux 上执行 `fc-cache -f`
+- 仅为 `xeCJK` 安装额外字体；所有包都将 TeX Live 的 OpenType 和 TrueType 目录加入 fontconfig 并执行 `fc-cache -f`
 - 针对 `xeCJK` 预下载 `support/Unihan.zip`
 - 在目标子目录运行 `l3build ctan`
 - 把 `<module>-ctan.zip` 改名为发布资产 `<module>-v<ver>-<短 SHA>.zip`
@@ -1469,7 +1461,7 @@ tlmgr info --only-installed luatexja | grep -E '^(revision|cat-version):'
 
 2026-12-14 复核：TeX Live 2026，LuaTeX-ja r81233、20261122.0，LaTeX2e 2026-11-01。按 `blob <字节数>\0<原文>` 取 SHA-1，安装的 `luatexja.sty`、`luatexja-core.sty`、`ltj-latex.sty`、`patches/lltjcore.sty` 均与 `2a086ea5…` 一致。`.fls` 中原生加载上述四个文件；ctex 只加载前两个，且 `ctex.sty` 和 `ctex-engine-luatex.def` 来自 `tex/`，反向实验仅后者改为 `negative/`。不要用 `ver@lltjcore.sty` 推断实际加载。若版本标记相同而对象 ID 不同，先单列发行版或搜索路径差异；安装版不能替尚未发行的开发版背书。
 
-`page.tex` 让 30 行 `verbatim` 自然跨页，记录页眉“前A后”两处胶水节点的自然宽度，比较**同一加载路径**内正常页与跨页页眉，不比较不同字体的整页尺寸：
+当前 `scripts/luatexja/page.tex` 在 ctex 路径显式使用 `fontset=yinshui`。下表保留上述复核时的 Fandol 测量值。`page.tex` 让 30 行 `verbatim` 自然跨页，记录页眉“前A后”两处胶水节点的自然宽度，比较**同一加载路径**内正常页与跨页页眉，不比较不同字体的整页尺寸：
 
 | 默认设置 | 原生路径 | ctex（Fandol） |
 | --- | --- | --- |

@@ -179,7 +179,7 @@ pdfTeX 下 ctex 通过 CJK 宏包处理中文字符。UTF-8 编码的多字节�
 
 ### ubuntu 字库仿宋 fallback
 
-`fontset=ubuntu` 的 `zhfs`（仿宋）在 XeTeX/LuaTeX 分支按朱雀仿宋（`lxgw-fonts` 包）→ 饮水朱雀仿宋 → Noto 宋体三级 `\fontspec_font_if_exist:nTF` 运行时探测选用，与 `\setCJKmonofont` 共用同一次探测结果；pdfTeX(DVI)/upTeX 分支无法运行时探测，走静态映射（Noto 宋体）。详见 `llmdoc/memory/decisions/908-ubuntu-fontset-fangsong.md`。
+`fontset=ubuntu` 在 XeTeX／LuaTeX 下用 `\fontspec_font_if_exist:nTF` 探测 `YinshuiZhuqueFang-Regular.ttf`。`zhfs`（仿宋）和 `\setCJKmonofont` 共用结果：优先用饮水朱雀仿宋，缺少时用 `Noto Serif CJK SC`。pdfTeX（DVI）和 upTeX 仍静态映射到 Noto 宋体。`ctex/DEPENDS.txt` 将 `yinshui` 列为必需依赖，不再声明 `lxgw-fonts` 软依赖。历史选型见 `llmdoc/memory/decisions/908-ubuntu-fontset-fangsong.md`。
 
 ## 中文字号系统
 

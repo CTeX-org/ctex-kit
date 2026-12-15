@@ -31,12 +31,7 @@ case "$PKG_DIR" in
   zhnumber)         expected=("zhnumber.pdf") ;;
   xCJK2uni)         expected=("xCJK2uni.pdf") ;;
   xpinyin)          expected=("xpinyin.pdf") ;;
-  # zhmetrics/build.lua typesetfiles 里有 zhmCJK.dtx + zhmCJK-test.tex.
-  # test.tex 硬编码 simsun.ttc/simhei.ttf 文件名 (走 kpse 查文件, 不是 friendly
-  # name, fontconfig alias 救不了), CI 无这两个字体, dvipdfmx 中止. 我们只
-  # 校验主文档 zhmCJK.pdf 存在 — test.tex 本身是包内部字体安装 demo, 与
-  # "文档可编译性"这个 CI 目标无关.
-  zhmetrics)        expected=("zhmCJK.pdf") ;;
+  zhmetrics)        expected=("zhmCJK.pdf" "zhmCJK-test.pdf") ;;
   zhmetrics-uptex)  expected=() ;;  # typesetfiles = {} — 空即通过.
   zhlineskip)       expected=("zhlineskip.pdf") ;;
   *)

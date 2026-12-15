@@ -1,6 +1,6 @@
 # 决策：`fontset=ubuntu` 补齐仿宋，采用三级运行时 fallback 且不做基线 hack
 
-> 下文记录 #908 当时的选型和测量。自 ctex 2.6.7 起，`ubuntu` 的第二候选改为饮水朱雀仿宋，`ctex` 强制依赖 `yinshui` 而非 `fandol`。现行规则见 `llmdoc/architecture/ctex-architecture.md` 的「字体集系统」。
+> 下文记录 #908 当时的选型和测量。自 ctex 2.6.7 起，`ubuntu` 在 XeTeX／LuaTeX 下先选饮水朱雀仿宋，缺少时改用 `Noto Serif CJK SC`。`ctex` 的必需依赖由 `fandol` 改为 `yinshui`，不再声明 `lxgw-fonts` 软依赖。现行规则见 `llmdoc/architecture/ctex-architecture.md` 的「字体集系统」。
 
 ## 背景
 

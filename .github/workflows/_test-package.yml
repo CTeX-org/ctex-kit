@@ -83,19 +83,16 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            font-dir: /usr/share/fonts/truetype
             shell: bash
             tl-pkgs: ""
             tl-bin-platform: x86_64-linux
             tlmgr-exe: tlmgr
           - os: macos-latest
-            font-dir: /Library/Fonts
             shell: bash
             tl-pkgs: ""
             tl-bin-platform: universal-darwin
             tlmgr-exe: tlmgr
           - os: windows-latest
-            font-dir: /c/Windows/Fonts
             shell: C:\msys64\usr\bin\bash.exe -e {0}
             # for `unzip` shipped with texlive
             tl-pkgs: wintools.windows
@@ -216,45 +213,6 @@ jobs:
           echo "::error::tlmgr 报 mirror 不可达, 跑 update 时 silent fallback 用本地老 db. caller 拿到的 TL revision 比 .tlg baseline 旧, 测试一定 fail. 重跑 (rerun --failed) 或换 mirror."
           exit 1
         fi
-
-    - name: Cache CJK fonts
-      id: font-cache
-      uses: actions/cache@v6
-      with:
-        path: ${{ github.workspace }}/.font-cache
-        # font-urls.txt 列了所有字体 URL, 它变才让 cache key 变. 用 yml hash
-        # 会被 caller / matrix 这类无关改动连带掀翻 cache, 害每 PR 重 download
-        # 5 caller × 3 OS × ~170MB.
-        key: ctex-kit-fonts-${{ runner.os }}-${{ hashFiles('.github/font-urls.txt') }}-v1
-
-    - name: Install Noto fonts
-      run: |
-        # 用 workspace 内绝对路径而非 ~/.cache/, 避免 msys2 bash 在 Windows
-        # 上 ~ expansion 与 mkdir/cd 不一致的诡异行为.
-        FONT_CACHE="${{ github.workspace }}/.font-cache"
-        mkdir -p "$FONT_CACHE"
-        if [ ! -f "$FONT_CACHE/.done" ]; then
-          cd "$FONT_CACHE"
-          # 从 .github/font-urls.txt 逐行读 URL (# 注释行 / 空行忽略). 跟
-          # cache key 的 hashFiles 同源, 保证 "URL 改 → cache invalidate +
-          # 实际重 download" 完全同步.
-          #
-          # Windows checkout 把 LF 转 CRLF, 这里 `tr -d '\r'` 把行尾 CR 干
-          # 掉, 否则 curl 拿到 "URL\r" 报 "Failed to extract a filename".
-          # `|| [ -n "$url" ]` 防 trailing-newline 缺失时 read 丢最后一行.
-          while IFS= read -r url || [ -n "$url" ]; do
-            url="$(printf '%s' "$url" | tr -d '\r')"
-            case "$url" in ''|'#'*) continue ;; esac
-            curl -LO "$url"
-          done < "${{ github.workspace }}/.github/font-urls.txt"
-          for f in *OTC.zip; do unzip -ojd . "$f" "*.ttc"; done
-          # zip 解压完就没用了 (~200MB), 删掉减小 cache 体积
-          rm -f *.zip
-          touch .done
-          cd - >/dev/null
-        fi
-        cp "$FONT_CACHE"/*.ttc "${{ matrix.font-dir }}/"
-        fc-cache -f
 
     # ────────────────────────────────────────────────────────────────────
     # Unihan.zip cache (xpinyin). weekly key 与 _check-doc-package.yml 的

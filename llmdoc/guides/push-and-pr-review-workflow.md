@@ -32,7 +32,7 @@ push 输出会给出下一步指示和相关链接，必须完整阅读。PR 评
 
 PR 审查使用 `pull_request_target`。先核对目标分支使用的调用文件、该次运行引用的上游提交和运行时提交，再查 PR 事件 `base.sha` 对应的可信文件。不要用本地 `git merge-base` 的输出代替事件字段。待审查分支的修改不会直接替换可信安装脚本。
 
-- 安装失败时查看 `Run repository setup script` 和工具检查的日志。缓存恢复和安装是两个步骤，未命中并不表示安装失败。检查可信版本是否包含缓存清单、包清单、字体清单和脚本依赖。
+- 安装失败时查看 `Run repository setup script` 和工具检查的日志。缓存恢复和安装是两个步骤，未命中并不表示安装失败。核对可信版本的 `.github/agentic/caches.json`、`.github/tl_packages` 和 `.github/scripts/agentic/setup-agent-tools.sh`。饮水由 TeX Live 安装；若缺少 `HanaMinB` 或 `Noto Sans Symbols 2`，检查 `.xecjk-font-cache/` 和脚本的下载步骤。
 - 下载超时或服务返回错误时看具体命令及响应；确认是瞬时故障再重跑。严格安装模式下，准备失败不会触发备用模型；修复环境问题后再验证审查能否完成。
 - 若配置或依赖缺失，修正相应来源并确认新运行实际选用的提交。不要仅凭审查检查通过断言新版本已生效。
 
