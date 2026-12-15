@@ -313,7 +313,7 @@ xeCJK 也是 0**——三档齐全才说明是本包修好的，不是「修回�
 
 `gh-assets:issues/1002/` 的四套外部矩阵每套包含 272 个单元；当前实现下 `false-default`、`false-custom`、`true-default`、`true-custom` 均为 272／272。#992 第 28 行的四个旧跳过已经改为实际断言。不过 #992 的公开活表仍只记录已合并实现：PR 合并后必须从合并提交重新运行矩阵，才能把对应红叉改成绿勾。完整决策见 [[../memory/decisions/1002-inline-math-boundary-oracle]]。
 
-`xeCJK/testfiles/command-boundary02.lvt` 提供 15 个 paragraph/node oracle，锁定宽度比较看不见的节点语义：段落模式 box、带源码空格的 transparent、CJK link stream、ulem 外层非装饰 CJKglue、普通显式 elastic glue、词间空格同构 glue、`\null` 与赋值型 `\null`、`\cs` 的西文/CJK 末尾，以及 `\kern0pt` 处理方法。新增三项分别确认：盒子内部末尾大写字母后的源码空格变成 5pt `CJKecglue`；有源码空格时，`\null` 后的恢复链把显式 7pt glue 换成 5pt；没有源码空格时，7pt glue 原样保留。节点测试启用 `\loggingoutput`；FandolFang 等 lazy font family 必须在 `\START` 前预热，否则首次 fontspec Info 会污染规范化日志并在不同平台产生伪 diff。
+`xeCJK/testfiles/command-boundary02.lvt` 的前 15 项测试检查仅靠宽度比较看不出的段落和节点行为：段落模式下的盒子、带源码空格的 transparent、CJK link stream、ulem 外层非装饰 CJKglue、普通显式 elastic glue、词间空格同构 glue、`\null` 与赋值型 `\null`、`\cs` 的西文/CJK 末尾，以及 `\kern0pt` 处理方法。新增三项分别确认：盒子内部末尾大写字母后的源码空格变成 5pt `CJKecglue`；有源码空格时，`\null` 后的恢复链把显式 7pt glue 换成 5pt；没有源码空格时，7pt glue 原样保留。节点测试启用 `\loggingoutput`。测试在 `\START` 前用 `\ttfamily` 排一行中文，提前加载饮水朱雀仿宋，避免首次加载时的 fontspec 消息进入测试日志，造成平台间的额外差异。
 
 同一文件新增 TEST 16–19 固定 post-transparent 的 `\@@_boundary_post_transparent_relocate_glue:` 在候选 glue 为无限阶（fil/fill）时不搬运这条判断条件（#1085）：TEST 16（`\hfill`）与 TEST 17（`\hfil`）直接固定 `\hfill CJK文字 \hfill\null` 类居中写法里节点序须为「marker、glue、盒子」，撤掉修复会红；TEST 19 在 `\begingroup`／`\endgroup` 包住正文时复核同一断言。TEST 18 用 finite 的 `\hskip 30pt` 覆盖判断条件不收紧成 `\@@_skip_if_interword:N` 那种 finite+shrink+等宽词间空格判据这一条边界，但对 #1085 本身无判别力——finite glue 在新旧逻辑下都照常搬运，撤掉修复重跑该测试不在 diff 里，只作正向锚点。四项均未增删测试文件，`command-boundary02.lvt` 仍是同一个文件，标准测试数不变（#1085 时为 123／123）。
 
