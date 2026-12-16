@@ -12892,6 +12892,8 @@ Copyright and Licence
 % 用 stream 包住公式位于正文任一边缘的调用；开头公式在 math-on 前报告，
 % 结尾公式在正文参数实际排完时确认。普通正文仍由 interchar 转换报告实际
 % 首尾类别。
+% \changes{v3.11.1}{2026/12/16}{修复数学上下标中的 \tn{textit} 等字体命令未加外层
+%   花括号时无法编译的问题（\#1117）。}
 %    \begin{macrocode}
 \cs_new_protected:Npn \@@_boundary_register_text_command:N #1
   {
@@ -12907,15 +12909,19 @@ Copyright and Licence
       { @@_boundary_orig_\cs_to_str:N #1 :n } #2
     \cs_gset_protected:Npn #2 ##1
       {
-        \@@_boundary_if_math_edge:nTF {##1}
-          {
-            \@@_boundary_inline_stream_begin:n { auto }
-            \@@_boundary_math_begin:n {##1}
-            \use:c { @@_boundary_orig_\cs_to_str:N #1 :n }
-              { ##1 \@@_boundary_math_end:n {##1} }
-            \@@_boundary_inline_stream_end:n { auto }
-          }
+        \mode_if_math:TF
           { \use:c { @@_boundary_orig_\cs_to_str:N #1 :n } {##1} }
+          {
+            \@@_boundary_if_math_edge:nTF {##1}
+              {
+                \@@_boundary_inline_stream_begin:n { auto }
+                \@@_boundary_math_begin:n {##1}
+                \use:c { @@_boundary_orig_\cs_to_str:N #1 :n }
+                  { ##1 \@@_boundary_math_end:n {##1} }
+                \@@_boundary_inline_stream_end:n { auto }
+              }
+              { \use:c { @@_boundary_orig_\cs_to_str:N #1 :n } {##1} }
+          }
       }
   }
 \clist_map_inline:nn
