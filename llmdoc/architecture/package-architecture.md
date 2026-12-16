@@ -300,7 +300,7 @@ Issue #1139 在 LuaTeX 适配层处理四个包的兼容问题：
 - 构建共享：`*/build.lua` -> `support/build-config.lua`
 - 文档共享：`.dtx` 文档排版 -> `support/ctxdoc.cls` → 本仓库的 `ctex`（`fontset=yinshui`），构建时的搜索路径见 `llmdoc/reference/build-and-test.md`。
 - ctex 测试依赖：`ctex/build.lua` -> `../xeCJK`, `../zhnumber`
-- XeTeX 运行时：`ctex` -> `xeCJK`。`ctex` 关闭 `xeCJK` 的自动字体加载，自行处理 `fontset`。单独使用 `xeCJK` 时，v3.11.0 起默认字体来自 `yinshui`（#1144）。
+- XeTeX 运行时：`ctex` 2.6.8 -> `xeCJK` 3.11.0 或更新版本。`ctex` 关闭 `xeCJK` 的自动字体加载，自行处理 `fontset`。单独使用 `xeCJK` 时，v3.11.0 起默认字体来自 `yinshui`（#1144）。
 - XeTeX 运行时：`xpinyin` -> `xeCJK`（依赖若干具体内部接口，不只是加载关系；清单见下面「xpinyin 依赖的 xeCJK 内部接口」）
 - pdfTeX 运行时：`ctex` -> `CJK` / `zhmCJK` / `xCJK2uni` 一类传统路径
 - upTeX 运行时：`ctex` -> `zhmetrics-uptex` 一类度量支持

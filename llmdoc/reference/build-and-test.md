@@ -79,7 +79,7 @@
 
 因此很多包级 `*_prehook` / `*_posthook` 逻辑只有结合这个共享文件才能正确理解。见 `support/build-config.lua:275-319`。
 
-`support/ctxdoc.cls` 以 `fontset=yinshui` 加载 `ctex`。对 `typesetsuppfiles` 含 `ctxdoc.cls` 的其他模块，`support/build-config.lua` 将仓库内的 `ctex` 源文件和解包所需的辅助文件复制到当前模块的 `build/doc-ctex/`，用 LuaTeX 解包，失败即返回。排版时将 `texmfdir` 临时指向该目录，结束后恢复原值。并行构建多个包时，每个包只清理自己的依赖目录，不会删除其他手册正在读取的文件。`ctex` 自身不重复解包。
+`support/ctxdoc.cls` 以 `fontset=yinshui` 加载 `ctex`。对 `typesetsuppfiles` 含 `ctxdoc.cls` 的其他模块，`support/build-config.lua` 将仓库内的 `ctex` 源文件和解包所需的辅助文件复制到当前模块的 `build/doc-ctex/`，用 LuaTeX 解包，失败即返回。排版时将 `texmfdir` 临时指向该目录，结束后恢复原值。并行构建多个包时，每个包只清理自己的依赖目录，不会删除其他手册正在读取的文件。`ctex` 自身不重复解包。除 `xeCJK` 自己的手册外，共享构建还会在相同的独立目录中写入 `xeCJK.id` 并解包 `xeCJK.dtx`，避免混用不提供 `LoadYinshui` 的系统版本。`ctex` 手册则通过 `typesetdeps` 使用本仓库的 `xeCJK`。
 
 换字体时，先确认测试仍能区分新旧算法，再更新基线。对每份手册和示例，检查日志中的 `Missing character`，用 `pdffonts` 核对 PDF 实际字体。例如 `jiazhu` 的等宽字族用饮水文楷补足饮水朱雀仿宋缺少的㈠至㈨。见 [换字体后的标点与文档验证](../memory/reflections/1131-yinshui-docs-and-ci.md)。
 
@@ -1048,7 +1048,7 @@ GitHub Actions 工作流当前包含以下主线：
 
 #### CI 字体策略
 
-- **xeCJK 默认字体**：v3.11.0 起，`xeCJK/DEPENDS.txt` 直接声明 `hard yinshui`。`load-yinshui01` 在全局 `Extension=.otf` 下核对六个 `.ttf` 文件并确认旧键已移除。三个自动加载的字体族都要显式设置 `Extension=.ttf`，以免继承西文字体的扩展名。`load-yinshui02` 检查禁用后没有自动声明字体族，`03` 检查只指定无衬线字体时不会补入其他字体。`loading01` 已显式设置主字体，不覆盖默认加载。`ctex` 的回归使用工作树内的 `xeCJK`，还需另用旧版 `xeCJK` 检查 `fontset=none`，见 `llmdoc/memory/reflections/1144-xecjk-font-option-transition.md`。
+- **xeCJK 默认字体**：v3.11.0 起，`xeCJK/DEPENDS.txt` 直接声明 `hard yinshui`。`load-yinshui01` 在全局 `Extension=.otf` 下核对六个 `.ttf` 文件并确认旧键已移除。三个自动加载的字体族都要显式设置 `Extension=.ttf`，以免继承西文字体的扩展名。`load-yinshui02` 检查禁用后没有自动声明字体族，`03` 检查只指定无衬线字体时不会补入其他字体。`loading01` 已显式设置主字体，不覆盖默认加载。`ctex` 的回归使用工作树内的 `xeCJK`。`fontset=none` 时不应自动加载字体；另用旧版 `xeCJK` 验证升级提示，见 `llmdoc/memory/reflections/1144-xecjk-font-option-transition.md`。
 - **测试和手册**：`yinshui` 自 TeX Live r81558（0.150）起提供饮水字体。测试、文档、发布和 Agent 环境均从 `.github/tl_packages` 安装，不再单独下载 Noto CJK 合集，也不显式安装 `fandol` 或 `lxgw-fonts`。`fontscript-luatex01` 只在系统已有 `Noto Serif CJK SC` 时加测它。
 - **额外字体**：`xeCJK` 手册在缺少 `SimSun-ExtB` 时用 `HanaMinB`；符号表使用 `FreeSerif`（`fonts-freefont-ttf`）和 `Noto Sans Symbols 2`。仅 `xeCJK` 的文档与发布任务、Agent 环境另装这些字体。文档和 Agent 任务用 `.xecjk-font-cache/` 缓存下载的两款字体，发布任务直接下载。按字体名查找前要用 `fc-cache -f` 刷新 fontconfig。
 - `xunicode-symbols.tex` 不再使用“整段单字体 if-else”模式，而是采用**逐字符多级字体回退链** `FreeSerif → Noto Sans Symbols 2 → Symbola → Segoe UI Symbol → DejaVu Sans`（#878 / PR #886）：每个 codepoint 通过 `\tex_iffontchar:D \tex_font:D #1` 测试当前字体，未命中则 `\cs_if_exist_use:N` 切下一级候选。CI 端的 `fonts-freefont-ttf` 与下载的 `Noto Sans Symbols 2` 是回退链的**最低保证**而非全部，确保发布产物 PDF 完整；用户机器只要装有链上任意覆盖目标字符的字体即可正常排版。设计细节见 [[architecture/xecjk-architecture]] 中 `xunicode-symbols.tex` 一节与反思 [[878-xunicode-symbols-multilevel-fallback]]。
@@ -1150,7 +1150,7 @@ Issue 用默认 `GITHUB_TOKEN` 创建，因此**不会**自动触发 `agentic-is
 PR 阶段专用校验（#935），补 test.yml 的"文档 dtx→PDF 可编译性"维度。只在 `pull_request` 触发。结构：
 
 - **`on.pull_request.paths` 白名单**：除 9 个包目录外，还含公共依赖与基础设施——`support/**`、`scripts/verify-doc-output.sh`、`check-doc.yml` 与 `_check-doc-package.yml` 本体、`.github/tl_packages`。不在这份清单里的文件改动**不会触发本 workflow**。
-- **`changes` 任务**：各包目录的改动通常只触发本包。公共文件以及 `ctex/*.dtx`、`ctex/build.lua` 列入 `_all`，触发全部九个文档任务，因为使用 `ctxdoc` 的其他包也要加载仓库版 `ctex`。
+- **`changes` 任务**：各包目录的改动通常只触发本包。公共文件以及 `ctex/*.dtx`、`ctex/build.lua` 和 `xeCJK/xeCJK.dtx` 列入 `_all`，触发全部九个文档任务，因为使用 `ctxdoc` 的其他包也要加载仓库版 `ctex` 和 `xeCJK`。
 - **9 个 caller job**：每包一个 `uses: ./.github/workflows/_check-doc-package.yml`，job 级 if 保证未受影响包不启动 runner（仿 test.yml + _test-package.yml 的 caller-per-pkg 结构，避开 matrix.pkg 幽灵 cancelled job）。
 - **`check-doc-result` 汇总**：与 test-result 同构，branch protection 单点盯。
 

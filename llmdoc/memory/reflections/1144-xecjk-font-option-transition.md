@@ -9,7 +9,7 @@ metadata:
 
 ## 交叉版本与更新顺序
 
-`ctex` 和 `xeCJK` 独立发包。`ctex` 2.6.7 固定传入 `LoadFandol=false`，搭配删除该键的 `xeCJK` 会遇到未知选项。应先更新配套的 `ctex`，使其按 `xeCJK` 支持的选项选择 `LoadFandol` 或 `LoadYinshui`，再更新 `xeCJK`。
+`ctex` 2.6.7 固定传入 `LoadFandol=false`，搭配删除该键的 `xeCJK` 会遇到未知选项。`ctex` 2.6.8 改用 `LoadYinshui=false`，搭配旧 `xeCJK` 则提示升级。两边都不保留旧键分支，因此要同步发布，并让用户同时更新这两个包。
 
 ## 验证范围
 

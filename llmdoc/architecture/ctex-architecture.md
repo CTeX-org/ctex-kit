@@ -163,7 +163,7 @@ pdfTeX 下 ctex 通过 CJK 宏包处理中文字符。UTF-8 编码的多字节�
 - macOS → `mac`（分发器，非独立字体集）
 - 其他平台 → `yinshui`（自 2.6.7 起）
 
-XeTeX 下由 `ctex` 选择字库。`ctex` 检查 `xeCJK` 是否提供 `LoadYinshui`，有则设置 `LoadYinshui=false`，否则设置 `LoadFandol=false`，关闭默认字体加载，无需升级 `xeCJK`（#1144）。
+`ctex` 2.6.8 在 XeTeX 下要求 `xeCJK` 3.11.0 或更新版本。加载后检查 `LoadYinshui` 是否存在；若没有则提示升级并停止编译。`ctex` 设置 `LoadYinshui=false`，自行按 `fontset` 选择字库（#1144）。
 
 `fontset=yinshui` 使用 `yinshui` 字体包中的六个 TrueType 文件。XeTeX、LuaTeX 和 upTeX 分别为宋体、黑体指定粗体，楷体和仿宋只指定常规体。pdfTeX 默认使用 `ctex-zhmap-yinshui.tex`，按输出格式选择 `\pdfmapline` 或 dvipdfmx 映射；`zhmetrics` 的正文粗体仍映射到黑体。`zhmap=zhmCJK` 单独定义字族，`zhmap=false` 不支持此字库。`ctexpunct.spa` 里的六组标点边距由 XeTeX 测得。`fontset=fandol` 仍可显式指定，需要另行安装字体，仍不支持 pdfLaTeX。
 

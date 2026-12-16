@@ -18,7 +18,7 @@
 
 ## reference
 
-- #1131：`llmdoc/reference/build-and-test.md` 说明 `ctxdoc` 如何加载本仓库的 `ctex`、`zhmetrics` 如何生成局部映射并校验两份 PDF，以及测试、文档、发布和 Agent 环境的字体来源。
+- #1131：`llmdoc/reference/build-and-test.md` 说明 `ctxdoc` 如何加载本仓库的 `ctex` 和 `xeCJK`、`zhmetrics` 如何生成局部映射并校验两份 PDF，以及测试、文档、发布和 Agent 环境的字体来源。
 - #1140：`llmdoc/reference/build-and-test.md` 的「LuaTeX-ja 上游审查与分页复核」说明独立只读监测、离线样本、清单复算与审查表更新，以及分离加载、真实分页和 #556 反向实验。
 - #1119 排查入口：`llmdoc/reference/build-and-test.md` 的「文本下划线不再进入数学模式（#1119）」记录 LaTeX2e 2026-11-01 的 `\underline` 变更、两项 XeTeX 基线更新与旧实现对照实验；环境指纹表不再仅凭 `\mathon`／`\mathoff` 判断本地过旧，本地同步一节补充完整官方安装与账户迁移检查。「加载期失败的完整日志（#1119）」补充小包主测试的 `--show-log-on-error`、额外配置的手动诊断及整目录对照条件。
 
@@ -180,7 +180,7 @@
 - `llmdoc/memory/reflections/1108-1110-stream-paragraph-capture.md` — 反思：#1108／#1110 stream 正文跨段落时 capture 过期；`4d69aca2` 只处理第一段，`2ad70732` 改为依次跟随每一段并用 `\everyvbox` 隔离盒子，`b3b48f76` 修正逐段 `\aftergroup`＋全局栈在 `spacing` 等分组环境里的平方级回退（5000 段 0.77s→10.8s→0.84s）；被否决的“段落结束即重置全部 capture”使 `listings-color01` 失败 14 项；教训是跨段落状态至少测两段、三段，分组结束才释放的登记次数要与分组深度成正比，并用插桩计数固定。
 - `llmdoc/memory/reflections/1092-siunitx-range-auto-stream.md` — 反思：#1092 修复 siunitx 区间、列表等命令左侧紧接汉字时缺 `\CJKecglue`；第一版 `20b342c1` 把 17 个命令注册为固定 Default 首尾，被审查推翻（输出以汉字开头或结尾时汉字一侧多补间距，相对 master 回退），第二版 `f05ab3c7` 改为 `auto` stream 并包装 `\siunitx_print_math:n`；教训是按上游命令清单而不是 issue 定范围、固定首尾前先列出能改变首尾字符的选项、按用例逐项比较回退集合、汉字单位直接进数学模式会缺字使用例无效。
 - `llmdoc/memory/reflections/1130-luatex-cjk-script.md` — 反思：#1130 给 LuaLaTeX 下的中文字体默认加 `Script=CJK`（PR #1132）；教训是 llmdoc 要在开 PR 之前更新并随代码一起推送（维护者更正，否则多走一轮 CI 和审查）、`\changes` 正文里的 `=` 只有 `make doc-<pkg>` 才会报错（回归测试和 CHANGELOG 生成都不经过 makeindex）、Fandol 对依赖字体特性的缺陷没有判别力（测试分“字体属性”和“装有目标字体时断言字形”两层）、测量数字要写明基准。
-- `llmdoc/memory/reflections/1144-xecjk-font-option-transition.md` — 反思：独立发包时如何验证调用方与依赖的新旧版本组合，以及如何测试未声明字体时的默认行为。
+- `llmdoc/memory/reflections/1144-xecjk-font-option-transition.md` — 反思：`ctex` 2.6.8 与 `xeCJK` 3.11.0 必须同步发布的原因，以及如何测试未声明字体时的默认行为。
 - `llmdoc/memory/reflections/1131-ctex-yinshui-tests.md` — 反思：#1131 将 ctex 测试字库切换到饮水，核对 `thuthesis` 的字体选项、空日志和 LuaTeX 的脚本标识。
 - `llmdoc/memory/reflections/1131-yinshui-docs-and-ci.md` — 反思：换字体后如何验证标点测试能区分新旧算法、排查缺字、核对实际字体并逐份检查 PDF。
 - `llmdoc/memory/reflections/315-xecjk-color-whatsit.md` — 反思：xeCJK #315 中颜色命令的 `\special` 插入 whatsit 节点后，只靠 `\lastkern` 检测边界标记会失效，必须保留可跨 whatsit 恢复 glue 的状态。
