@@ -1078,10 +1078,15 @@ PR #799 暴露了一个稳定信号：`xeCJK/testfiles/listings-hash01.lvt` 新�
 
 CI 现在的结构（PR #899 后）：
 
-**阶段 0 — `changes` job (paths filter):**
-PR 触发时跑 `dorny/paths-filter@v4`，检测哪些包目录被改，输出 6 个 bool（ctex / xeCJK / xpinyin / zhnumber / CJKpunct / zhlineskip）。push / schedule / workflow_dispatch 触发时 filter 不影响，全跑。同时把 `TL_VERSION`（顶层 env，如 `'2026'`）作 `tl-version` output 透传给 caller（workflow_call inputs 不能直接引用顶层 env）。
+**阶段 0 — 按提交复用完整测试与 `changes` 路径过滤（#1151）：**
 
-依赖反查：ctex 依赖 xeCJK + zhnumber，所以改 xeCJK 或 zhnumber 同样会让 ctex job 跑；xpinyin 的 XeTeX 路线以工作树里的 xeCJK 为运行时依赖（`checkdeps` + `checkinit_hook`），所以改 `xeCJK/**` 也会让 xpinyin job 跑。公共改动（`.github/workflows/test.yml`，`.github/workflows/_test-package.yml`，`scripts/check-parallel.sh`，`support/**`，`Makefile`）让所有 6 个包都跑。
+分支和标签推送按完整 SHA 共用 `test.yml` 的并发组。取得执行资格后，`changes` 在 TeX Live 预热之前调用 `scripts/ci_status.py push`，排除自己，检查同一提交是否已经通过完整回归。命中时把原始运行链接写入摘要，不设置包开关，跳过预热和测试矩阵。只推送标签且没有可用记录时仍会执行全量测试。不同 SHA 不会互相取消，避免新提交取消仍有标签等待的测试。
+
+运行来自本仓库的 `push`、`schedule` 或 `workflow_dispatch`，且 `changes`、`test-result`、三平台预热和七组调用在每个平台上的实际 `Test <包名>` 步骤全部成功，才能作为依据。PR、部分执行、仅复用和全部跳过的记录不算。调整平台、调用名或测试步骤时要同步修改脚本和 `scripts/test_ci_status.py`，在仓库根目录运行 `python3 scripts/test_ci_status.py` 验证。手动触发、定时回归和 Actions 的重新运行不走自动复用。
+
+来自 fork 的 PR 运行 `dorny/paths-filter@v4`，检测哪些包目录被改，输出 6 个 bool（ctex / xeCJK / xpinyin / zhnumber / CJKpunct / zhlineskip）。需要执行的非 PR 回归不按路径筛选。同时把 `TL_VERSION`（顶层 env，如 `'2026'`）作 `tl-version` output 透传给 caller（workflow_call inputs 不能直接引用顶层 env）。
+
+依赖反查：ctex 依赖 xeCJK + zhnumber，所以改 xeCJK 或 zhnumber 同样会让 ctex job 跑；xpinyin 的 XeTeX 路线以工作树里的 xeCJK 为运行时依赖（`checkdeps` + `checkinit_hook`），所以改 `xeCJK/**` 也会让 xpinyin job 跑。公共改动（`.github/workflows/test.yml`，`.github/workflows/_test-package.yml`，`scripts/check-parallel.sh`，`scripts/ci_status.py`，`scripts/test_ci_status.py`，`support/**`，`Makefile`）让所有 6 个包都跑。
 
 #### 新增被多个 workflow 共用的脚本时要一起改触发白名单
 
@@ -1090,7 +1095,7 @@ PR 触发时跑 `dorny/paths-filter@v4`，检测哪些包目录被改，输出 6
 **两个 workflow 的失效机制不同，只查一处不够：**
 
 - `check-doc.yml` 用 `on.pull_request.paths` 白名单。文件不在里面，workflow **根本不会触发**，Actions 页面上看不到这个 run。
-- `test.yml` 用 `paths-ignore`。workflow **会触发**，但各包 job 的 `if` 取自 `changes` job 的 `_all` filter，该 filter 不含这个文件时全部为 false，于是每个包的 job 都被 skip，`test-result` 把 skipped 算作 OK，整体呈现为绿。
+- `test.yml` 用 `paths-ignore`。来自 fork 的 PR 中，workflow **会触发**，但各包 job 的 `if` 取自 `changes` job 的 `_all` filter，该 filter 不含这个文件时全部为 false，于是每个包的 job 都被 skip，`test-result` 把 skipped 算作 OK，整体呈现为绿。
 
 由此得到一条判读约束：**「看 job 有没有启动」不能作为检查生效的证据。** 前一种机制下 run 缺席，后一种机制下 run 在但内容为空，两者都可能被误读成「已经跑过了」。要确认，得看 `changes` job 的 filter 输出，或直接读两个 workflow 里的路径清单。
 
@@ -1118,7 +1123,7 @@ TeX Live 安装顺序统一为 `ctan.math.illinois.edu` → `ftp.fau.de/ctan` �
   - 其他（xeCJK / xpinyin / zhnumber / CJKpunct）：主测试使用 `l3build check -q --show-log-on-error`，失败时输出完整原始日志；若传了 `configs`，主测试结束后再逐个串行跑 `l3build check -q -c <cfg>`，额外配置调用未添加该日志选项。两类调用还会传入 `L3BUILD_EXTRA_OPTIONS`：schedule 为 `--show-saves`，其他事件为 `-H`。ctex 的配置则由 `check-parallel.sh` 并行执行。
 
 **阶段 2 — `test-result` job（汇总）：**
-`needs: [warmup-tl, test-ctex, test-ctex-luatex, test-xeCJK, test-xpinyin, test-zhnumber, test-CJKpunct, test-zhlineskip]`，检查每个 caller 结果（success / skipped 都 OK；其他 fail）。把 warmup-tl 也算进去，避免 warmup 失败 → caller 全部 skipped → test-result 误绿。branch protection 只盯这一个 status check 即可。
+`test-result` 直接依赖 `changes`、`warmup-tl` 和七组包测试。选择测试失败时不能把随后全部跳过的任务算成通过。全量运行要求预热和所有包都成功；PR、删除引用和已复用的推送允许按设计跳过。分支保护仍可只检查 `test-result`。
 
 失败时 artifact 上传（`actions/upload-artifact@v7`）：`${{ inputs.pkg }}/build/**/*.diff` 与
 `tmp/parallel-check/**/build/**/*.diff` 两条路径都要传（#1080），artifact name 含 pkg 名 + OS
@@ -1197,7 +1202,7 @@ release 自动化在以下 tag 推送时触发：
 - `zhspacing-v*`
 - `zhlineskip-v*`
 
-工作流按 tag 前缀解析目标包，再依次完成：
+工作流按标签串行，解析目标包并检查现有 Release。已有匹配的完整附件时跳过，状态异常时停止并保留现场。需要新建时依次完成：
 
 - 安装 TeX Live
 - 安装 `zhmakeindex`
@@ -1206,8 +1211,8 @@ release 自动化在以下 tag 推送时触发：
 - 在目标子目录运行 `l3build ctan`
 - 把 `<module>-ctan.zip` 改名为发布资产 `<module>-v<ver>-<短 SHA>.zip`
 - 生成 release notes
-- 在真正创建 release 前等待 `test.yml` 对同一 `head_sha` 成功
-- 删除已存在的同名 release 并重建为 `prerelease`
+- 通过 `scripts/ci_status.py wait` 查找同一提交的任意一次完整回归成功记录
+- 再次核对标签和已有附件，仅在没有同名发布时创建 `prerelease`
 
 等待测试结果这一步的关键点是：构建、asset 准备与 notes 生成可以先完成，只有最后 `Create GitHub Release` 之前才轮询 `actions/workflows/test.yml/runs?head_sha=<sha>`，确认测试 CI 通过。这避免了在 release 任务最前面空等测试，同时保持发布出口受测试结果保护。
 

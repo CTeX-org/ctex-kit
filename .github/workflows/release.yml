@@ -14,6 +14,10 @@ on:
       - 'zhspacing-v*'
       - 'zhlineskip-v*'
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
   actions: read
@@ -23,8 +27,17 @@ env:
   TL_VERSION: '2026'
 
 jobs:
-  release:
+  prepare:
+    if: github.event.deleted != true
     runs-on: ubuntu-latest
+    outputs:
+      exists: ${{ steps.existing.outputs.exists }}
+      pkg: ${{ steps.parse.outputs.pkg }}
+      dir: ${{ steps.parse.outputs.dir }}
+      module: ${{ steps.parse.outputs.module }}
+      dtx: ${{ steps.parse.outputs.dtx }}
+      ver: ${{ steps.parse.outputs.ver }}
+      tag: ${{ steps.parse.outputs.tag }}
 
     steps:
     - uses: actions/checkout@v7
@@ -115,6 +128,23 @@ jobs:
             ;;
         esac
 
+    - name: Check the tag and existing release
+      id: existing
+      env:
+        GH_TOKEN: ${{ github.token }}
+        MODULE: ${{ steps.parse.outputs.module }}
+        VER: ${{ steps.parse.outputs.ver }}
+      run: python3 scripts/ci_status.py release "$MODULE" "$VER"
+
+  release:
+    needs: prepare
+    if: needs.prepare.outputs.exists == 'false'
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
     # ── 版本三方一致性校验 (仅对支持 l3build tag 的包生效) ──────────────
     # git tag / build.lua version / dtx $Id:$ stamp 三者必须一致, 否则拒绝
     # 发版. 防两类事故:
@@ -127,8 +157,8 @@ jobs:
     # build.lua / stamp 均写 base version.
     - name: Verify version consistency (git tag vs build.lua vs stamp)
       run: |
-        DIR="${{ steps.parse.outputs.dir }}"
-        VER="${{ steps.parse.outputs.ver }}"
+        DIR="${{ needs.prepare.outputs.dir }}"
+        VER="${{ needs.prepare.outputs.ver }}"
         BASE_VER=$(printf '%s' "${VER}" | sed -E 's/-(rc[0-9]+|pre[0-9]*|alpha[0-9]*|beta[0-9]*)$//')
 
         case "${DIR}" in
@@ -265,7 +295,7 @@ jobs:
             #     出现在 `\date{...}` 里 (说明性用法), 完整形状可以排除它 ——
             #     实测该行不会被匹配.
             LUA_VER=$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"v?([^"]+)".*/\1/p' "${DIR}/build.lua" | head -1)
-            DTX="${{ steps.parse.outputs.dtx }}"
+            DTX="${{ needs.prepare.outputs.dtx }}"
             if [ ! -f "${DIR}/${DTX}" ]; then
               echo "::error::${DIR}/${DTX} 不存在. 若包结构有变, 请同步更新本 case."
               exit 1
@@ -304,7 +334,7 @@ jobs:
 
         fail=0
         if [ "${LUA_VER}" != "${BASE_VER}" ]; then
-          echo "::error::版本不一致: git tag=${BASE_VER} (来自 ${{ steps.parse.outputs.tag }}), 但 ${DIR}/build.lua version=${LUA_VER}"
+          echo "::error::版本不一致: git tag=${BASE_VER} (来自 ${{ needs.prepare.outputs.tag }}), 但 ${DIR}/build.lua version=${LUA_VER}"
           fail=1
         fi
         if [ "$(printf '%s\n' "${STAMP_VERS}" | wc -l)" -ne 1 ]; then
@@ -401,7 +431,7 @@ jobs:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Install xeCJK extra fonts
-      if: steps.parse.outputs.pkg == 'xeCJK'
+      if: needs.prepare.outputs.pkg == 'xeCJK'
       run: |
         sudo apt-get install -y --no-install-recommends fonts-freefont-ttf
         HANAMINB_URL="https://github.com/googlefonts/chinese/raw/gh-pages/fonts/HanaMin/HanaMinB.ttf"
@@ -442,29 +472,29 @@ jobs:
         fi
 
     - name: Download Unihan data (xeCJK)
-      if: steps.parse.outputs.pkg == 'xeCJK'
+      if: needs.prepare.outputs.pkg == 'xeCJK'
       run: curl -fsSL -o support/Unihan.zip "https://www.unicode.org/Public/UNIDATA/Unihan.zip"
 
     - name: Build CTAN zip
-      working-directory: ./${{ steps.parse.outputs.dir }}
+      working-directory: ./${{ needs.prepare.outputs.dir }}
       run: l3build ctan
 
     - name: Prepare release asset
       run: |
-        MODULE="${{ steps.parse.outputs.module }}"
-        VER="${{ steps.parse.outputs.ver }}"
+        MODULE="${{ needs.prepare.outputs.module }}"
+        VER="${{ needs.prepare.outputs.ver }}"
         SHORT_SHA=$(git rev-parse --short HEAD)
         ASSET="${MODULE}-v${VER}-${SHORT_SHA}.zip"
-        mv "${{ steps.parse.outputs.dir }}/${MODULE}-ctan.zip" "${ASSET}"
+        mv "${{ needs.prepare.outputs.dir }}/${MODULE}-ctan.zip" "${ASSET}"
         echo "asset=${ASSET}" >> "$GITHUB_ENV"
 
     - name: Generate release notes
       run: |
-        PKG="${{ steps.parse.outputs.pkg }}"
-        DIR="${{ steps.parse.outputs.dir }}"
-        DTX="${{ steps.parse.outputs.dtx }}"
-        VER="${{ steps.parse.outputs.ver }}"
-        TAG="${{ steps.parse.outputs.tag }}"
+        PKG="${{ needs.prepare.outputs.pkg }}"
+        DIR="${{ needs.prepare.outputs.dir }}"
+        DTX="${{ needs.prepare.outputs.dtx }}"
+        VER="${{ needs.prepare.outputs.ver }}"
+        TAG="${{ needs.prepare.outputs.tag }}"
 
         NOTES_FILE="release-notes.md"
 
@@ -497,50 +527,26 @@ jobs:
         echo "--- Release Notes ---"
         cat "${NOTES_FILE}"
 
-    - name: Wait for test CI to pass
-      run: |
-        SHA="${{ github.sha }}"
-        echo "Waiting for 'ctex-kit test' to pass on ${SHA:0:8}..."
-
-        for i in $(seq 1 120); do
-          RESULT=$(gh api \
-            "repos/${{ github.repository }}/actions/workflows/test.yml/runs?head_sha=${SHA}&per_page=1" \
-            --jq 'if (.workflow_runs | length) == 0 then "none"
-                  else .workflow_runs[0] | "\(.status);\(.conclusion)" end') || RESULT=""
-
-          if [ -z "$RESULT" ] || [ "$RESULT" = "none" ]; then
-            echo "  No test run found yet, retrying... (attempt ${i}/60)"
-            sleep 30
-            continue
-          fi
-
-          STATUS="${RESULT%%;*}"
-          CONCLUSION="${RESULT##*;}"
-
-          if [ "$CONCLUSION" = "success" ]; then
-            echo "Test CI passed!"
-            exit 0
-          elif [ "$STATUS" = "completed" ]; then
-            echo "::error::Test CI finished with: ${CONCLUSION}"
-            exit 1
-          fi
-
-          echo "  Test CI status: ${STATUS}, waiting... (attempt ${i}/120)"
-          sleep 30
-        done
-
-        echo "::error::Timeout after 60 minutes waiting for test CI"
-        exit 1
+    - name: Wait for full regression evidence
       env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GH_TOKEN: ${{ github.token }}
+      run: python3 scripts/ci_status.py wait
+
+    - name: Recheck before publishing
+      id: final
+      env:
+        GH_TOKEN: ${{ github.token }}
+        MODULE: ${{ needs.prepare.outputs.module }}
+        VER: ${{ needs.prepare.outputs.ver }}
+      run: python3 scripts/ci_status.py release "$MODULE" "$VER"
 
     - name: Create GitHub Release
+      if: steps.final.outputs.exists == 'false'
       run: |
-        gh release delete "${{ steps.parse.outputs.tag }}" --yes 2>/dev/null || true
-        gh release create "${{ steps.parse.outputs.tag }}" \
+        gh release create "${{ needs.prepare.outputs.tag }}" \
           "${{ env.asset }}" \
-          --prerelease \
-          --title "${{ steps.parse.outputs.pkg }} v${{ steps.parse.outputs.ver }}" \
+          --verify-tag --prerelease \
+          --title "${{ needs.prepare.outputs.pkg }} v${{ needs.prepare.outputs.ver }}" \
           --notes-file release-notes.md
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
