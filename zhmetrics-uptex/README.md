@@ -3,29 +3,45 @@ zhmetrics-uptex
 
 **2016/04/23 Ver 1.0**
 
-The `zhmetrics-uptex` package contains some Chinese font metrics (JFM, VF, etc) for upTeX engine, together with a simple DVIPDFMx font mapping of Fandol fonts for DVIPDFMx.
+`zhmetrics-uptex` 提供 upTeX 的中文字体度量和 dvipdfmx 映射。饮水和 Fandol 使用相同的 JFM、VF 和 TFM，不需要加载 `ctex`。
 
-The font mapping can be loaded in the TeX source file, or changed in the document to use other fonts.
+使用饮水字体
+------------
 
-Files
------
+在 TeX Live 中安装 `zhmetrics-uptex` 和 `yinshui`，在 upLaTeX 导言区加入：
 
-* `upzh*-{h,v}.tfm` are the JFM files used by upTeX.
-* `upzh*-{h,v}.vf` are the virtual fonts used by the output driver (dvipdfmx).
-* `up*-{h,v}.tfm` are the PS TFM files used by the output driver.
-* `upzhfandolfonts.tex` contains the font mappings of Fandol fonts for DVIPDFMx.
-* `upzhfandolfonts-test.tex` is a small LaTeX test file.
-* `upzhm-{h,v}.pl` are the JPL source files used to produce JFM files.
-* `makemetrics.lua` is the build script.
-
-Build
------
-
-To create the metric files, just run:
-```shell
-texlua makemetrics.lua
+```tex
+\AtBeginDvi{\input{upzhyinshuifonts}}
+\font\song=upzhserif-h at 14pt
 ```
-in the source directory.
+
+正文中用 `{\song 饮水思源。}` 选择字体。横排使用 `-h`，竖排使用 `-v` 并切换到 `\tate`。映射只指定 dvipdfmx 使用的字体，不改变文档默认字体或排版方向。
+
+| 度量文件名前缀 | 饮水字体 |
+| --- | --- |
+| `upzhserif` | 宋体 |
+| `upzhserifb` | 粗宋体 |
+| `upzhserifit` | 文楷 |
+| `upzhsans` | 黑体 |
+| `upzhsansb` | 粗黑体 |
+| `upzhmono` | 朱雀仿宋 |
+
+在示例文件所在目录运行：
+
+```sh
+uplatex upzhyinshuifonts-test.tex
+dvipdfmx upzhyinshuifonts-test.dvi
+```
+
+生成的 PDF 第一页横排，第二页竖排。使用旧版安装测试仓库源码时，请将新映射和示例放在同一目录。已安装 Fandol 的用户仍可使用 `upzhfandolfonts.tex`，两套映射任选其一。
+
+文件与构建
+----------
+
+- `upzh*-{h,v}.tfm` 是 upTeX 使用的中文字体度量（JFM），`upzh*-{h,v}.vf` 是 dvipdfmx 使用的虚拟字体，`up*-{h,v}.tfm` 是虚拟字体对应的底层字体度量。
+- `upzhyinshuifonts.tex` 和 `upzhfandolfonts.tex` 是两套独立映射。相应的 `*-test.tex` 示例可分别编译，只需安装所选字体。
+- 在源码目录中执行 `texlua makemetrics.lua`，即可从 `upzhm-h.pl` 和 `upzhm-v.pl` 生成两套映射共用的度量和虚拟字体。需要 `uppltotf` 和 `makejvf`。
+- `l3build doc` 和 `l3build ctan` 自动生成度量并编译饮水示例，无需安装 Fandol。
 
 Contributing
 ------------
@@ -51,24 +67,27 @@ This work consists of the files
         makemetrics.lua
         upzhm-{h,v}.pl
         upzhfandolfonts.tex
-        upzhfandolfongs-test.tex
+        upzhfandolfonts-test.tex
+        upzhyinshuifonts.tex
+        upzhyinshuifonts-test.tex
         README.md
 and the derived files
+        upzhyinshuifonts-test.pdf
         upzhserif-{h,v}.tfm
         upzhserifit-{h,v}.tfm
         upzhserifb-{h,v}.tfm
         upzhsans-{h,v}.tfm
-        upzhsnasb-{h,v}.tfm
+        upzhsansb-{h,v}.tfm
         upzhmono-{h,v}.tfm
         upzhserif-{h,v}.vf
         upzhserifit-{h,v}.vf
         upzhserifb-{h,v}.vf
         upzhsans-{h,v}.vf
-        upzhsnasb-{h,v}.vf
+        upzhsansb-{h,v}.vf
         upzhmono-{h,v}.vf
         upserif-{h,v}.tfm
         upserifit-{h,v}.tfm
         upserifb-{h,v}.tfm
         upsans-{h,v}.tfm
-        upsnasb-{h,v}.tfm
+        upsansb-{h,v}.tfm
         upmono-{h,v}.tfm

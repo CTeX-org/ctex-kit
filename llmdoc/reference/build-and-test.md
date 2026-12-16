@@ -110,9 +110,9 @@
 
 `xeCJK/build.lua` 则在标准骨架之上增加 TECkit 映射生成逻辑，是“共享框架 + 包级特化”的典型例子。见 `xeCJK/build.lua:1-196`。
 
-`zhmetrics-uptex/build.lua` 已从原先的自定义打包脚本迁移为标准 l3build 结构（旧脚本保留为 `build-legacy.lua`）。它声明 `module = "zhmetrics-uptex"`、`packtdszip = true`、`unpackfiles = {}`（无 `.dtx` 需要解包）、`tdslocations` 显式指定 TDS 安装路径。由于该包没有 `.dtx` 文档源且不使用 `support/build-config.lua`，其构建独立于主干共享框架。
+`zhmetrics-uptex/build.lua` 独立使用 l3build，不加载 `support/build-config.lua`。解包时运行 `texlua makemetrics.lua`，从横竖排的 `.pl` 文件生成度量和虚拟字体。`docinit_hook` 在排版前检查本次解包生成的 24 个 `.tfm` 和 12 个 `.vf`，并复制到排版目录，避免已安装的旧版文件掩盖生成失败。`tdslocations` 指定安装路径，`packtdszip = true` 将 TDS 压缩包加入 CTAN 发行包。旧版打包脚本为 `build-legacy.lua`。
 
-`zhmetrics-uptex` 仍安装 `upzhfandolfonts.tex`。独立的饮水映射是后续议题（#1145），与 `ctex` 自己的 upTeX 字体映射分开。
+`zhmetrics-uptex` 安装 `upzhyinshuifonts.tex` 和 `upzhfandolfonts.tex`，两者共用 JFM、VF 和 TFM。`doc` 和 `ctan` 用 upLaTeX 和 dvipdfmx 编译独立饮水示例，第一页横排、第二页竖排；Fandol 示例仅分发源码。核对字体时可用 `pdffonts` 分页检查六款饮水字体及 `Identity-H`、`Identity-V`，再检查实际页面中的标点方向。
 
 ## 测试框架
 
@@ -1161,7 +1161,7 @@ PR 阶段专用校验（#935），补 test.yml 的"文档 dtx→PDF 可编译性
 
 文档任务与测试预热、发布任务共用按平台、TeX Live 年份、周次和依赖清单哈希区分的缓存。若预热尚未完成或缓存不可用，文档任务也按上述顺序尝试三个镜像。
 
-`scripts/verify-doc-output.sh` 逐份检查 `build/doc/` 中预期的 PDF 是否存在、以 `%PDF` 开头且至少有 1024 字节。清单须与 `typesetfiles` 同步：`zhmetrics` 检查 `zhmCJK.pdf` 和 `zhmCJK-test.pdf`，`xeCJK` 检查 `xeCJK.pdf` 和 `xunicode-symbols.pdf`。`zhmetrics-uptex` 的 `typesetfiles` 为空，不要求 PDF。
+`scripts/verify-doc-output.sh` 逐份检查 `build/doc/` 中预期的 PDF 是否存在、以 `%PDF` 开头且至少有 1024 字节。清单须与 `typesetfiles` 同步：`zhmetrics` 检查 `zhmCJK.pdf` 和 `zhmCJK-test.pdf`，`xeCJK` 检查 `xeCJK.pdf` 和 `xunicode-symbols.pdf`。`zhmetrics-uptex` 检查 `upzhyinshuifonts-test.pdf`。
 
 **这三条判据都是容器级的，对「编译成功但正文被污染」完全没有判别力**（`scripts/verify-doc-output.sh:69-88`）。#1054 的实证：l3backend 版本错配下 `l3build doc` exit 0、PDF 页数与体积都正常，三条判据全过，只有版面上散落 `0gray 0` 一类泄漏文本。这是已登记的技术债，见 `memory/doc-gaps.md` 的「`verify-doc-output.sh` 缺内容级哨兵」。
 
