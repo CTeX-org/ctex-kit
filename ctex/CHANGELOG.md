@@ -1,3 +1,7 @@
+## [ctex-v2.6.8](https://github.com/CTeX-org/ctex-kit/releases/tag/ctex-v2.6.8)
+
+- 适配 `xeCJK` v3.11.0 的 `LoadYinshui` 选项，仍由 `ctex` 统一选择中文字体（#1144）。
+
 ## [ctex-v2.6.7](https://github.com/CTeX-org/ctex-kit/releases/tag/ctex-v2.6.7)
 
 - 修复 LuaLaTeX 下与 `breqn`、LuaMML、`fancyvrb` 和 `lua-unicode-math` 的兼容问题（#1139）。
