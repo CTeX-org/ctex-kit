@@ -1,3 +1,7 @@
+## [xeCJK-v3.11.1](https://github.com/CTeX-org/ctex-kit/releases/tag/xeCJK-v3.11.1)
+
+- 全角左标点前保留 `\raise` 和 `\lower` 指定的盒子位移（#1148）。
+
 ## [xeCJK-v3.11.0](https://github.com/CTeX-org/ctex-kit/releases/tag/xeCJK-v3.11.0)
 
 - 在用户手册说明已知缺陷：西文字符之后强制断行或结束段落时，行尾不再有 `microtype` 的字符突出，并给出 `\linebreak` 前加空格的绕过办法（#1104）。

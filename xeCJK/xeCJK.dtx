@@ -6448,7 +6448,7 @@ Copyright and Licence
           }
       }
       {
-        \box_use_drop:c
+        \exp_args:Nc \@@_boundary_put_transparent_box:N
           {
             g_@@_boundary_capture_\int_use:N
             \g_@@_boundary_capture_depth_int _box
@@ -6456,6 +6456,16 @@ Copyright and Licence
       }
     \@@_boundary_transparent_box_hook:
     \@@_boundary_replay_before:
+  }
+\cs_new_protected:Npn \@@_boundary_put_transparent_box:N #1
+  {
+    \@@_if_last_none:TF
+      {
+        \dim_compare:nNnTF { \box_wd:N #1 } = \c_zero_dim
+          { \box_use_drop:N #1 \@@_mark_leading_box: }
+          { \box_use_drop:N #1 }
+      }
+      { \box_use_drop:N #1 }
   }
 \cs_new_eq:NN \@@_boundary_transparent_box_begin_hook: \prg_do_nothing:
 \cs_new_eq:NN \@@_boundary_transparent_box_hook: \prg_do_nothing:
@@ -8210,42 +8220,37 @@ Copyright and Licence
 % \begin{macro}{\@@_bound_type_1_glue:Nn}
 % \changes{v3.8.5}{2020/06/26}{增加盒子高度判断。}
 % \changes{v3.8.9}{2022/05/26}{增加位于段首的支架盒子判断。}
-% $1$ 表示 hlist node，在这里用来判断是否位于段首。基于正常情况下，\TeX 会在段落开头插入宽度为
-% \tn{parindent} 的水平盒子用于缩进。
+% \changes{v3.11.1}{2026/12/16}{全角左标点前保留 \tn{raise} 和 \tn{lower}
+%   指定的盒子位移（\#1148）。}
+% \TeX{} 取出水平盒子时会清除它的垂直位移。因此只在普通段落开始时识别
+% 缩进后的全角左标点，不反向检查已排入的水平盒子。\LaTeX{} 在
+% |para/begin| 后才放入缩进盒子，并执行 \tn{everypar}。只在该寄存器为空时
+% 安排一次检查，避免改变已有代码所读到的下一个记号。若标点藏在命令中，
+% 或缩进后另有原始盒子，则按行中的标点处理。
 %    \begin{macrocode}
-\cs_new_protected:cpn { @@_bound_type_  1 _glue:Nn } #1
+\AddToHook { para/begin }
   {
-    \int_do_while:nNnn \tex_lastnodetype:D = \c_@@_hlist_node
-      { \@@_bound_hbox_auxi: }
-    \@@_if_last_none:TF
+    \box_if_empty:NF \IndentBox
       {
-        \dim_case:nnF { \box_wd:N \l_@@_indent_box }
-          {
-            { \tex_parindent:D } { \@@_bound_hbox_auxii:nn }
-            { \c_zero_dim }      { \use_i:nn }
-          }
-          { \use:nn }
-      }
-      { \use:nn }
-      { \hbox_unpack_drop:N \l_@@_indent_box }
-  }
-\cs_new_protected:Npn \@@_bound_hbox_auxi:
-  {
-    \box_set_to_last:N \l_@@_tmp_box
-    \hbox_set:Nn \l_@@_indent_box
-      {
-        \box_use:N \l_@@_tmp_box
-        \hbox_unpack:N \l_@@_indent_box
+        \exp_args:No \tl_if_empty:nT { \tex_the:D \everypar }
+          { \everypar { \everypar { } \@@_indent_note: } }
       }
   }
-\cs_new_protected:Npn \@@_bound_hbox_auxii:nn
+\cs_new_protected:Npn \@@_indent_note:
   {
-    \dim_compare:nNnTF
-      { \box_ht:N \l_@@_tmp_box } = \c_zero_dim
-      { \use_i:nn }
-      { \use:nn }
+    \@@_if_last_hlist:T
+      { \peek_N_type:TF { \@@_indent_char:N } { } }
   }
-\box_new:N \l_@@_indent_box
+\cs_new_protected:Npn \@@_indent_char:N #1
+  {
+    \token_if_cs:NF #1
+      {
+        \int_compare:nNnT
+          { \tex_XeTeXcharclass:D `#1 } = { \xeCJK_class_num:n { FullLeft } }
+          { \@@_mark_leading_box: }
+      }
+    #1
+  }
 %    \end{macrocode}
 % \end{macro}
 %
@@ -8295,12 +8300,31 @@ Copyright and Licence
 % \begin{macro}{\@@_bound_type_12_glue:Nn}
 % $12$ 表示 kern node，用于判断之前的字符是否是 CJK 类，如果是，则插入 \tn{CJKglue}。
 %    \begin{macrocode}
+\cs_new_protected:Npn \@@_mark_leading_box:
+  {
+    \cs_if_exist:cT { c_@@_leading-box_node_dim }
+      { \xeCJK_make_node:n { leading-box } }
+  }
+\@@_after_preamble:n { \xeCJK_declare_node:n { leading-box } }
+\prg_new_conditional:Npnn \@@_if_leading_box: { TF }
+  {
+    \cs_if_exist:cTF { c_@@_leading-box_node_dim }
+      {
+        \xeCJK_if_last_node:nTF { leading-box }
+          { \prg_return_true: } { \prg_return_false: }
+      }
+      { \prg_return_false: }
+  }
 \cs_new_protected:cpn { @@_bound_type_ 12 _glue:Nn } #1#2
   {
-    \xeCJK_if_last_node:nF { CJK }
-      { \xeCJK_if_last_node:nF { CJK-space } { \use_none:nn } }
-    \xeCJK_remove_node: \CJKglue
-    #2
+    \@@_if_leading_box:TF
+      { \xeCJK_remove_node: }
+      {
+        \xeCJK_if_last_node:nF { CJK }
+          { \xeCJK_if_last_node:nF { CJK-space } { \use_none:nn } }
+        \xeCJK_remove_node: \CJKglue
+        #2
+      }
   }
 %    \end{macrocode}
 % \end{macro}
