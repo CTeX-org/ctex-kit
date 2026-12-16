@@ -7281,7 +7281,34 @@ Copyright and Licence
 \@@_boundary_register_box:nn { mbox } { auto }
 \@@_boundary_register_box:nn { fbox } { auto }
 \@@_boundary_register_makeboxes:
-\@@_boundary_register_post_transparent:n { null }
+%    \end{macrocode}
+% \tn{null} 可以放在 \tn{setbox} 后，选择分支时不能执行赋值。已知
+% 列表为空或只有段首标记时，直接在新排入的空盒子后补标记。若前面已经
+% 是水平盒子，就没有紧邻的边界标记需要恢复，也不能取出前一个盒子。
+%    \begin{macrocode}
+\cs_new_eq:NN \@@_original_null: \null
+\cs_set:Npn \null
+  {
+    \scan_stop:
+    \mode_if_horizontal:TF
+      {
+        \@@_if_last_none:TF
+          { \@@_leading_null: }
+          {
+            \@@_if_leading_box:TF
+              { \@@_leading_null: }
+              {
+                \@@_if_last_hlist:TF
+                  { \@@_original_null: }
+                  { \@@_original_null: \@@_boundary_post_transparent: }
+              }
+          }
+      }
+      { \@@_original_null: }
+  }
+\cs_new:Npn \@@_leading_null:
+  { \@@_original_null: \@@_if_last_hlist:T { \@@_mark_leading_box: } }
+\prop_gput:Nnn \g_@@_boundary_registered_prop { null } { post-transparent }
 \@@_boundary_reserve:n { sbox }
 \@@_boundary_prepare_sbox:
 %    \end{macrocode}
@@ -8240,8 +8267,44 @@ Copyright and Licence
   { \everypar \exp_after:wN { \tex_the:D \everypar \@@_indent_note: } }
 \AddToHook { cmd/@afterheading/after } { \@@_indent_hook: }
 \AddToHook { cmd/@setminipage/after } { \@@_indent_hook: }
+\AddToHook { cmd/@xsect/after }
+  { \if@noskipsec \@@_indent_hook: \fi: \ignorespaces }
 \cs_new_protected:Npn \@@_indent_note:
   { \@@_if_last_hlist:T { \@@_mark_leading_box: } }
+\cs_new_protected:Npn \@@_leading_support:n #1
+  {
+    \mode_if_horizontal:TF
+      { \@@_if_leading_box:TF { \use_i:nn } { \@@_if_last_none:TF } }
+      { \use_ii:nn }
+      { #1 \@@_if_last_hlist:T { \@@_mark_leading_box: } }
+      {#1}
+  }
+\@@_after_preamble:n
+  {
+    \cs_set_eq:NN \@@_finphantom: \finph@nt
+    \cs_set_protected:Npn \finph@nt
+      {
+        \ifh@ \exp_after:wN \use:n \else:
+          \exp_after:wN \@@_leading_support:n
+        \fi:
+        { \@@_finphantom: }
+      }
+    \cs_set_eq:NN \@@_rule:wnn \@rule
+    \cs_set_protected:Npn \@rule [#1]#2#3
+      {
+        \leavevmode
+        \mode_if_horizontal:TF
+          { \@@_if_leading_box:TF { \use_i:nn } { \@@_if_last_none:TF } }
+          { \use_ii:nn }
+          {
+            \hbox_set:Nn \l_@@_tmp_box { \@@_rule:wnn [#1]{#2}{#3} }
+            \dim_compare:nNnTF { \box_wd:N \l_@@_tmp_box } = \c_zero_dim
+              { \hbox_unpack_drop:N \l_@@_tmp_box \@@_mark_leading_box: }
+              { \hbox_unpack_drop:N \l_@@_tmp_box }
+          }
+          { \@@_rule:wnn [#1]{#2}{#3} }
+      }
+  }
 %    \end{macrocode}
 % \end{macro}
 %
