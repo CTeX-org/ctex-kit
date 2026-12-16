@@ -67,22 +67,26 @@ shellescape = os.type == "windows"
 
 git_id_info = { }
 
+local function write_git_id(src, k, dest)
+  local idfile = normalize_path(dest .. "/" .. jobname(k) .. ".id")
+  local file = normalize_path(src .. "/" .. k)
+  local cmdline = shellescape([[git log -1 --pretty=format:"$Id: ]]
+                                  .. k .. [[ %h %ai %an <%ae> $" ]] .. file)
+  local  f = assert(io.popen(cmdline, "r"))
+  local id = f:read("*all")
+  f:close()
+  f = assert(io.open(idfile, "wb"))
+  f:write(id, "\n")
+  f:close()
+  return id
+end
+
 function extract_git_version()
   mkdir(supportdir)
   for _,i in ipairs(gitverfiles) do
     for _,j in ipairs({currentdir,supportdir}) do
       for _,k in ipairs(filelist(j, i)) do
-        local idfile = normalize_path(supportdir .. "/" .. jobname(k) .. ".id")
-        local file = normalize_path(j .. "/" .. k)
-        local cmdline = shellescape([[git log -1 --pretty=format:"$Id: ]]
-                                        .. k .. [[ %h %ai %an <%ae> $" ]] .. file)
-        local  f = assert(io.popen(cmdline, "r"))
-        local id = f:read("*all")
-        f:close()
-        git_id_info[k] = id
-        f = assert(io.open(idfile, "wb"))
-        f:write(id, "\n")
-        f:close()
+        git_id_info[k] = write_git_id(j, k, supportdir)
       end
     end
   end
@@ -284,7 +288,13 @@ local function unpack_doc_ctex(dir)
     err = cp(file, supportdir, dir)
     if err ~= 0 then return err end
   end
-  return run(dir, "luatex -interaction=nonstopmode -halt-on-error ctex.dtx")
+  err = run(dir, "luatex -interaction=nonstopmode -halt-on-error ctex.dtx")
+  if err ~= 0 or module == "xecjk" then return err end
+  -- Other manuals need the matching xeCJK, not the system copy.
+  err = cp("xeCJK.dtx", "../xeCJK", dir)
+  if err ~= 0 then return err end
+  write_git_id("../xeCJK", "xeCJK.dtx", dir)
+  return run(dir, "luatex -interaction=nonstopmode -halt-on-error xeCJK.dtx")
 end
 
 doc_prehook  = doc_prehook  or null_function
