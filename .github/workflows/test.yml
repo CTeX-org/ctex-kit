@@ -55,14 +55,11 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # group 加 event_name 维度: 主仓自家分支 push 与 pull_request 同 head sha
-  # 双触发时, 两个 run 进不同 group 互不 cancel — 否则后触发的 pull_request
-  # run 会 cancel 前面的 push run, GH UI 把 cancelled status 算 fail, PR 显红
-  # (实测 PR #921 / #922 踩坑). 配合 changes job 的 head-guard if (主仓 PR 的
-  # pull_request 全 skip), 副作用降到最低: pull_request run 只跑 changes 出
-  # SKIPPED, 几秒内出 test-result SUCCESS, 不浪费 runner 资源.
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.ref_name != 'master' }}
+  # A queued push must not cancel the run providing evidence for its SHA.
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name }}-${{
+      github.event_name == 'push' && github.sha || github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # TeX Live 版本统一定义. setup-texlive-action 4 处调用都用这个值, 跳过
@@ -73,27 +70,23 @@ env:
 
 jobs:
   # ──────────────────────────────────────────────────────────────────────
-  # 阶段 0: 检测改了哪些包. push / schedule / workflow_dispatch 触发时
-  # 一律跑全包 (回归保险); pull_request 触发时按 path 过滤精确跑.
+  # Only fork PRs select packages by path; a reused push selects none.
   # 依赖反查: ctex 依赖 xeCJK + zhnumber, 所以 xeCJK 或 zhnumber 改了也要
   # 跑 ctex.
   #
-  # if: 主仓自家分支 push 与 pull_request 都会触发 — push 已经跑过完整
-  # CI, pull_request synchronize 再跑一遍是冗余, 而且两者同 concurrency
-  # group, 后者会 cancel 前者, GH UI 留 cancelled status 显红 (实测 PR
-  # #921 踩坑). 这里只让 pull_request 在 fork PR (head 仓库 != 主仓) 上
-  # 生效: fork 的 push 不会触发主仓 workflow, 必须靠 pull_request 才能
-  # 在 fork PR 上跑 CI; 主仓自家分支的 pull_request 直接 skip, 让 push
-  # 路径单独负责.
-  # ──────────────────────────────────────────────────────────────────────
+  # Same-repository PRs already get a full push run. Fork PRs use path filters.
   changes:
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+      github.event.deleted != true && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-latest
     outputs:
-      # 六个 bool, 给下游各 caller job 的 if 用. push / schedule /
-      # workflow_dispatch 触发时全部 true; pull_request 时按 path filter 结果.
+      reuse: ${{ steps.history.outputs.reuse }}
+      # Empty package outputs skip both cache warmup and the test matrices.
       ctex:       ${{ steps.compute.outputs.ctex }}
       xeCJK:      ${{ steps.compute.outputs.xeCJK }}
       xpinyin:    ${{ steps.compute.outputs.xpinyin }}
@@ -111,6 +104,14 @@ jobs:
       tl-cache-week: ${{ steps.compute.outputs.tl-cache-week }}
     steps:
       - uses: actions/checkout@v7
+      - name: Check regression selection rules
+        run: python3 scripts/test_ci_status.py
+      - name: Look for a full regression on this commit
+        id: history
+        if: github.event_name == 'push' && github.run_attempt == 1 && !github.event.deleted
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_status.py push
       - name: Filter paths
         id: filter
         if: github.event_name == 'pull_request'
@@ -122,6 +123,8 @@ jobs:
               - '.github/workflows/test.yml'
               - '.github/workflows/_test-package.yml'
               - 'scripts/check-parallel.sh'
+              - 'scripts/ci_status.py'
+              - 'scripts/test_ci_status.py'
               - 'support/**'
               - 'Makefile'
             ctex:
@@ -151,6 +154,7 @@ jobs:
               - 'zhlineskip/**'
       - name: Compute active packages
         id: compute
+        if: steps.history.outputs.reuse != 'true'
         env:
           IS_PR: ${{ github.event_name == 'pull_request' }}
           FILTER_CTEX:       ${{ steps.filter.outputs.ctex       }}
@@ -465,11 +469,13 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────
   test-result:
     if: ${{ !cancelled() }}
-    needs: [warmup-tl, test-ctex, test-ctex-luatex, test-xeCJK, test-xpinyin, test-zhnumber, test-CJKpunct, test-zhlineskip]
+    needs: [changes, warmup-tl, test-ctex, test-ctex-luatex, test-xeCJK, test-xpinyin, test-zhnumber, test-CJKpunct, test-zhlineskip]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all caller jobs (incl. warmup-tl) succeeded or were skipped
         env:
+          R_CHANGES: ${{ needs.changes.result }}
+          REQUIRE_FULL: ${{ github.event.deleted != true && github.event_name != 'pull_request' && needs.changes.outputs.reuse != 'true' }}
           R_WARMUP:        ${{ needs.warmup-tl.result }}
           R_CTEX:          ${{ needs.test-ctex.result }}
           R_CTEX_LUATEX:   ${{ needs.test-ctex-luatex.result }}
@@ -479,6 +485,10 @@ jobs:
           R_CJKPUNCT:      ${{ needs.test-CJKpunct.result }}
           R_ZHLINESKIP:    ${{ needs.test-zhlineskip.result }}
         run: |
+          if [ "$R_CHANGES" != success ] && [ "$R_CHANGES" != skipped ]; then
+            echo "::error::Test selection failed: $R_CHANGES"
+            exit 1
+          fi
           fail=0
           for nv in \
             "warmup-tl:$R_WARMUP" \
@@ -491,7 +501,7 @@ jobs:
             "zhlineskip:$R_ZHLINESKIP"; do
             name="${nv%%:*}"
             res="${nv#*:}"
-            if [ "$res" = "success" ] || [ "$res" = "skipped" ]; then
+            if [ "$res" = success ] || { [ "$res" = skipped ] && [ "$REQUIRE_FULL" = false ]; }; then
               echo "✓ ${name}: ${res}"
             else
               echo "✗ ${name}: ${res}"

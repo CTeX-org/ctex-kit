@@ -32,7 +32,7 @@ release 流程明确分为两个阶段：
 
 该工作流在 `ubuntu-latest` 上运行，稳定阶段可以分为：
 
-1. `Parse tag`：识别当前 tag 对应的包目录、模块名和版本号。
+1. `prepare`：解析 tag，核对远端 tag 指向和已有 Release。删除 tag 不触发构建，已有合格发布则跳过后续步骤。
 2. `Verify version consistency (git tag vs build.lua vs stamp)`：比对 tag 里的版本号（先去掉 `-rc<N>` 等后缀）、`build.lua` 的 `version` 与源文件里的版本行，三者不一致就拒绝发版。`ctex` 与 `zhlineskip` 的版本行是 `\GetIdInfo $Id: ...$` 一行，其中的版本号都不带 `v`（`zhlineskip/build.lua` 的 `version` 带 `v`，比对时去掉）；`xeCJK`、`xpinyin`、`zhnumber`、`xCJK2uni`、`zhmetrics` 取 `.dtx` 里由 `l3build tag` 回写的版本行；其余包跳过这项校验。
 3. `Install TeX Live`：先恢复与 `test.yml` 共用的每周 TeX Live 缓存（`TL bypass cache (restore)`）；缓存未命中或损坏时，通过 `TeX-Live/setup-texlive-action@v4` 按 `.github/tl_packages` 安装，饮水字体由 `yinshui` 包提供。
 4. `Install zhmakeindex`：从 `Liam0205/zhmakeindex` 的最新 release 下载 Linux 二进制，供文档索引与 CTAN 打包使用。
@@ -42,8 +42,8 @@ release 流程明确分为两个阶段：
 8. `Build CTAN zip`：在目标子目录运行 `l3build ctan`。
 9. `Prepare release asset`：把 `<module>-ctan.zip` 重命名为 `<module>-v<ver>-<短 SHA>.zip`，作为 GitHub Release 附件。
 10. `Generate release notes`：优先从对应 `.dtx` 的 `\changes{v<ver>}{...}{...}` 条目提取发布说明，失败时再回退到 git log。
-11. `Wait for test CI to pass`：在真正发布前轮询 `test.yml` 对应 `head_sha` 的最新 run，确认测试工作流成功。
-12. `Create GitHub Release`：若同名 release 已存在则先删除，再创建新的 prerelease。
+11. `Wait for full regression evidence`：确认同一提交已通过完整回归测试。
+12. `Recheck before publishing`：再次检查 tag 和已有 Release。仅在该 tag 尚无 Release 时，才用 `gh release create --verify-tag --prerelease` 创建公测发布。
 
 ### 打包路径上的污染不触发任何退出码
 
@@ -65,21 +65,17 @@ typeset 出来的 PDF 一起打进 zip，而 **PDF 正文里的污染不触发�
 l3kernel 与 l3backend 的版本错配。上游已把 l3backend 并入 l3kernel（#1074），该措施随之撤除，
 详见 `reference/build-and-test.md`。
 
-## 并行与发布检查模型
+## 并发与回归结果复用
 
-release 工作流把“产物准备”和“发布检查”分成两个层次理解：
+同一个运行编号（`run_id`）可能对应多次尝试（`run_attempt`）。每次尝试都单独核对结论和完整矩阵，不能拼接不同尝试的成功任务；摘要链接到通过检查的那一次。历史查询步骤失败不等于回归失败，后续推送可以补测。同一标签有多条发布记录时，无论草稿排在何处，都停止并交由维护者核实。
 
-- 构建、打包、asset 重命名、release notes 生成这些步骤都只依赖当前 tag 对应源码，可以在 release 任务内部先完成。
-- 只有最后的 `Create GitHub Release` 需要等待 `.github/workflows/test.yml` 针对同一提交 SHA 成功。
 
-这项检查的实现方式是调用 GitHub Actions API：
+`release.yml` 按 tag 串行执行，`test.yml` 的 push 按提交 SHA 串行执行，两者都不取消正在运行的任务。不同 tag 可并行打包，发布前才等待测试。
 
-- 查询路径：`actions/workflows/test.yml/runs?head_sha=<sha>&per_page=1`
-- 轮询状态：最长 120 次，每次间隔 30 秒
-- 成功条件：最新 workflow run 的 `conclusion == success`
-- 失败条件：run 已 `completed` 但结论不是 `success`，或 60 分钟超时
+`scripts/ci_status.py` 分页查询本仓库同一 SHA 的 `test.yml` 记录，只接受 `push`、`schedule` 和 `workflow_dispatch`。任一次完整成功即可：除工作流、`changes` 和 `test-result` 成功外，三个平台的预热任务、各平台七套测试任务及其实际测试步骤都必须成功。PR 和跳过测试的成功记录不能作为依据。
 
-这意味着 release 不会在一开始就阻塞等待测试，而是先把可并行准备的内容做完，只在发布前做最后一道 CI 检查。
+- 首次 push 运行可复用完整成功记录，跳过测试并在摘要中链接原始运行。没有可复用结果时自行测试，不等待排队的 push。手动重跑不复用。
+- 发布时若仍有测试未完成或缺少结果，每 30 秒重查，最多等 60 分钟。若没有完整成功记录和待完成的运行，但有明确失败，两种检查都会失败；应重新运行测试工作流。
 
 ## Release notes 生成约定
 
@@ -100,13 +96,11 @@ release notes 的稳定优先级是：
 - **`all` 模式**（#961 新增）：一次性抽取 dtx 中全部版本的 `\changes`，按语义化版本从新到老分组，每版本前加 `## [pkg-vX.Y.Z](https://github.com/CTeX-org/ctex-kit/releases/tag/pkg-vX.Y.Z)` 小标题——**只有 `all` 模式才输出版本标题**，用于生成完整的 `CHANGELOG.md`（见 `llmdoc/reference/build-and-test.md` 的 `check-changelog.yml` 一节）。包名前缀由多个 `.dtx` basename 的 `os.path.commonprefix` 推断（`ctex` 6 个拆分 dtx → 前缀 `ctex`；`zhmetrics` 目录里实际 dtx 是 `zhmCJK.dtx` → 推断前缀 `zhmCJK`，与目录名/发布 tag 习惯 `zhmetrics-*` 不一致，生成的版本链接是已知死链，见 [[961-changelog-gate-no-write-perm]]）。
 - **`-o <file>` 参数**（#961 新增）：脚本自己以 `encoding="utf-8"` + `newline="\n"` 写文件，不依赖 shell 重定向。生成 `CHANGELOG.md` 必须用 `-o` 而非 `python3 ... > CHANGELOG.md`——Windows PowerShell 5 的 `>` 默认产出 UTF-16LE + CRLF，会让字节级 `git diff` 检查必然失败。不传 `-o` 时行为不变（打印到 stdout），`release.yml` / `release-ctan-upload.yml` 两处既有调用点无需改动。
 
-## 已有 release 的重建语义
+## 保护已有 Release
 
-`Create GitHub Release` 前会先执行：
+构建前和创建前都要确认远端 tag 仍指向触发工作流的提交，并检查该 tag 的所有发布（含草稿）。已有公测或正式发布时，若恰有一个 `.zip` 附件，名称为 `<module>-v<ver>-<提交 SHA 前缀>.zip`（前缀为 7～40 位），已上传且非空，则保留原发布并跳过创建。遇到草稿、附件不完整或不匹配时停止，交由维护者检查。
 
-- `gh release delete <tag> --yes || true`
-
-然后再重新创建同名 release，并始终带 `--prerelease`。因此该自动化的语义不是“若已存在则跳过”，而是“用当前 tag 对应产物和说明重建 prerelease”。
+工作流不会删除或覆盖已有 Release。若确需重建，维护者须自行确认并处理已有发布，再重新运行工作流。
 
 ## 与 CTAN 打包入口的关系
 
