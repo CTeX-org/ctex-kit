@@ -1,3 +1,7 @@
+## [xeCJK-v3.11.1](https://github.com/CTeX-org/ctex-kit/releases/tag/xeCJK-v3.11.1)
+
+- 修正线型装饰未继承外层颜色，以及默认波浪线和斜删除线忽略 `format` 指定颜色的问题（#1127）。
+
 ## [xeCJK-v3.11.0](https://github.com/CTeX-org/ctex-kit/releases/tag/xeCJK-v3.11.0)
 
 - 在用户手册说明已知缺陷：西文字符之后强制断行或结束段落时，行尾不再有 `microtype` 的字符突出，并给出 `\linebreak` 前加空格的绕过办法（#1104）。

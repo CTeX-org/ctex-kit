@@ -1655,11 +1655,14 @@ Copyright and Licence
 %     \tn{xeCJKsetup} \{ underline/format = \tn{color}\{red\} \}
 %     \tn{xeCJKsetup} \{ underwave = \{ format = \tn{color}\{red\}, ... \} \}
 %   \end{syntax}
-%   设置线或点的格式，比如颜色。
+%   设置线或点的格式，比如颜色。未指定颜色时，装饰继承外层颜色。
+%   用 |\CJKunderwave[format=\color{blue}]{前中后}| 可以单独指定波浪线颜色。
 % \end{function}
 %
 % \begin{function}[added=2016-06-03]{textformat}
-%   设置下划线或点的正文的格式。例如：\smallskip
+%   设置下划线或点的正文的格式。\pkg{ulem} 会把正文分成多个片段，在命令内部使用
+%   \tn{textcolor} 时，颜色可能只对第一个片段有效。要让整段正文使用同一种颜色，
+%   请用 |\CJKunderwave[textformat=\color{red}]{前中后}|。例如：\smallskip
 %   \begin{Example}[frame=single,numbers=left,gobble=6]
 %     \CJKunderline[textformat=\color{blue}]{虚室生白，吉祥止止}\\
 %     \CJKunderdot[textformat=\bfseries, format=\color{red}]{虚室生白，吉祥止止}
@@ -17936,6 +17939,8 @@ Copyright and Licence
 %    \end{macrocode}
 % \end{variable}
 %
+% \changes{v3.11.1}{2026/12/16}{修正线型装饰未继承外层颜色，以及默认波浪线和
+%   斜删除线忽略 \opt{format} 指定颜色的问题（\#1127）。}
 % \begin{macro}[int]{\xeCJK_fntef_sbox:n}
 % \changes{v3.10.0}{2026/05/13}{保存并恢复 \cs{g_@@_last_node_tl}，
 %   避免 hbox 内渲染装饰符号时 interchar toks 污染全局节点标记，
@@ -17957,11 +17962,23 @@ Copyright and Licence
 % 使斜删除线的字符进入文本提取结果。普通文档没有 \cs{tag_suspend:n}，因此这里只
 % 在 LaTeX tagging 接口存在时暂停，并在装饰内容结束后立即恢复。
 %    \begin{macrocode}
+\cs_new_eq:NN \@@_fntef_restore_color: \color_ensure_current:
+\cs_new_protected:Npn \@@_fntef_ensure_color:
+  {
+    \cs_if_eq:NNTF \current@color \default@color
+      { \@@_fntef_restore_color: }
+      { \set@color }
+  }
 \cs_new_protected:Npn \xeCJK_fntef_sbox:n #1
   {
     \@@_boundary_capture_suspend:
     \hbox_set:Nn \l_@@_fntef_box
       {
+        % l3draw restores the color again after the format code has run.
+        \cs_if_exist:NT \set@color
+          {
+            \cs_set_eq:NN \color_ensure_current: \@@_fntef_ensure_color:
+          }
         \color_ensure_current:
         \BeginAccSupp { ActualText = { } }
         \cs_if_exist:NT \tag_suspend:n
