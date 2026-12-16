@@ -9,8 +9,7 @@
 #
 # 在 <pkg-dir> 下检查 build/doc/*.pdf. 期望清单硬编码在下方 case 里,
 # 与 release.yml 里 pkg → module 映射对齐, 覆盖 typesetfiles / 特殊
-# typeset 命令 (zhmetrics 双 typeset, xeCJK 双 typeset). typesetfiles
-# 为空的包 (zhmetrics-uptex) 期望零 PDF, 单独处理.
+# typeset 命令（zhmetrics 和 xeCJK 各输出两份 PDF）。
 
 set -euo pipefail
 
@@ -32,7 +31,7 @@ case "$PKG_DIR" in
   xCJK2uni)         expected=("xCJK2uni.pdf") ;;
   xpinyin)          expected=("xpinyin.pdf") ;;
   zhmetrics)        expected=("zhmCJK.pdf" "zhmCJK-test.pdf") ;;
-  zhmetrics-uptex)  expected=() ;;  # typesetfiles = {} — 空即通过.
+  zhmetrics-uptex)  expected=("upzhyinshuifonts-test.pdf") ;;
   zhlineskip)       expected=("zhlineskip.pdf") ;;
   *)
     echo "::error::Unknown package: $PKG_DIR"
@@ -41,13 +40,6 @@ case "$PKG_DIR" in
 esac
 
 echo "Verifying PDF outputs for pkg=$PKG_DIR (expected: ${expected[*]:-<none>})"
-
-# 特例: 无 typesetfiles → 只要 l3build doc 已经 exit 0 就通过 (调用方
-# 已保证), 这里不需要 doc dir 存在.
-if [ "${#expected[@]}" -eq 0 ]; then
-  echo "  ✓ no typesetfiles configured; skip"
-  exit 0
-fi
 
 if [ ! -d "$DOC_DIR" ]; then
   echo "::error::$DOC_DIR does not exist. l3build doc may have skipped typesetting entirely."
