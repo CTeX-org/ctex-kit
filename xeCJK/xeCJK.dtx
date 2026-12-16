@@ -6459,9 +6459,10 @@ Copyright and Licence
   }
 \cs_new_protected:Npn \@@_boundary_put_transparent_box:N #1
   {
-    \@@_if_last_none:TF
+    \dim_compare:nNnTF { \box_wd:N #1 } = \c_zero_dim
       {
-        \dim_compare:nNnTF { \box_wd:N #1 } = \c_zero_dim
+        \@@_if_leading_box:TF { \xeCJK_remove_node: \use_i:nn }
+          { \@@_if_last_none:TF { \use_i:nn } { \use_ii:nn } }
           { \box_use_drop:N #1 \@@_mark_leading_box: }
           { \box_use_drop:N #1 }
       }
@@ -8222,10 +8223,10 @@ Copyright and Licence
 % \changes{v3.8.9}{2022/05/26}{增加位于段首的支架盒子判断。}
 % \changes{v3.11.1}{2026/12/16}{全角左标点前保留 \tn{raise} 和 \tn{lower}
 %   指定的盒子位移（\#1148）。}
-% 行中水平盒子后使用普通间距，不取出已经排好的盒子。普通段落只在
-% \tn{everypar} 为空时检查缩进后的第一个记号。标题后由内核的
-% \tn{@afterheading} 管理前两段，在它安装的代码末尾做同样的检查。
-% 若标点藏在命令中，或缩进后另有原始盒子，则按行中的标点处理。
+% 不取出已经排好的水平盒子。内核在 |para/begin| 后放入缩进盒子；仅在
+% \tn{everypar} 为空时安排一次标记。标题、浮动体和小页环境的首段则在内核
+% 自己的段首代码执行后判断，避免干扰它去掉缩进盒子的操作。自定义段首代码
+% 可能需要读取接下来的正文，不能一律在它后面追加记号。
 %    \begin{macrocode}
 \AddToHook { para/begin }
   {
@@ -8235,30 +8236,12 @@ Copyright and Licence
           { \everypar { \everypar { } \@@_indent_note: } }
       }
   }
-\AddToHook { cmd/@afterheading/after }
+\cs_new_protected:Npn \@@_indent_hook:
   { \everypar \exp_after:wN { \tex_the:D \everypar \@@_indent_note: } }
+\AddToHook { cmd/@afterheading/after } { \@@_indent_hook: }
+\AddToHook { cmd/@setminipage/after } { \@@_indent_hook: }
 \cs_new_protected:Npn \@@_indent_note:
-  {
-    \@@_if_last_hlist:T
-      { \peek_N_type:TF { \@@_indent_char:N } { } }
-  }
-\cs_new_protected:Npn \@@_indent_char:N #1
-  {
-    \group_begin:
-      \tex_escapechar:D = 92 \scan_stop:
-      \exp_args:Ne \@@_indent_string:n { \token_to_str:N #1 }
-    \group_end:
-    #1
-  }
-\cs_new_protected:Npn \@@_indent_string:n #1
-  {
-    \tl_if_single_token:nT {#1}
-      {
-        \int_compare:nNnT
-          { \tex_XeTeXcharclass:D `#1 } = { \xeCJK_class_num:n { FullLeft } }
-          { \@@_mark_leading_box: }
-      }
-  }
+  { \@@_if_last_hlist:T { \@@_mark_leading_box: } }
 %    \end{macrocode}
 % \end{macro}
 %
