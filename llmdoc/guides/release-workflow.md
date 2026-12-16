@@ -9,6 +9,8 @@ release 流程明确分为两个阶段：
 
 两个工作流共享同一 zip 资产，**不重新打包**——确保公测用户拿到的 zip 与 CTAN 用户拿到的字节级一致。
 
+**同步发布（#1144）**：`ctex` 2.6.8 和 `xeCJK` 3.11.0 需配套发布并提醒 XeTeX 用户同时更新。`ctex` 2.6.7 传入的 `LoadFandol` 在新版 `xeCJK` 中已删除，`ctex` 2.6.8 则要求新版的 `LoadYinshui`。单包版本校验不能证明两个包可以混装。
+
 ## 阶段一：`release.yml` 触发与适用范围
 
 `.github/workflows/release.yml` 在推送以下 tag 时触发：

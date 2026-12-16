@@ -1,3 +1,7 @@
+## [ctex-v2.6.8](https://github.com/CTeX-org/ctex-kit/releases/tag/ctex-v2.6.8)
+
+- XeTeX 下要求 `xeCJK` v3.11.0 或更新版本，通过 `LoadYinshui` 关闭自动字体加载（#1144）。
+
 ## [ctex-v2.6.7](https://github.com/CTeX-org/ctex-kit/releases/tag/ctex-v2.6.7)
 
 - 修复 LuaLaTeX 下与 `breqn`、LuaMML、`fancyvrb` 和 `lua-unicode-math` 的兼容问题（#1139）。
