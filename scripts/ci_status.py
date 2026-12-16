@@ -41,6 +41,28 @@ def full_matrix(jobs):
     return True
 
 
+def attempts(run):
+    # The runs endpoint only exposes the most recent attempt for each run ID.
+    base = f"actions/runs/{run['id']}"
+    latest = run['run_attempt']
+    for number in range(latest, 0, -1):
+        path = f'{base}/attempts/{number}'
+        if number == latest:
+            result = run
+        else:
+            result = json.loads(subprocess.check_output(
+                ['gh', 'api', 'repos/{owner}/{repo}/' + path], timeout=60,
+            ))
+        yield result, path, f"{run['html_url']}/attempts/{number}"
+
+
+def selection_failed(jobs):
+    return any(job['name'] == 'changes' and job['conclusion'] == 'failure'
+               and any(step['name'] == 'Look for a full regression on this commit'
+                       and step['conclusion'] == 'failure' for step in job.get('steps', []))
+               for job in jobs)
+
+
 def history(sha, repo, current=None):
     pending = failed = False
     for run in pages(f'actions/workflows/test.yml/runs?head_sha={sha}&per_page=100',
@@ -48,15 +70,18 @@ def history(sha, repo, current=None):
         if (run['id'] == current or run['head_sha'] != sha or run['event'] not in FULL_EVENTS
                 or (run.get('head_repository') or {}).get('full_name') != repo):
             continue
-        if run['status'] != 'completed':
-            # A queued push cannot rescue a failed run while we hold its slot.
-            if current is None or run['event'] != 'push':
-                pending = True
-        elif run['conclusion'] == 'success':
-            if full_matrix(pages(f"actions/runs/{run['id']}/jobs?per_page=100", 'jobs')):
-                return 'success', run['html_url']
-        elif run['conclusion'] not in ('cancelled', 'skipped', 'neutral'):
-            failed = True
+        for attempt, path, url in attempts(run):
+            if attempt['status'] != 'completed':
+                # Queued pushes cannot run while this push holds the SHA slot.
+                if current is None or run['event'] != 'push':
+                    pending = True
+            elif attempt['conclusion'] == 'success':
+                if full_matrix(pages(f'{path}/jobs?per_page=100', 'jobs')):
+                    return 'success', url
+            elif attempt['conclusion'] not in ('cancelled', 'skipped', 'neutral'):
+                # An outage before warmup is not a failed package regression.
+                if not failed and not selection_failed(pages(f'{path}/jobs?per_page=100', 'jobs')):
+                    failed = True
     if pending:
         return 'pending', None
     return ('failed' if failed else 'missing'), None
@@ -109,9 +134,11 @@ def check_release(module, version):
     if remote != sha:
         sys.exit('::error::Tag no longer points to the triggering commit.')
     # Listing also sees drafts that the published-release-by-tag endpoint omits.
-    for release in pages('releases?per_page=100'):
-        if release['tag_name'] != tag:
-            continue
+    matches = [r for r in pages('releases?per_page=100') if r['tag_name'] == tag]
+    if len(matches) > 1:
+        sys.exit('::error::Conflicting releases for this tag. Inspect them manually.')
+    if matches:
+        release = matches[0]
         assets = [a for a in release['assets'] if a['name'].endswith('.zip')]
         if len(assets) == 1 and not release['draft']:
             asset = assets[0]

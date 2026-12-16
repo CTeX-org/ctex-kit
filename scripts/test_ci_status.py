@@ -16,7 +16,7 @@ REPO = 'example/project'
 
 
 def run(number, result='success', event='push', **fields):
-    return dict(id=number, head_sha=SHA, event=event, head_repository={'full_name': REPO},
+    return dict(id=number, run_attempt=1, head_sha=SHA, event=event, head_repository={'full_name': REPO},
                 status='completed' if result else 'queued', conclusion=result,
                 html_url=f'https://github.com/{REPO}/actions/runs/{number}') | fields
 
@@ -33,20 +33,44 @@ def matrix():
 
 class RegressionTests(unittest.TestCase):
     def history(self, *runs, jobs=None, current=None):
-        with patch.object(ci, 'pages', side_effect=[runs, matrix() if jobs is None else jobs]):
+        with patch.object(ci, 'pages', side_effect=[runs] + [matrix() if jobs is None else jobs] * len(runs)):
             return ci.history(SHA, REPO, current)
 
     def test_reuse_original_across_pages(self):
         responses = [
             [{'workflow_runs': [run(5, None), run(4, 'failure'), run(3, 'cancelled')]},
              {'workflow_runs': [run(2), run(1)]}],
+            [{'jobs': []}],  # Failed run.
             [{'jobs': matrix()[:2]}],  # Reuse-only run.
             [{'jobs': matrix()[:12]}, {'jobs': matrix()[12:]}],
         ]
         with patch.object(subprocess, 'check_output', side_effect=list(map(json.dumps, responses))) as api:
-            self.assertEqual(ci.history(SHA, REPO), ('success', run(1)['html_url']))
+            self.assertEqual(ci.history(SHA, REPO), ('success', run(1)['html_url'] + '/attempts/1'))
             for call in api.call_args_list:
                 self.assertIn('--paginate', call.args[0])
+
+    def test_earlier_complete_attempt_survives_rerun(self):
+        for result in ('failure', 'success', None):
+            latest = run(1, result) | {'run_attempt': 2}
+            replies = [json.dumps([{'workflow_runs': [latest]}])]
+            if result:
+                replies.append(json.dumps([{'jobs': matrix()[:2]}]))
+            replies.extend([json.dumps(run(1)), json.dumps([{'jobs': matrix()}])])
+            with patch.object(subprocess, 'check_output', side_effect=replies) as api:
+                self.assertEqual(ci.history(SHA, REPO), ('success', latest['html_url'] + '/attempts/1'))
+                self.assertIn('/attempts/1/jobs?', api.call_args.args[0][-1])
+
+    def test_attempts_cannot_be_pooled(self):
+        latest = run(1) | {'run_attempt': 2}
+        with patch.object(ci, 'pages', side_effect=[[latest], matrix()[:10], matrix()[10:]]),                 patch.object(subprocess, 'check_output', return_value=json.dumps(run(1))):
+            self.assertEqual(ci.history(SHA, REPO)[0], 'missing')
+
+    def test_selection_outage_does_not_block_next_push(self):
+        failed = dict(name='Look for a full regression on this commit', conclusion='failure')
+        jobs = [dict(name='changes', conclusion='failure', steps=[failed])]
+        self.assertEqual(self.history(run(1, 'failure'), jobs=jobs, current=2)[0], 'missing')
+        failed['name'] = 'Check regression selection rules'
+        self.assertEqual(self.history(run(1, 'failure'), jobs=jobs, current=2)[0], 'failed')
 
     def test_reject_unrelated_and_incomplete_runs(self):
         self.assertEqual(self.history(run(1, event='pull_request'), run(2, head_sha='b' * 40),
@@ -125,6 +149,14 @@ class ReleaseTests(unittest.TestCase):
         asset = dict(name='xecjk-v3.11.0-aaaaaaaa.zip', state='uploaded', size=321)
         self.assertEqual(self.check([asset]), ('exists', 'true'))
         self.assertEqual(self.check([asset], tag='ctex-v2.6.8'), ('exists', 'false'))
+
+    def test_duplicate_draft_in_either_order(self):
+        asset = dict(name='xecjk-v3.11.0-aaaaaaaa.zip', state='uploaded', size=321)
+        published = dict(tag_name='xeCJK-v3.11.0', draft=False, assets=[asset], html_url='example')
+        releases = [published, published | {'draft': True}]
+        for order in (releases, releases[::-1]):
+            with patch.object(subprocess, 'check_output', return_value=SHA),                     patch.object(ci, 'pages', return_value=order), self.assertRaisesRegex(SystemExit, 'Conflicting'):
+                ci.check_release('xecjk', '3.11.0')
 
     def test_inconsistent_releases_require_manual_inspection(self):
         asset = dict(name='xecjk-v3.11.0-aaaaaaaa.zip', state='uploaded', size=321)

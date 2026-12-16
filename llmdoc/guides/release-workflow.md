@@ -67,6 +67,9 @@ l3kernel 与 l3backend 的版本错配。上游已把 l3backend 并入 l3kernel�
 
 ## 并发与回归结果复用
 
+同一个运行编号（`run_id`）可能对应多次尝试（`run_attempt`）。每次尝试都单独核对结论和完整矩阵，不能拼接不同尝试的成功任务；摘要链接到通过检查的那一次。历史查询步骤失败不等于回归失败，后续推送可以补测。同一标签有多条发布记录时，无论草稿排在何处，都停止并交由维护者核实。
+
+
 `release.yml` 按 tag 串行执行，`test.yml` 的 push 按提交 SHA 串行执行，两者都不取消正在运行的任务。不同 tag 可并行打包，发布前才等待测试。
 
 `scripts/ci_status.py` 分页查询本仓库同一 SHA 的 `test.yml` 记录，只接受 `push`、`schedule` 和 `workflow_dispatch`。任一次完整成功即可：除工作流、`changes` 和 `test-result` 成功外，三个平台的预热任务、各平台七套测试任务及其实际测试步骤都必须成功。PR 和跳过测试的成功记录不能作为依据。
