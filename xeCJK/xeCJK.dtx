@@ -8222,11 +8222,10 @@ Copyright and Licence
 % \changes{v3.8.9}{2022/05/26}{增加位于段首的支架盒子判断。}
 % \changes{v3.11.1}{2026/12/16}{全角左标点前保留 \tn{raise} 和 \tn{lower}
 %   指定的盒子位移（\#1148）。}
-% \TeX{} 取出水平盒子时会清除它的垂直位移。因此只在普通段落开始时识别
-% 缩进后的全角左标点，不反向检查已排入的水平盒子。\LaTeX{} 在
-% |para/begin| 后才放入缩进盒子，并执行 \tn{everypar}。只在该寄存器为空时
-% 安排一次检查，避免改变已有代码所读到的下一个记号。若标点藏在命令中，
-% 或缩进后另有原始盒子，则按行中的标点处理。
+% 行中水平盒子后使用普通间距，不取出已经排好的盒子。普通段落只在
+% \tn{everypar} 为空时检查缩进后的第一个记号。标题后由内核的
+% \tn{@afterheading} 管理前两段，在它安装的代码末尾做同样的检查。
+% 若标点藏在命令中，或缩进后另有原始盒子，则按行中的标点处理。
 %    \begin{macrocode}
 \AddToHook { para/begin }
   {
@@ -8236,6 +8235,8 @@ Copyright and Licence
           { \everypar { \everypar { } \@@_indent_note: } }
       }
   }
+\AddToHook { cmd/@afterheading/after }
+  { \everypar \exp_after:wN { \tex_the:D \everypar \@@_indent_note: } }
 \cs_new_protected:Npn \@@_indent_note:
   {
     \@@_if_last_hlist:T
@@ -8243,13 +8244,20 @@ Copyright and Licence
   }
 \cs_new_protected:Npn \@@_indent_char:N #1
   {
-    \token_if_cs:NF #1
+    \group_begin:
+      \tex_escapechar:D = 92 \scan_stop:
+      \exp_args:Ne \@@_indent_string:n { \token_to_str:N #1 }
+    \group_end:
+    #1
+  }
+\cs_new_protected:Npn \@@_indent_string:n #1
+  {
+    \tl_if_single_token:nT {#1}
       {
         \int_compare:nNnT
           { \tex_XeTeXcharclass:D `#1 } = { \xeCJK_class_num:n { FullLeft } }
           { \@@_mark_leading_box: }
       }
-    #1
   }
 %    \end{macrocode}
 % \end{macro}
