@@ -1,0 +1,57 @@
+% Compile once per checkout: xelatex -jobname=base decoration-scope.tex
+% and xelatex -jobname=head decoration-scope.tex. Set TEXINPUTS to the
+% matching unpacked xeCJK directory. Only the column label depends on jobname.
+\documentclass{article}
+\usepackage[paperwidth=240pt,paperheight=440pt,margin=10pt]{geometry}
+\usepackage{xcolor,graphicx,xeCJK,xeCJKfntef}
+\setCJKmainfont{YinshuiSong-Regular.ttf}
+\setCJKsansfont{YinshuiHei-Regular.ttf}[BoldFont=YinshuiHei-Bold.ttf]
+\pagestyle{empty}
+\parindent=0pt
+\definecolor{navy}{HTML}{172D44}
+\definecolor{teal}{HTML}{006B60}
+\definecolor{mist}{HTML}{EAF1F6}
+\definecolor{guide}{HTML}{8EA6B6}
+\definecolor{paper}{HTML}{F4F7FA}
+\newbox\shownbox\newbox\plainbox
+\ExplSyntaxOn
+\NewDocumentCommand\valuept{m}{\fp_eval:n{round(\dim_to_fp:n{#1},2)}}
+\ExplSyntaxOff
+\ifnum\strcmp{\jobname}{base}=0 \def\labeltext{修改前 · master}\colorlet{accent}{navy}
+\else \def\labeltext{修改后 · 本分支}\colorlet{accent}{teal}\fi
+\newcommand\panel[2]{{\fboxsep=0pt\colorbox{#1}{#2}}}
+\newcommand\banner[1]{\par\nointerlineskip\hbox{\panel{accent}{\hbox to 220pt{\vrule height 17pt depth 8pt width 0pt\hskip 7pt\color{white}\sffamily\bfseries\labeltext\hfil #1\hskip 7pt}}}}
+\newcommand\namebar[1]{\par\nointerlineskip\hbox{\panel{mist}{\hbox to 220pt{\vrule height 12pt depth 5pt width 0pt\hskip 7pt\color{navy}\sffamily\small #1\hfil}}}}
+\newcommand\shiftrow[4]{%
+  \setbox\shownbox=\hbox{#3}%
+  \typeout{SHIFT #1: height=\the\ht\shownbox, depth=\the\dp\shownbox}%
+  \namebar{#1\quad #2}%
+  \nointerlineskip\hbox to 220pt{\vrule height 34pt depth 25pt width 0pt\hskip 8pt%
+    \rlap{\color{guide}\rule{100pt}{.35pt}}\hbox to 100pt{\hss\scalebox{2}{\copy\shownbox}\hss}%
+    \hfil\color{accent}\sffamily #4\hskip 10pt}}
+\newcommand\widthrow[4]{%
+  \setbox\shownbox=\hbox{#3}\setbox\plainbox=\hbox{#4}%
+  \typeout{WIDTH #1: shown=\the\wd\shownbox, direct=\the\wd\plainbox}%
+  \namebar{#1\quad #2}%
+  \nointerlineskip\hbox to 220pt{\vrule height 21pt depth 10pt width 0pt\kern 6pt%
+    \panel{paper}{\scalebox{1.85}{\copy\shownbox}}\hfil\sffamily\small 装饰\quad\valuept{\wd\shownbox}\kern 7pt}%
+  \nointerlineskip\hbox to 220pt{\vrule height 19pt depth 10pt width 0pt\kern 6pt%
+    \panel{paper}{\scalebox{1.85}{\copy\plainbox}}\hfil\sffamily\small 直接\quad\valuept{\wd\plainbox}\kern 7pt}}
+\begin{document}
+\color{navy}
+% Keep frame padding at the LaTeX default for the measured examples.
+\banner{高度与深度 / pt}
+\shiftrow{A}{上移 8 pt}{x\uline{\fbox{}\raise8pt\hbox{X}}后}{高度\quad\valuept{\ht\shownbox}}
+\shiftrow{B}{下移 8 pt}{x\uline{\fbox{}\lower8pt\hbox{X}}后}{深度\quad\valuept{\dp\shownbox}}
+\newpage
+\banner{宽度 / pt}
+\widthrow{C}{空框后接横线}{x\uline{\fbox{}\rule{1em}{1pt}}后}{x{\fbox{}\rule{1em}{1pt}}后}
+\widthrow{D}{公式、颜色与三层装饰}{x\uline{$a$\sout{\color{red}\xout{（中}}}x}{x{$a${\color{red}{（中}}}x}
+\widthrow{E}{公式、空盒子与三层装饰}{x\uline{$a$\sout{\mbox{}\xout{（中}}}x}{x{$a${\mbox{}{（中}}}x}
+\widthrow{F}{公式、颜色与四层装饰}{x\uline{$a$\sout{\color{red}\xout{\uwave{（中}}}}x}{x{$a${\color{red}{{（中}}}}x}
+\newpage
+\banner{宽度 / pt}
+\widthrow{G}{定宽填空线}{x\CJKunderline{\makebox[3em]{}}后}{x{\makebox[3em]{}}后}
+\widthrow{H}{两层装饰、公式与颜色}{x\uline{$a$\sout{\color{red}中}}x}{x{$a${\color{red}中}}x}
+\widthrow{I}{两层装饰、公式与空盒子}{x\uline{$a$\sout{\mbox{}（中}}x}{x{$a${\mbox{}（中}}x}
+\end{document}
