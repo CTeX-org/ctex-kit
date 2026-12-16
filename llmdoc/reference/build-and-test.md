@@ -1048,7 +1048,7 @@ GitHub Actions 工作流当前包含以下主线：
 
 #### CI 字体策略
 
-- **xeCJK 默认字体**：v3.11.0 起，`xeCJK/DEPENDS.txt` 直接声明 `hard yinshui`。`load-yinshui01` 核对六个字体文件及旧键已移除，`02` 检查禁用后没有自动声明字体族，`03` 检查只指定无衬线字体时不会补入其他字体。`loading01` 已显式设置主字体，不覆盖默认加载。`ctex` 的回归使用工作树内的 `xeCJK`，还需另用旧版 `xeCJK` 检查 `fontset=none`，见 `llmdoc/memory/reflections/1144-xecjk-font-option-transition.md`。
+- **xeCJK 默认字体**：v3.11.0 起，`xeCJK/DEPENDS.txt` 直接声明 `hard yinshui`。`load-yinshui01` 在全局 `Extension=.otf` 下核对六个 `.ttf` 文件并确认旧键已移除。三个自动加载的字体族都要显式设置 `Extension=.ttf`，以免继承西文字体的扩展名。`load-yinshui02` 检查禁用后没有自动声明字体族，`03` 检查只指定无衬线字体时不会补入其他字体。`loading01` 已显式设置主字体，不覆盖默认加载。`ctex` 的回归使用工作树内的 `xeCJK`，还需另用旧版 `xeCJK` 检查 `fontset=none`，见 `llmdoc/memory/reflections/1144-xecjk-font-option-transition.md`。
 - **测试和手册**：`yinshui` 自 TeX Live r81558（0.150）起提供饮水字体。测试、文档、发布和 Agent 环境均从 `.github/tl_packages` 安装，不再单独下载 Noto CJK 合集，也不显式安装 `fandol` 或 `lxgw-fonts`。`fontscript-luatex01` 只在系统已有 `Noto Serif CJK SC` 时加测它。
 - **额外字体**：`xeCJK` 手册在缺少 `SimSun-ExtB` 时用 `HanaMinB`；符号表使用 `FreeSerif`（`fonts-freefont-ttf`）和 `Noto Sans Symbols 2`。仅 `xeCJK` 的文档与发布任务、Agent 环境另装这些字体。文档和 Agent 任务用 `.xecjk-font-cache/` 缓存下载的两款字体，发布任务直接下载。按字体名查找前要用 `fc-cache -f` 刷新 fontconfig。
 - `xunicode-symbols.tex` 不再使用“整段单字体 if-else”模式，而是采用**逐字符多级字体回退链** `FreeSerif → Noto Sans Symbols 2 → Symbola → Segoe UI Symbol → DejaVu Sans`（#878 / PR #886）：每个 codepoint 通过 `\tex_iffontchar:D \tex_font:D #1` 测试当前字体，未命中则 `\cs_if_exist_use:N` 切下一级候选。CI 端的 `fonts-freefont-ttf` 与下载的 `Noto Sans Symbols 2` 是回退链的**最低保证**而非全部，确保发布产物 PDF 完整；用户机器只要装有链上任意覆盖目标字符的字体即可正常排版。设计细节见 [[architecture/xecjk-architecture]] 中 `xunicode-symbols.tex` 一节与反思 [[878-xunicode-symbols-multilevel-fallback]]。
