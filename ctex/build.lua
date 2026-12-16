@@ -1,5 +1,5 @@
 module              = "ctex"
-version             = "2.6.7"
+version             = "2.6.8"
 
 --[==========================================================================[--
     Configuration: Check, Tag, Pack, Upload     Do NOT Modify if Unnecessary
