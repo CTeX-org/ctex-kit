@@ -29,8 +29,8 @@ TEXMFDBS = {!!$TEXMFLOCAL,!!$TEXMFSYSCONFIG,!!$TEXMFSYSVAR,!!$TEXMFDIST}
 回退**。所以「刚刷过索引」的环境比「索引陈旧」的环境更容易找不到文件——只要新文件是在
 刷索引之后拷进去的。
 
-`_check-doc-package.yml:251` 与当时的 `scripts/sync-l3backend.sh:113-128`（该脚本已于 #1074 撤除，机制本身不变）的组合是一个实例：
-zhmetrics 的 doc job 为了让 kpse 认识自己生成的 `zhmCJK.tfm`／`.map`，在 typeset 之前
+#1054 的故障发生在旧版 `_check-doc-package.yml` 和 `scripts/sync-l3backend.sh` 配合使用时。
+当时 `zhmetrics` 的文档任务为了让 kpse 找到生成的 `zhmCJK.tfm` 和 `zhmCJK.map`，在排版之前
 跑了 `mktexlsr "$TEXMFHOME"`，把索引刷成最新；随后 `sync-l3backend.sh` 往同一棵树拷进
 `l3backend-*.def`，这些文件不在刚刷的索引里，扫盘回退又已被关掉，于是解析回落到
 `texmf-dist` 的旧版本。同批其他 doc job 没刷过索引，靠回退扫盘侥幸成功。**偏偏是刷过
@@ -58,11 +58,18 @@ zhmetrics 的 doc job 为了让 kpse 认识自己生成的 `zhmCJK.tfm`／`.map`
 时两种结论表现完全相同。要验证这类机制，应写最小独立复现直接测机制本身（在 `!!` 树上放
 文件，刷新／不刷新各查一次 `kpsewhich`），而不是在本地跑真实脚本。
 
+## 现在的 zhmetrics 手册构建
+
+上述两个步骤都已撤除。#1074 删除了 `scripts/sync-l3backend.sh`。#1146 将手册和示例所需的
+字体度量文件与映射移到 `zhmetrics/build.lua` 的 `docinit_hook` 中准备。`l3build doc` 和
+`l3build ctan` 排版时都从 `zhmetrics/build/doc/` 读取这些文件，无须写入 `TEXMFHOME` 或刷新 ls-R。
+
+排查时先确认该目录下有 `zhmCJK.tfm`，再检查 `texfonts.map` 是否通过 `include zhmCJK.map`
+引入字体名映射。例如，`zhm35b.tfm` 是指向 `zhmCJK.tfm` 的别名，目录中无须有单独的同名文件。
+生成和校验步骤见 [[build-and-test]] 的「文档编译校验」。
+
 ## 相关
 
-- 具体调用：`.github/workflows/_check-doc-package.yml:251`（zhmetrics 的 tfm/map）。另一个实例是
-  已于 #1074 撤除的 `scripts/sync-l3backend.sh`（往 `TEXMFHOME` 装 l3backend 后刷 ls-R 并核对解析
-  结果）——**它只是历史实例，机制本身不随它消失**。
 - 装进 `TEXMFHOME` 与装进 `localdir` 的取舍，见 `reference/build-and-test.md` 的
   「已撤除：`scripts/sync-l3backend.sh`」与「往 check 环境注入替代版本的上游宏包（localdir）」。
 - 反思 [[../memory/reflections/1054-l3backend-defense-scope-and-kpse-lsr]] 记录了这条

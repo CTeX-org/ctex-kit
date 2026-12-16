@@ -446,7 +446,11 @@ Boundary→Default 与 Boundary→CJK 现在使用相同的检查（#996，PR #1
 
 ## 字体管理
 
-`xeCJK` 3.11.0 用 `LoadYinshui` 取代 `LoadFandol`，不再支持旧键（#1144）。`LoadYinshui` 默认为 `true`，仅在未声明任何 CJK 字体族时自动加载饮水字体。
+`xeCJK` 3.11.0 用 `LoadYinshui` 取代 `LoadFandol`，不再支持旧键（#1144）。`LoadYinshui` 默认为 `true`。导言区结束时，`xeCJK` 检查记录已声明字体族的 `\g_@@_family_font_name_prop`。
+
+- 表为空且启用自动加载时，`\@@_load_yinshui:` 为正文、无衬线和等宽字体分别指定饮水宋体、饮水黑体和饮水朱雀仿宋。宋体和黑体各用自己的粗体，宋体的斜体用饮水文楷。三个字体族都显式设置 `Extension=.ttf`，避免继承西文字体的全局扩展名。
+- 表为空且设置了 `LoadYinshui=false` 时，`xeCJK` 发出 `no-CJKfamily` 警告，保留空表。`ctex` 2.6.8 在 XeTeX 下关闭自动加载，自行按 `fontset` 声明字体族。
+- 表中已有字体族时，`xeCJK` 跳过自动加载。若 `\CJKfamilydefault` 指向未定义的字体族，`\xeCJK_ensure_default_family:` 优先选用已定义的 `\CJKrmdefault`，否则选用表中第一个字体族。例如只调用 `\setCJKsansfont` 时，无衬线字体成为默认字体，其他字体族仍未声明。
 
 ### 分层设计
 

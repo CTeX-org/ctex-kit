@@ -12,6 +12,6 @@
 
 CI 应逐份检查预期的 PDF。`zhmetrics` 只验证一份时会漏掉另一份的转换失败；两份都检查，才能发现 `dvipdfmx` 失败。
 
-## 后续建议
+## 在构建目录检查字体映射
 
-具体字体和测量值留作本次对照。建议在构建与测试参考中补充换字体时的检查步骤：比较新旧算法、查缺字、核对字体、逐份验证 PDF。
+排查 `zhmetrics` 的字体度量文件缺失时，先看 `build/doc/`。生成脚本用 `os.execute` 调用 `pltotf`，没有检查它的返回值。即使 `texlua zhmCJK.lua map` 成功退出，也要确认 `zhmCJK.tfm` 已生成，并检查同目录的 `texfonts.map` 是否包含 `include zhmCJK.map`。在 CI 中预先安装这些文件会掩盖本地构建缺少依赖的问题。
