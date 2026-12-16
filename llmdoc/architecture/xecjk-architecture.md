@@ -446,7 +446,7 @@ Boundary→Default 与 Boundary→CJK 现在使用相同的检查（#996，PR #1
 
 ## 字体管理
 
-手册通过 `ctxdoc` 使用饮水字体，`loading01.lvt` 也显式设置饮水宋体。单独加载 `xeCJK` 时，`LoadFandol` 仍默认为 `true`：未设置 CJK 字体时会尝试加载 Fandol。是否更换默认字体是后续议题（#1144）。
+`xeCJK` 3.11.0 用 `LoadYinshui` 取代 `LoadFandol`，不再支持旧键（#1144）。`LoadYinshui` 默认为 `true`，仅在未声明任何 CJK 字体族时自动加载饮水字体。
 
 ### 分层设计
 

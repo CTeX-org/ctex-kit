@@ -9,6 +9,8 @@ release 流程明确分为两个阶段：
 
 两个工作流共享同一 zip 资产，**不重新打包**——确保公测用户拿到的 zip 与 CTAN 用户拿到的字节级一致。
 
+**发布顺序（#1144）**：先让配套的 `ctex`（变更记在 2.6.8）进入发行版。在此之前不能单独升级到 `xeCJK` 3.11.0，否则 `ctex` 2.6.7 固定传入的 `LoadFandol=false` 会触发未知选项错误。
+
 ## 阶段一：`release.yml` 触发与适用范围
 
 `.github/workflows/release.yml` 在推送以下 tag 时触发：

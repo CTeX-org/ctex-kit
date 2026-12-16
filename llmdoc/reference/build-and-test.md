@@ -221,7 +221,7 @@
 `tabular-cr01` 与 `boundary-bgroup01`、#1043 新增 `halign-amp-boundary01/02/03`、
 #1046 新增 `codedoc-meta-symmetry01`、#1047 新增 `hyperref-anchor-ecglue01`、
 #1057 新增 `fntef-nest-linebreak01`、#1091 新增 `fntef-entry-space01`、
-#1104 新增 `microtype-slot01`、#1110 新增 `hyperref-paragraph01` 与 `hyperref-paragraph02` 后，当前为 127／127 通过。完整接口契约见
+#1104 新增 `microtype-slot01`、#1110 新增 `hyperref-paragraph01` 与 `hyperref-paragraph02`，#1144 新增 `load-yinshui01` 至 `03`，共 130 项。完整接口契约见
 [[../memory/decisions/1010-boundary-register-public-api]]。
 
 ### 注册点的字体上下文与锚点出口的覆盖清单（`codedoc-meta-symmetry01`、`hyperref-anchor-ecglue01`，#1046／#1047）
@@ -825,11 +825,11 @@ xeCJKfntef 的线条问题要区分三件事：leader 原语怎样排列装饰�
 3. `fntef-phase01.lvt` 先生成 XDV；`xeCJK/build.lua` 的 `runtest_tasks` 再调用 `xdvipdfmx -z 0` 生成不压缩内容流的 PDF，随后由 `testfiles/support/fntef-phase-check.lua` 读取标记、裁切边界和图案盒子的实际横坐标。32 行校验固定所有周期盒子处在同一个普通 leaders 网格；普通形式左右各外伸半周期，带 `-` 形式左右各内缩半周期，两种形式命令宽度一致；每个普通命令只有一段连续覆盖；固定和伸缩 `CJKglue` 连续；相邻带 `-` 命令之间恰有一个周期断口；普通显式跳距仍被装饰。Lua 检查将五项 PASS 写回日志，由 `.tlg` 固定结果。
 4. 从手册示例提取精确单页 MWE，保留 Noto Serif CJK SC Regular、TeX Gyre Pagella、约 10.53937pt 正文字号及原示例内容；再用字体、字重、8pt／10.53937pt／15pt 和实际伸缩胶水的补充矩阵检查装饰长度、居中、连接和视觉密度。高分辨率图是这一层的主要证据。
 
-专项验证通过后再运行一次 `l3build doc`，确认修改没有破坏整本文档的集成构建。当前实现的 xeCJK 标准测试为 127／127（#1110 后），文档构建生成 `xeCJK.pdf` 和 `xunicode-symbols.pdf`；#1091 本地审查 R1 后实测分别为 261 页和 51 页。页数随 `\changes` 条目和手册示例增长，属预期漂移，核对时以当次构建为准，不要把某次的页数当成判据。整本文档构建只能证明 PDF 能生成，不能自动判断局部装饰是否连续。
+专项验证通过后再运行一次 `l3build doc`，确认修改没有破坏整本文档的集成构建。文档构建生成 `xeCJK.pdf` 和 `xunicode-symbols.pdf`；#1091 本地审查 R1 后实测分别为 261 页和 51 页。页数随 `\changes` 条目和手册示例增长，属预期漂移，核对时以当次构建为准，不要把某次的页数当成判据。整本文档构建只能证明 PDF 能生成，不能自动判断局部装饰是否连续。
 
 从源码树编译 MWE 时，必须检查日志实际加载的 `xeCJKfntef.sty` 路径，确认它来自当前工作树的生成目录，而不是系统 TeX Live 中的旧版同名文件。输出目录名和运行命令不能替代这项检查。
 
-常见全角 CJK 字体和字重在同字号下通常不改变一 em 字宽及 leaders 几何，主要影响异常是否醒目；字号、非一 em 字宽、标点、特殊盒子和实际伸缩胶水则会改变片段宽度或余数。因此，自动回归不必复制完整字体矩阵，但必须覆盖真实字号、单元比例和实际使用伸缩量的断行；视觉抽样再加入 Serif／Sans、Regular／Black 等少量对照。xeCJK 标准测试当前为 127 项。
+常见全角 CJK 字体和字重在同字号下通常不改变一 em 字宽及 leaders 几何，主要影响异常是否醒目；字号、非一 em 字宽、标点、特殊盒子和实际伸缩胶水则会改变片段宽度或余数。因此，自动回归不必复制完整字体矩阵，但必须覆盖真实字号、单元比例和实际使用伸缩量的断行；视觉抽样再加入 Serif／Sans、Regular／Black 等少量对照。
 
 ### tabular 中的 CJK 与换行命令（`tabular01`，#1038）
 
@@ -1048,6 +1048,7 @@ GitHub Actions 工作流当前包含以下主线：
 
 #### CI 字体策略
 
+- **xeCJK 默认字体**：v3.11.0 起，`xeCJK/DEPENDS.txt` 直接声明 `hard yinshui`。`load-yinshui01` 核对六个字体文件及旧键已移除，`02` 检查禁用后没有自动声明字体族，`03` 检查只指定无衬线字体时不会补入其他字体。`loading01` 已显式设置主字体，不覆盖默认加载。`ctex` 的回归使用工作树内的 `xeCJK`，还需另用旧版 `xeCJK` 检查 `fontset=none`，见 `llmdoc/memory/reflections/1144-xecjk-font-option-transition.md`。
 - **测试和手册**：`yinshui` 自 TeX Live r81558（0.150）起提供饮水字体。测试、文档、发布和 Agent 环境均从 `.github/tl_packages` 安装，不再单独下载 Noto CJK 合集，也不显式安装 `fandol` 或 `lxgw-fonts`。`fontscript-luatex01` 只在系统已有 `Noto Serif CJK SC` 时加测它。
 - **额外字体**：`xeCJK` 手册在缺少 `SimSun-ExtB` 时用 `HanaMinB`；符号表使用 `FreeSerif`（`fonts-freefont-ttf`）和 `Noto Sans Symbols 2`。仅 `xeCJK` 的文档与发布任务、Agent 环境另装这些字体。文档和 Agent 任务用 `.xecjk-font-cache/` 缓存下载的两款字体，发布任务直接下载。按字体名查找前要用 `fc-cache -f` 刷新 fontconfig。
 - `xunicode-symbols.tex` 不再使用“整段单字体 if-else”模式，而是采用**逐字符多级字体回退链** `FreeSerif → Noto Sans Symbols 2 → Symbola → Segoe UI Symbol → DejaVu Sans`（#878 / PR #886）：每个 codepoint 通过 `\tex_iffontchar:D \tex_font:D #1` 测试当前字体，未命中则 `\cs_if_exist_use:N` 切下一级候选。CI 端的 `fonts-freefont-ttf` 与下载的 `Noto Sans Symbols 2` 是回退链的**最低保证**而非全部，确保发布产物 PDF 完整；用户机器只要装有链上任意覆盖目标字符的字体即可正常排版。设计细节见 [[architecture/xecjk-architecture]] 中 `xunicode-symbols.tex` 一节与反思 [[878-xunicode-symbols-multilevel-fallback]]。
@@ -1224,7 +1225,7 @@ release notes 的稳定优先级是：
 - 同一个 issue 在一个版本里通常写一到几条，按用户能理解的类别归并（如“左边界”“右边界”“嵌套与盒子”），每条讲清可见效果并举一个例子即可。逐个写法的覆盖范围、测试矩阵和已知限制放在实现注释、`.lvt` 注释和 `llmdoc/memory/doc-gaps.md`，不写进 `\changes`。
 - 多轮审查（如 `close-local-code-review`）修复问题时，不要每修一处就新增一条 `\changes`；如果修复改变了某条已有条目描述的范围，就改写那一条。收尾时再整体检查一遍：条目是否可以合并，是否混入了只修本 PR 内部回退的内容，措辞是否与相对上一个正式版的实测结果一致。
 
-反例是 xeCJK v3.10.7 的 #1091：PR #1094 的 72 个提交在审查循环中陆续写了 18 条，占全版本条目文字的约四分之三，其中最长一条 440 字，像一份测试矩阵。v3.10.7 正式发布前已合并为 4 条（`ulem` 结束符、左边界、右边界、嵌套与盒子），合并时用 v3.10.6 与 master 实测核对了每条措辞。
+反例是 xeCJK v3.10.7 的 #1091：PR #1094 的 72 个提交在审查循环中陆续写了 18 条，占全版本条目文字的约四分之三，其中最长一条 440 字，像一份测试矩阵。在 v3.10.7-rc4 中已合并为 4 条，随后归入 v3.11.0（`ulem` 结束符、左边界、右边界、嵌套与盒子），合并时用 v3.10.6 与 master 实测核对了每条措辞。
 
 详见 `llmdoc/guides/release-workflow.md`。
 
@@ -1556,7 +1557,7 @@ l3kernel 2026-09-09（上游提交 `03b50f7e`、`17c031ed`）激活了两组早�
 - 旧名只是新名的别名，改名不改变行为。
 - 改之前核对新名的引入日期早于包声明的最低版本，否则在最低版本的环境里新名未定义。
 - 修在 `master` 上：所有分支都受影响，不要只在某个功能分支里顺手改。
-- 要写 `\changes` 并随新版发布。普通编译虽然不报错，但下游宏包若在开启调试检查的测试里加载本仓库的包，会与本仓库 CI 一样失败，而且下游自己修不了；上游将来删除旧名后，普通编译也会报错。#1095 中 xeCJK 记在 v3.10.7，zhnumber 记在 v3.1。
+- 要写 `\changes` 并随新版发布。普通编译虽然不报错，但下游宏包若在开启调试检查的测试里加载本仓库的包，会与本仓库 CI 一样失败，而且下游自己修不了；上游将来删除旧名后，普通编译也会报错。#1095 中 xeCJK 的记录随 v3.10.7 候选版的其他条目归入 v3.11.0，zhnumber 记在 v3.1。
 
 本地复现需要新版 l3kernel 的格式文件，做法见「往 check 环境注入替代版本的上游宏包（localdir）」一节末尾。详见反思 [[1095-l3kernel-activated-deprecations]]。
 
