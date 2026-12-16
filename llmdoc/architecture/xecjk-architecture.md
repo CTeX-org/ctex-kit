@@ -742,7 +742,7 @@ XeTeX 的 interchar 机制工作在 token 层，无法区分字符来自 Unicode
 
 ### xeCJKfntef
 
-**装饰颜色（#1127）**：`color` 和 `xcolor` 的当前颜色由 LaTeX 的 `\set@color` 写入盒子。构造装饰盒子时要让默认波浪线和斜删除线在 `\draw_begin:` 时也使用此时的颜色，不能用绘图开始前的旧颜色覆盖 `format`。正文内部的 `\textcolor` 仍受 `ulem` 片段分组限制；统一设置正文颜色请用 `textformat`。
+**装饰颜色（#1127）**：`color` 和 `xcolor` 的当前颜色由 LaTeX 的 `\set@color` 写入盒子。构造装饰盒子时要让默认波浪线和斜删除线在 `\draw_begin:` 时也使用此时的颜色，不能用绘图开始前的旧颜色覆盖 `format`。`l3color` 的 Separation 等专色必须由原生 `\color_ensure_current:` 恢复，不能把内部颜色名交给 XeTeX 的普通颜色驱动。正文内部的 `\textcolor` 仍受 `ulem` 片段分组限制；统一设置正文颜色请用 `textformat`。
 
 提供 `\CJKunderline`、`\CJKunderdot`、`\CJKsout` 等中文文字效果命令。基于 `ulem` 机制重实现，处理 CJK 字符的下划线位置和连续性。
 
