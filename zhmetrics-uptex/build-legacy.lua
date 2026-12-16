@@ -1,6 +1,6 @@
 #!/usr/bin/env texlua
 
--- zhmetrics-uptex v1.0
+-- zhmetrics-uptex v1.1
 -- Copyright (C) 2016 by Leo Liu <leoliu.pku@gmail.com>
 
 local fonts = {'serif', 'serifit', 'serifb', 'sans', 'sansb', 'mono'}
@@ -71,6 +71,7 @@ function packfiles(zipname, workdir, tfmdir, vfdir, texdir, sourcedir, docdir)
 	copyfile('upzhfandolfonts.tex', texdir .. '/')
 	copyfile('upzhyinshuifonts.tex', texdir .. '/')
 	copyfile('README.md', docdir .. '/')
+	copyfile('CHANGELOG.md', docdir .. '/')
 	copyfile('upzhfandolfonts-test.tex', docdir .. '/')
 	copyfile('upzhyinshuifonts-test.tex', docdir .. '/')
 	copyfile('upzhyinshuifonts-test.pdf', docdir .. '/')

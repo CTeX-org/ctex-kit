@@ -1,4 +1,26 @@
 module = "zhmetrics-uptex"
+version = "1.1"
+
+tagfiles = {"README.md", "makemetrics.lua", "build-legacy.lua"}
+
+function update_tag(file, content, tagname, tagdate)
+  local target = (tagname or version):gsub("^v", "")
+  assert(target:match("^%d+%.%d+[a-z]?$") or target:match("^%d+%.%d+%.%d+[a-z]?$"),
+    "Invalid zhmetrics-uptex version")
+  local result, count
+  if file == "README.md" then
+    result, count = content:gsub("\n%*%*(%d%d%d%d/%d%d/%d%d) Ver ([%d%.]+[a-z]?)%*%*\n",
+      function(date, old)
+        if old ~= target then date = tagdate:gsub("-", "/") end
+        return "\n**" .. date .. " Ver " .. target .. "**\n"
+      end)
+  else
+    result, count = content:gsub("\n%-%- zhmetrics%-uptex v[%d%.]+[a-z]?\n",
+      "\n-- zhmetrics-uptex v" .. target .. "\n")
+  end
+  assert(count == 1, file .. ": expected one version line")
+  return result
+end
 
 packtdszip = true
 
@@ -7,7 +29,7 @@ unpackfiles  = {"makemetrics.lua"}
 sourcefiles  = {"makemetrics.lua", "upzhm-h.pl", "upzhm-v.pl", "upzh*fonts.tex"}
 installfiles = {"upzh*fonts.tex", "*.tfm", "*.vf"}
 textfiles    = { }
-docfiles     = {"README.md", "upzhfandolfonts-test.tex"}
+docfiles     = {"README.md", "CHANGELOG.md", "upzhfandolfonts-test.tex"}
 
 typesetfiles = {"upzhyinshuifonts-test.tex"}
 typesetexe   = "uplatex"
@@ -49,7 +71,24 @@ tdslocations = {
   "source/fonts/zhmetrics-uptex/upzhm-h.pl",
   "source/fonts/zhmetrics-uptex/upzhm-v.pl",
   "doc/fonts/zhmetrics-uptex/README.md",
+  "doc/fonts/zhmetrics-uptex/CHANGELOG.md",
   "doc/fonts/zhmetrics-uptex/upzhfandolfonts-test.tex",
   "doc/fonts/zhmetrics-uptex/upzhyinshuifonts-test.tex",
   "doc/fonts/zhmetrics-uptex/upzhyinshuifonts-test.pdf",
 }
+
+-- Keep ordinary builds independent of the repository's release helpers.
+if options.target == "upload" then
+  dofile("../support/ctan-upload.lua")
+  uploadconfig = ctex_kit_uploadconfig {
+    pkg         = module,
+    version     = version,
+    author      = "Leo Liu",
+    summary     = "Chinese font metrics for upTeX",
+    description = "Chinese font metrics and virtual fonts for upTeX, with dvipdfmx "
+               .. "mappings for horizontal and vertical typesetting using Yinshui or Fandol.",
+    license     = "lppl1.3",
+    topic       = {"font-supp-misc", "font-cjk", "chinese"},
+    ctanPath    = "/fonts/zhmetrics-uptex",
+  }
+end

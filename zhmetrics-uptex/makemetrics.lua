@@ -1,6 +1,6 @@
 #!/usr/bin/env texlua
 
--- zhmetrics-uptex v1.0
+-- zhmetrics-uptex v1.1
 -- Copyright (C) 2016 by Leo Liu <leoliu.pku@gmail.com>
 
 local fonts = {'serif', 'serifit', 'serifb', 'sans', 'sansb', 'mono'}
