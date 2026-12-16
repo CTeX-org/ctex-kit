@@ -8251,16 +8251,26 @@ Copyright and Licence
 % \changes{v3.11.1}{2026/12/16}{全角左标点前保留 \tn{raise} 和 \tn{lower}
 %   指定的盒子位移（\#1148）。}
 % 不取出已经排好的水平盒子。内核在 |para/begin| 后放入缩进盒子；仅在
-% \tn{everypar} 为空时安排一次标记。标题、浮动体和小页环境的首段则在内核
+% \tn{everypar} 为空或含标准段落复位代码时安排一次标记。标题和浮动体则在内核
 % 自己的段首代码执行后判断，避免干扰它去掉缩进盒子的操作。自定义段首代码
 % 可能需要读取接下来的正文，不能一律在它后面追加记号。
 %    \begin{macrocode}
 \AddToHook { para/begin }
   {
     \box_if_empty:NF \IndentBox
+      { \exp_args:No \@@_indent_prepare:n { \tex_the:D \everypar } }
+  }
+\cs_new_protected:Npn \@@_indent_prepare:n #1
+  {
+    \tl_if_empty:nTF {#1}
+      { \everypar { \everypar { } \@@_indent_note: } }
       {
-        \exp_args:No \tl_if_empty:nT { \tex_the:D \everypar }
-          { \everypar { \everypar { } \@@_indent_note: } }
+        % Only extend the standard paragraph reset, never a user scanner.
+        \tl_if_in:nnT {#1} { \clubpenalty \@clubpenalty \everypar }
+          {
+            \tl_if_in:nnF {#1} { \@@_indent_note: }
+              { \everypar { \everypar {#1} #1 \@@_indent_note: } }
+          }
       }
   }
 \cs_new_protected:Npn \@@_indent_hook:
@@ -8287,10 +8297,20 @@ Copyright and Licence
     \cs_set_eq:NN \@@_finphantom: \finph@nt
     \cs_set_protected:Npn \finph@nt
       {
-        \ifh@ \exp_after:wN \use:n \else:
-          \exp_after:wN \@@_leading_support:n
+        \ifh@
+          \dim_compare:nNnTF { \tex_wd:D \z@ } = \c_zero_dim
+            { \@@_leading_support:n { \@@_finphantom: } }
+            { \@@_finphantom: }
+        \else:
+          \@@_leading_support:n { \@@_finphantom: }
         \fi:
-        { \@@_finphantom: }
+      }
+    \cs_set_eq:Nc \@@_use_saved_box:n { usebox ~ }
+    \cs_set_protected:cpn { usebox ~ } #1
+      {
+        \dim_compare:nNnTF { \tex_wd:D #1 } = \c_zero_dim
+          { \@@_leading_support:n { \@@_use_saved_box:n {#1} } }
+          { \@@_use_saved_box:n {#1} }
       }
     \cs_set_eq:NN \@@_rule:wnn \@rule
     \cs_set_protected:Npn \@rule [#1]#2#3
