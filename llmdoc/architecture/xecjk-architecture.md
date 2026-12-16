@@ -674,6 +674,8 @@ v3.6.0（2018/01/23）起、到 v3.10.2 的 #456 修复之前，长标点（`Lon
 
 ### 行内代码语义与 `\xeCJKVerbAddon`（#808）
 
+**代码开头的符号（#1135）**：行内代码在局部分组内让 `Boundary` 到 `NormalSpace` 的转换报告 `default`，再执行原来的空格处理。反斜线、连字符和斜线由此能在第一个字符前恢复左侧间距。公共处理不变。`code-start-1135.lvt` 核对节点次序，避免把间距位置变化误判为等宽。
+
 `\texttt` 只切换字体族，不表达代码语义；同一等宽字体也可能用于允许断行的普通正文。#808 所需的“片段内部取消 CJK–Latin 可见间距并保持半角/全角网格，外部仍有正常正文边界”已由公开命令 `\xeCJKVerbAddon` 提供：它在当前等宽字体度量下校准 CJK 单元、调整 CJK–CJK/CJK–Latin 间距，并禁止作用域内部自动断行。
 
 对可作为普通宏参数读取的短代码，应先切换 `\ttfamily`，再在同一局部分组执行 `\xeCJKVerbAddon`；需要 verbatim 扫描时使用 `\verb`、`\lstinline` 等既有集成。不能把 addon 无条件挂到所有 `\ttfamily`/`\texttt`，否则长篇等宽普通文字会失去断行并产生 overfull。由此不增加“按字体族设置 `CJKecglue`”功能；决策见 [[../memory/decisions/808-inline-code-verb-addon]]。

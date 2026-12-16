@@ -1,3 +1,7 @@
+## [xeCJK-v3.11.1](https://github.com/CTeX-org/ctex-kit/releases/tag/xeCJK-v3.11.1)
+
+- 修正 `\verb` 和 `\lstinline` 的行内代码以反斜线、连字符或斜线开头时，左侧间距移入代码或移到右侧的问题（#1135）。
+
 ## [xeCJK-v3.11.0](https://github.com/CTeX-org/ctex-kit/releases/tag/xeCJK-v3.11.0)
 
 - 在用户手册说明已知缺陷：西文字符之后强制断行或结束段落时，行尾不再有 `microtype` 的字符突出，并给出 `\linebreak` 前加空格的绕过办法（#1104）。
