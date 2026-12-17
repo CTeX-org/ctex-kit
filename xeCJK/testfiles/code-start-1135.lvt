@@ -3,6 +3,9 @@
 \usepackage{xeCJK,listings,xcolor}
 \lstset{basicstyle=\ttfamily}
 \xeCJKsetup{CJKecglue={\hskip 5pt}}
+\newdimen\HiddenReference
+\newbox\HiddenLine
+\newbox\HiddenPara
 \begin{document}
 \newbox\ProbeBox
 \tracingoutput=1
@@ -67,6 +70,33 @@
 \setbox0=\hbox{前\lstinline|.git|后}
 \setbox2=\hbox{前\lstinline{.git}后}
 \TYPE{Break markers compiled}
+\endgroup
+% Hidden comments should not change the width of a line of visible code.
+\begingroup
+\lstset{morecomment=[is]{/*}{*/}}
+\xeCJKsetup{xCJKecglue=false,CJKglue={\hskip 1pt}}
+\tracingoutput=0
+\def\StartLine{\setbox\HiddenPara=\vbox\bgroup\hsize=345pt\noindent}
+\def\EndLine{\par\global\setbox\HiddenLine=\lastbox\egroup
+  \setbox\HiddenLine=\hbox{\unhbox\HiddenLine}}
+\def\CheckHidden#1{%
+  \ifdim\HiddenReference=\wd\HiddenLine\relax
+    \TYPE{#1: same width}%
+  \else\TYPE{FAIL: #1 (\the\HiddenReference, \the\wd\HiddenLine)}\fi}
+\StartLine 前\lstinline|中|后\EndLine
+\HiddenReference=\wd\HiddenLine
+\StartLine 前\lstinline|中/* - */|后\EndLine
+\CheckHidden{hidden suffix}
+\StartLine 前\lstinline{/* - */中}后\EndLine
+\CheckHidden{hidden prefix}
+\StartLine 前后\EndLine
+\HiddenReference=\wd\HiddenLine
+\StartLine 前\lstinline|/* - */|后\EndLine
+\CheckHidden{all hidden}
+\StartLine 前\lstinline[columns=fixed]|--help|后\EndLine
+\HiddenReference=\wd\HiddenLine
+\StartLine 前\lstinline[columns=fixed]{/* - */--help}后\EndLine
+\CheckHidden{visible hyphens after hidden prefix}
 \endgroup
 \END
 \end{document}
