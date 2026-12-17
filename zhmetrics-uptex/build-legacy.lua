@@ -1,6 +1,6 @@
 #!/usr/bin/env texlua
 
--- zhmetrics-uptex v1.0
+-- zhmetrics-uptex v1.1
 -- Copyright (C) 2016 by Leo Liu <leoliu.pku@gmail.com>
 
 local fonts = {'serif', 'serifit', 'serifb', 'sans', 'sansb', 'mono'}
@@ -69,9 +69,12 @@ function packfiles(zipname, workdir, tfmdir, vfdir, texdir, sourcedir, docdir)
 	end
 	copyfile('makemetrics.lua', sourcedir .. '/')
 	copyfile('upzhfandolfonts.tex', texdir .. '/')
+	copyfile('upzhyinshuifonts.tex', texdir .. '/')
 	copyfile('README.md', docdir .. '/')
+	copyfile('CHANGELOG.md', docdir .. '/')
 	copyfile('upzhfandolfonts-test.tex', docdir .. '/')
-	copyfile('upzhfandolfonts-test.pdf', docdir .. '/')
+	copyfile('upzhyinshuifonts-test.tex', docdir .. '/')
+	copyfile('upzhyinshuifonts-test.pdf', docdir .. '/')
 	local tdszipname = 'zhmetrics-uptex.tds.zip'
 	if lfs.attributes(zipname) then
 		os.remove(zipname)
@@ -120,10 +123,10 @@ end
 function main(target)
 	local unpack = function()
 		dofile('makemetrics.lua')
-		os.execute('uplatex upzhfandolfonts-test')
-		os.execute('dvipdfmx upzhfandolfonts-test')
+		assert(os.execute('uplatex -halt-on-error -interaction=nonstopmode upzhyinshuifonts-test') == 0)
+		assert(os.execute('dvipdfmx upzhyinshuifonts-test') == 0)
 		for _, suf in pairs({'.aux', '.log', '.dvi'}) do
-			os.remove('upzhfandolfonts-test' .. suf)
+			os.remove('upzhyinshuifonts-test' .. suf)
 		end
 	end
 	if target == 'unpack' then

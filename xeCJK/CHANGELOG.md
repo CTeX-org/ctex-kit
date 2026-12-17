@@ -1,5 +1,6 @@
 ## [xeCJK-v3.11.1](https://github.com/CTeX-org/ctex-kit/releases/tag/xeCJK-v3.11.1)
 
+- 补充说明 ASCII 直引号的字符类别及其与汉字之间的间距（#1118）。
 - 修复数学上下标中的 `\textit` 等字体命令未加外层花括号时无法编译的问题（#1117）。
 
 ## [xeCJK-v3.11.0](https://github.com/CTeX-org/ctex-kit/releases/tag/xeCJK-v3.11.0)
