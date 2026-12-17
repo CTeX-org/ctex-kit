@@ -18322,7 +18322,26 @@ Copyright and Licence
 \RequirePackage { listings }
 %    \end{macrocode}
 %
+% \opt{columns=fixed} 下，左右间距不能占用代码的列宽。首字符仍在排版时
+% 报告类别，但等 \pkg{listings} 关闭定宽盒子、尚未排出它时再插入左侧间距。
 %    \begin{macrocode}
+\cs_new_protected:Npn \@@_listings_fixed_normalspace:
+  {
+    \cs_set_eq:NN \@@_listings_emit_saved:nn \@@_boundary_capture_emit_left:nn
+    \cs_set_eq:NN \@@_boundary_capture_emit_left:nn \@@_listings_defer_left:nn
+    \@@_boundary_capture_class:n { default }
+    \cs_set_eq:NN \@@_boundary_capture_emit_left:nn \@@_listings_emit_saved:nn
+    \xeCJK_check_for_ecglue_normalsp:
+  }
+\cs_new_protected:Npn \@@_listings_defer_left:nn #1#2
+  {
+    \cs_if_exist:cF { @@_listings_emit_left_#1: }
+      {
+        \cs_gset_protected:cpn { @@_listings_emit_left_#1: }
+          { \@@_boundary_capture_emit_left:nn {#1} { default } }
+      }
+    \exp_args:Nc \group_insert_after:N { @@_listings_emit_left_#1: }
+  }
 \lst@AddToHook { Init } { \@@_listings_initial_hook: }
 \lst@AddToHook { SelectCharTable } { \@@_listings_toks_hook: }
 \lst@AddToHook { OutputBox }
@@ -18330,6 +18349,13 @@ Copyright and Licence
     \tl_set_eq:NN \l_xeCJK_punct_style_tl \c_@@_punct_style_plain_tl
     \l_@@_restore_listings_toks_tl
     \@@_listings_output_CM:
+    \bool_if:NT \l_@@_listings_boundary_bool
+      {
+        \reverse_if:N \lst@ifflexible
+          \cs_set_eq:NN \xeCJK_Boundary_and_NormalSp:
+            \@@_listings_fixed_normalspace:
+        \fi:
+      }
   }
 \lst@AddToHook { PreSet } { \bool_set_true:N \l_@@_listings_env_bool }
 %    \end{macrocode}
