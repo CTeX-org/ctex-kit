@@ -18322,10 +18322,12 @@ Copyright and Licence
 \RequirePackage { listings }
 %    \end{macrocode}
 %
-% \opt{columns=fixed} 下，左右间距不能占用代码的列宽。首字符仍在排版时
-% 报告类别，但等 \pkg{listings} 关闭定宽盒子、尚未排出它时再插入左侧间距。
+% 行内代码开头的反斜线、连字符或斜线在输出盒子里报告首字符类别。
+% 外围间距不能占用定宽列的空间，也不应让弹性列少补代码内部的空格。
+% 在列盒子关闭后、排出前插入左间距。只把它的自然宽度计入整行宽度，
+% 不参与 \pkg{listings} 的列宽补偿。
 %    \begin{macrocode}
-\cs_new_protected:Npn \@@_listings_fixed_normalspace:
+\cs_new_protected:Npn \@@_listings_normalspace:
   {
     \cs_set_eq:NN \@@_listings_emit_saved:nn \@@_boundary_capture_emit_left:nn
     \cs_set_eq:NN \@@_boundary_capture_emit_left:nn \@@_listings_defer_left:nn
@@ -18337,10 +18339,18 @@ Copyright and Licence
   {
     \cs_if_exist:cF { @@_listings_emit_left_#1: }
       {
-        \cs_gset_protected:cpn { @@_listings_emit_left_#1: }
-          { \@@_boundary_capture_emit_left:nn {#1} { default } }
+        \cs_new_protected:cpn { @@_listings_emit_left_#1: }
+          { \@@_listings_emit_left:n {#1} }
       }
     \exp_args:Nc \group_insert_after:N { @@_listings_emit_left_#1: }
+  }
+\box_new:N \l_@@_listings_left_box
+\cs_new_protected:Npn \@@_listings_emit_left:n #1
+  {
+    \hbox_set:Nn \l_@@_listings_left_box
+      { \@@_boundary_capture_emit_left:nn {#1} { default } }
+    \dim_gadd:Nn \lst@currlwidth { \box_wd:N \l_@@_listings_left_box }
+    \hbox_unpack_drop:N \l_@@_listings_left_box
   }
 \lst@AddToHook { Init } { \@@_listings_initial_hook: }
 \lst@AddToHook { SelectCharTable } { \@@_listings_toks_hook: }
@@ -18350,12 +18360,7 @@ Copyright and Licence
     \l_@@_restore_listings_toks_tl
     \@@_listings_output_CM:
     \bool_if:NT \l_@@_listings_boundary_bool
-      {
-        \reverse_if:N \lst@ifflexible
-          \cs_set_eq:NN \xeCJK_Boundary_and_NormalSp:
-            \@@_listings_fixed_normalspace:
-        \fi:
-      }
+      { \cs_set_eq:NN \xeCJK_Boundary_and_NormalSp: \@@_listings_normalspace: }
   }
 \lst@AddToHook { PreSet } { \bool_set_true:N \l_@@_listings_env_bool }
 %    \end{macrocode}
