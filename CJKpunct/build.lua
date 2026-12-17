@@ -60,7 +60,6 @@ uploadconfig = ctex_kit_uploadconfig {
   description = "CJKpunct provides punctuation styles and font-specific spacing "
              .. "for documents using the CJK package.",
   topic       = {"japanese", "korean", "chinese"},
-  license     = "lppl1.3",
   ctanPath    = "/language/chinese/cjkpunct",
 }
 
