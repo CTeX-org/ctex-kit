@@ -511,6 +511,12 @@ xeCJK 支持为 CJK 字符范围设置后备字体链。当主字体不包含某
 
 标点压缩依赖 XeTeX 的 `\XeTeXglyphbounds` 原语获取字符的左右边距（side bearings），从而计算需要压缩的空白量。
 
+### 已知限制：全角左标点前水平盒子的升降量（#1148）
+
+为判断全角左标点（`FullLeft`）是否位于段首，`\@@_bound_hbox_auxi:` 用 `\box_set_to_last:N` 取出前面的水平盒子。底层的 `\lastbox` 会清除盒子本身的位移，放回后不能恢复 `\raise` 或 `\lower` 指定的升降量。直接跳过判断又会影响段首标点压缩。
+
+例如，`前\raise12pt\hbox{X}（后）` 中的 `X` 会回到基线上。改用 `前\raisebox{12pt}{X}（后）` 上移，或用 `前\raisebox{-12pt}{X}（后）` 下移。`\raisebox` 把位移保留在内层盒子上，段首判断只取出外层盒子。
+
 ### 标点样式 (PunctStyle)
 
 xeCJK 预定义了多种标点样式：
