@@ -128,7 +128,7 @@ end
 --
 -- 另外还顺带兼容 `[YYYY/MM/DD v<版本>]` 这种旧式行 (部分包的注释头里有).
 --
--- 由 CJKpunct / jiazhu / xCJK2uni / xeCJK / xpinyin / zhmetrics / zhnumber 共用
+-- 由 jiazhu / xCJK2uni / xeCJK / xpinyin / zhmetrics / zhnumber 共用
 -- (ctex 与 zhlineskip 在各自 build.lua 里覆写, 走 `$Id:$` stamp 那套).
 --
 -- 版本事实源的两种模式:
