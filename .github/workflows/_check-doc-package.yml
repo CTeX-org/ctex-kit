@@ -12,8 +12,7 @@
 #   要跑一遍, 光 ctex 就 20+ min. 但 test.yml 已经覆盖 l3build check,
 #   ctan 在这里跑一遍纯冗余. 真正 PR CI 缺的是"文档 dtx→PDF 是否可编
 #   译" (l3build doc 的语义 = docinit + typesetpdf, 不 check 不打 zip).
-#   牺牲 tdslocations 打包路径的验证 — 那是低频问题, 打 release tag 时
-#   release.yml 兜底就够.
+#   zhmetrics-uptex has no regression suite and checks the generated CTAN files here.
 
 name: check-doc package
 
@@ -204,14 +203,18 @@ jobs:
           curl -fsSL -o support/Unihan.zip \
             "https://www.unicode.org/Public/UNIDATA/Unihan.zip"
 
-      # ────────────────────────────────────────────────────────────────
-      # l3build doc: 纯 typeset 路径 (docinit + typesetpdf), 不 check,
-      # 不打 zip。
-      # ────────────────────────────────────────────────────────────────
       - name: Typeset docs
         id: doc
         working-directory: ./${{ inputs.pkg }}
-        run: l3build doc
+        env:
+          PKG: ${{ inputs.pkg }}
+        run: |
+          if [ "$PKG" = zhmetrics-uptex ]; then
+            l3build ctan
+            python3 verify-ctan.py
+          else
+            l3build doc
+          fi
 
       - name: Verify PDF outputs
         if: steps.doc.outcome == 'success'

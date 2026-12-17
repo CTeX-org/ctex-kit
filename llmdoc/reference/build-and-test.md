@@ -110,7 +110,7 @@
 
 `xeCJK/build.lua` 则在标准骨架之上增加 TECkit 映射生成逻辑，是“共享框架 + 包级特化”的典型例子。见 `xeCJK/build.lua:1-196`。
 
-`zhmetrics-uptex/build.lua` 独立使用 l3build，不加载 `support/build-config.lua`。解包时运行 `texlua makemetrics.lua`，从横竖排的 `.pl` 文件生成度量和虚拟字体。`docinit_hook` 在排版前检查本次解包生成的 24 个 `.tfm` 和 12 个 `.vf`，并复制到排版目录，避免已安装的旧版文件掩盖生成失败。`tdslocations` 指定安装路径，`packtdszip = true` 将 TDS 压缩包加入 CTAN 发行包。旧版打包脚本为 `build-legacy.lua`。
+`zhmetrics-uptex/build.lua` 独立使用 l3build，不加载 `support/build-config.lua`。解包时运行 `texlua makemetrics.lua`，从横竖排的 `.pl` 文件生成度量和虚拟字体。`docinit_hook` 在排版前检查本次解包生成的 24 个 `.tfm` 和 12 个 `.vf`，并复制到排版目录，避免已安装的旧版文件掩盖生成失败。`tdslocations` 指定安装路径。`copyctan()` 从安装暂存目录复制文件，按 CTAN 的 `doc/`、`source/`、`tex/`、`tfm/`、`vf/` 布局分发，并在根目录保留一份与 `doc/README.md` 相同的说明。`packtdszip = false` 不将 TDS 压缩包加入上传包。旧版打包脚本为 `build-legacy.lua`。
 
 `zhmetrics-uptex` 的版本同步和手写变更记录见 [发布指南](../guides/release-workflow.md)。`zhmetrics-uptex` 安装 `upzhyinshuifonts.tex` 和 `upzhfandolfonts.tex`，两者共用 JFM、VF 和 TFM。`doc` 和 `ctan` 用 upLaTeX 和 dvipdfmx 编译独立饮水示例，第一页横排、第二页竖排；Fandol 示例仅分发源码。核对字体时可用 `pdffonts` 分页检查六款饮水字体及 `Identity-H`、`Identity-V`，再检查实际页面中的标点方向。
 
@@ -1184,6 +1184,8 @@ PR 阶段专用校验（#935），补 test.yml 的"文档 dtx→PDF 可编译性
 
 关键约束：**`l3build ctan` 不能作为 PR 校验的等价替代**，因为它内部硬编码调 `l3build check`（`l3build-ctan.lua` 的 `ctan()`），整套 regression 会重跑，ctex 单包 20+ min 与 test.yml 完全重复。用 `l3build doc` 精确对应"文档编译性"维度是取舍后的选择，见 [[935-check-doc-vs-ctan]]。
 
+`zhmetrics-uptex` 是例外：它没有独立的回归测试集，且需要验证生成的度量是否进入普通发行目录。这个包的文档任务运行 `l3build ctan` 和 `python3 verify-ctan.py`，然后照常检查示例 PDF。
+
 #### fontconfig alias 对 XeTeX/fontspec 无效
 
 尝试过 `<alias binding=strong>` / `<match target=scan>` / `<match target=pattern>` 三种 fontconfig alias 写法给 CI 上不存在的商业字体（SimSun/SimHei）提供 Noto CJK 替代，均对 XeTeX/fontspec **无效** — `fc-match SimSun → Noto Serif CJK SC` 生效，`fc-list :family=SimSun` 有输出，但 `xelatex \newfontfamily{SimSun}` 依然报 "cannot be found"。XeTeX 内部字体查找路径不完全走 fontconfig，alias 层拦不住 fontspec。手册应直接指定可用的字体文件，或先探测再选择后备字体。
@@ -1391,7 +1393,7 @@ cd <pkg> && python3 ../scripts/extract-changes.py "*.dtx" all -o CHANGELOG.md
 
 `CHANGELOG_PKGS`（单一事实源：`Makefile` 的 `CHANGELOG_PKGS` 变量，workflow 经 `make changelog` 间接消费，无需同步第二处）：`ctex xeCJK xpinyin zhlineskip zhmetrics zhnumber CJKpunct`。xpinyin 随 #1041 测试接入补写了首条 `\changes{v3.2}{...}` 后加入这份列表。其余 2 个含 `.dtx` 的包（`jiazhu`/`xCJK2uni`）目前没有写任何 `\changes` 条目，暂不参与；补写 `\changes` 后只需把包名加入 `Makefile` 的 `CHANGELOG_PKGS` 一行。
 
-`zhmetrics-uptex/CHANGELOG.md` 由维护者手写，随 CTAN 和 TDS 压缩包分发，因此 `zhmetrics-uptex` 不在 `CHANGELOG_PKGS` 中。
+`zhmetrics-uptex/CHANGELOG.md` 由维护者手写，在 CTAN 发行包的 `doc/` 下分发，因此 `zhmetrics-uptex` 不在 `CHANGELOG_PKGS` 中。
 
 **占位符校验与新鲜度校验互补而非重叠（4cec42b6）**：`check-changelog.yml` 在「重新生成 + diff」这道新鲜度校验之前，另加一道「`CHANGELOG.md` 不得含 `extract-changes.py` 的内部占位符（`\x00`–`\x05`）」校验。两者不是同一件事：`\texttt{... \cs{???} ...}` 这类嵌套里，内层 `\x00..\x01` 占位符被整段收进 `verbatim_blocks` 后再也扫不到，原始控制字符会直接写进 `CHANGELOG.md`（当时提交的 zhnumber 条目里就是 `Use of ^@???^A`）。这类漏出是**确定性**的——新鲜度 diff 对它没有判别力，因为两边生成物一致、只是两边都错。占位符校验实测：旧脚本下退出 1（含占位符），修好 `extract-changes.py` 后通过。
 

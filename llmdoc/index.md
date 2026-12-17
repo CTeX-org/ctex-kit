@@ -18,7 +18,7 @@
 
 ## reference
 
-- #1145：`llmdoc/reference/build-and-test.md` 介绍 `zhmetrics-uptex` 的独立饮水映射、度量生成、示例校验和打包。验证方法见 `llmdoc/memory/reflections/1145-uptex-metrics.md`。
+- #1145：`llmdoc/reference/build-and-test.md` 介绍 `zhmetrics-uptex` 的独立饮水映射、度量生成、示例校验和 CTAN 普通发行目录检查。验证方法见 `llmdoc/memory/reflections/1145-uptex-metrics.md`。
 
 - #1131：`llmdoc/reference/build-and-test.md` 说明 `ctxdoc` 如何加载本仓库的 `ctex` 和 `xeCJK`、`zhmetrics` 如何生成局部映射并校验两份 PDF，以及测试、文档、发布和 Agent 环境的字体来源。
 - #1140：`llmdoc/reference/build-and-test.md` 的「LuaTeX-ja 上游审查与分页复核」说明独立只读监测、离线样本、清单复算与审查表更新，以及分离加载、真实分页和 #556 反向实验。

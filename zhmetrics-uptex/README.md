@@ -40,6 +40,7 @@ dvipdfmx upzhyinshuifonts-test.dvi
 
 - `upzh*-{h,v}.tfm` 是 upTeX 使用的中文字体度量（JFM），`upzh*-{h,v}.vf` 是 dvipdfmx 使用的虚拟字体，`up*-{h,v}.tfm` 是虚拟字体对应的底层字体度量。
 - `upzhyinshuifonts.tex` 和 `upzhfandolfonts.tex` 是两套独立映射。相应的 `*-test.tex` 示例可分别编译，只需安装所选字体。
+- CTAN 发行包将映射放在 `tex/`、度量和虚拟字体放在 `tfm/` 和 `vf/`、生成脚本及其输入放在 `source/`、示例和变更记录放在 `doc/`。
 - 在源码目录中执行 `texlua makemetrics.lua`，即可从 `upzhm-h.pl` 和 `upzhm-v.pl` 生成两套映射共用的度量和虚拟字体。需要 `uppltotf` 和 `makejvf`。
 - `l3build doc` 和 `l3build ctan` 自动生成度量并编译饮水示例，无需安装 Fandol。
 
@@ -71,6 +72,7 @@ This work consists of the files
         upzhyinshuifonts.tex
         upzhyinshuifonts-test.tex
         README.md
+        CHANGELOG.md
 and the derived files
         upzhyinshuifonts-test.pdf
         upzhserif-{h,v}.tfm

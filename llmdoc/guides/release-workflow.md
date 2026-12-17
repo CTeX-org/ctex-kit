@@ -88,7 +88,7 @@ Git 标签使用 `CJKpunct-v<版本号>`，CTAN 包名和附件前缀使用小�
 ### zhmetrics-uptex：手写变更记录
 
 1. 在 `zhmetrics-uptex/build.lua` 修改 `version`，不带 `v`。在 `zhmetrics-uptex/CHANGELOG.md` 最前面增加 `## v版本号` 和本版的中文列表。该文件不由 `make changelog` 生成。
-2. 在包目录运行 `l3build tag`，同步 README 和两个 Lua 文件的版本行。只有版本变化才更新 README 日期。回到仓库根目录运行 `python3 scripts/zhmetrics_uptex_release.py`，核对本版说明，再运行 `make ctan-zhmetrics-uptex` 检查发行包。
+2. 在包目录运行 `l3build tag`，同步 README 和两个 Lua 文件的版本行。只有版本变化才更新 README 日期。回到仓库根目录运行 `python3 scripts/zhmetrics_uptex_release.py`，核对本版说明，再运行 `make ctan-zhmetrics-uptex` 和 `python3 zhmetrics-uptex/verify-ctan.py`。检查脚本核对最终 ZIP 的路径清单、两份 README 和本次生成的度量文件，不接受嵌套的 `.tds.zip`。PR 文档任务和发布工作流都执行这项检查。
 3. 合并后，按通用流程打 `zhmetrics-uptex-v<版本号>` 标签。`release.yml` 与 CTAN 公告准备步骤都使用标签提交里的 `scripts/zhmetrics_uptex_release.py`。预发布后缀不写入变更记录。首节版本不符、标题重复、缺少条目或源文件版本不同步时，检查失败。
 4. 正式投递前，在仓库设置中确认 `ctan-release-zhmetrics-uptex` 已配置所需审批人，再通过 `release-ctan-upload.yml` 先验证后上传。使用已有 GitHub Release 附件，不重新打包。CTAN 路径为 `/fonts/zhmetrics-uptex`。
 
