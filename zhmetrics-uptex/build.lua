@@ -22,7 +22,28 @@ function update_tag(file, content, tagname, tagdate)
   return result
 end
 
-packtdszip = true
+packtdszip = false
+
+-- l3build stages the full installation before calling copyctan().
+-- CTAN uses the same files under shorter paths, plus a top-level README.
+function copyctan()
+  local root = ctandir .. "/" .. ctanpkg
+  local layout = {
+    doc    = "doc/fonts/",
+    source = "source/fonts/",
+    tex    = "tex/uptex/",
+    tfm    = "fonts/tfm/public/",
+    vf     = "fonts/vf/public/",
+  }
+  for dir, prefix in pairs(layout) do
+    local src = tdsdir .. "/" .. prefix .. module
+    local dst = root .. "/" .. dir
+    assert(direxists(src), "Missing TDS directory: " .. src)
+    assert(mkdir(dst) == 0 and cp("*", src, dst) == 0, "Cannot populate " .. dst)
+  end
+  assert(fileexists(root .. "/doc/README.md") and cp("README.md", root .. "/doc", root) == 0,
+    "Cannot copy the CTAN README")
+end
 
 unpackexe    = "texlua"
 unpackfiles  = {"makemetrics.lua"}
