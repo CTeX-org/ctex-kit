@@ -748,6 +748,8 @@ XeTeX 的 interchar 机制工作在 token 层，无法区分字符来自 Unicode
 
 ### xeCJKfntef
 
+**装饰颜色（#1127）**：`color` 的 `named` 颜色和导言区更改的默认颜色不保证被继承。正文中的普通 RGB、灰度和 CMYK 颜色由 LaTeX 的 `\set@color` 写入盒子。构造装饰盒子时要让默认波浪线和斜删除线在 `\draw_begin:` 时也使用此时的颜色，不能用绘图开始前的旧颜色覆盖 `format`。`l3color` 的 Separation 等专色必须由原生 `\color_ensure_current:` 恢复，不能把内部颜色名交给 XeTeX 的普通颜色驱动。正文内部的 `\textcolor` 仍受 `ulem` 片段分组限制；统一设置正文颜色请用 `textformat`。
+
 提供 `\CJKunderline`、`\CJKunderdot`、`\CJKsout` 等中文文字效果命令。基于 `ulem` 机制重实现，处理 CJK 字符的下划线位置和连续性。
 
 **线型命令的 leader 相位（#531/#967）**：`ulem` 的 `\leaders` 会把重复的盒子对齐到外层水平列表的相位，而不是当前装饰文字的起点。段首缩进或前置水平位移因而会改变首尾丢弃的不完整盒子，使装饰相对正文等长平移；盒子总宽度保持不变，仅比较 `\wd` 无法捕获。规则型的 `\CJKunderline`、`\CJKunderdblline`、`\CJKsout` 和 `\CJKunderanyline` 在各自 ulem 局部分组内把 `\ULleaders` 设为 `\cleaders`，让每个 leader 区域独立均分余量。#1012 后，默认 `\CJKunderwave` 与 `\CJKxout` 则刻意使用普通 `\leaders`，让正文片段、`CJKglue` 和换行后的片段共享同一个相位网格；首尾是否对称由局部裁切另行保证。只有用户通过 `underwave/symbol` 指定的自定义波浪符号保留 `\xleaders`。逐字放置的 `\CJKunderdot`、`\CJKunderanysymbol` 不走该 leader 路径，`\xeCJKfntefon` 和 ulem 全局状态也不修改。
