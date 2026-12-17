@@ -2,6 +2,7 @@
 
 - 补充说明 ASCII 直引号的字符类别及其与汉字之间的间距（#1118）。
 - 修复数学上下标中的 `\textit` 等字体命令未加外层花括号时无法编译的问题（#1117）。
+- 修正 `\verb` 和 `\lstinline` 的行内代码以反斜线、连字符或斜线开头时，左侧间距移入代码或移到右侧的问题（#1135）。
 
 ## [xeCJK-v3.11.0](https://github.com/CTeX-org/ctex-kit/releases/tag/xeCJK-v3.11.0)
 

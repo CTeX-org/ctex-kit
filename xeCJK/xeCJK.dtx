@@ -12069,6 +12069,8 @@ Copyright and Licence
   }
 \cs_new_protected:Npn \@@_verb_font_hook:
   {
+    \int_compare:nNnT { \g_@@_boundary_capture_depth_int } > \c_zero_int
+      { \cs_set_eq:NN \xeCJK_Boundary_and_NormalSp: \@@_code_normalspace: }
     \if_case:w \l_@@_verb_case_int
     \or:
       \@@_nobreak_skip_zero:
@@ -14045,7 +14047,14 @@ Copyright and Licence
 % 走同一个 \tn{verb@egroup}，因此 capture 与 flush 两个补丁都自动覆盖。
 %
 % \begin{macro}[int]{\@@_boundary_register_verb:}
+% \changes{v3.11.1}{2026/12/16}{修正 \tn{verb} 和 \tn{lstinline} 的行内代码以反斜线、
+%   连字符或斜线开头时，左侧间距移入代码或移到右侧的问题（\#1135）。}
 %    \begin{macrocode}
+\cs_new_protected:Npn \@@_code_normalspace:
+  {
+    \@@_boundary_capture_class:n { default }
+    \xeCJK_check_for_ecglue_normalsp:
+  }
 \cs_new_protected:Npn \@@_boundary_register_verb:
   {
     \cs_if_exist:NF \@@_orig_verb:
@@ -18313,7 +18322,44 @@ Copyright and Licence
 \RequirePackage { listings }
 %    \end{macrocode}
 %
+% 行内代码开头的反斜线、连字符或斜线在输出盒子里报告首字符类别。
+% 外围间距不能占用定宽列的空间，也不应让弹性列少补代码内部的空格。
+% 在列盒子关闭后、排出前插入左间距。只把它的自然宽度计入整行宽度，
+% 不参与 \pkg{listings} 的列宽补偿。
 %    \begin{macrocode}
+\bool_new:N \l_@@_listings_in_output_bool
+\cs_new_protected:Npn \@@_listings_normalspace:
+  {
+    \cs_set_eq:NN \@@_listings_emit_saved:nn \@@_boundary_capture_emit_left:nn
+    \cs_set_eq:NN \@@_boundary_capture_emit_left:nn \@@_listings_defer_left:nn
+    \@@_boundary_capture_class:n { default }
+    \cs_set_eq:NN \@@_boundary_capture_emit_left:nn \@@_listings_emit_saved:nn
+    \xeCJK_check_for_ecglue_normalsp:
+  }
+\cs_new_protected:Npn \@@_listings_defer_left:nn #1#2
+  {
+    \cs_if_exist:cF { @@_listings_emit_left_#1: }
+      {
+        \cs_new_protected:cpn { @@_listings_emit_left_#1: }
+          { \@@_listings_emit_left:n {#1} }
+      }
+    \exp_args:Nc \group_insert_after:N { @@_listings_emit_left_#1: }
+  }
+\box_new:N \l_@@_listings_left_box
+\cs_new_protected:Npn \@@_listings_emit_left:n #1
+  {
+    % A literate replacement may wrap its glyph in extra color groups.
+    \bool_if:NTF \l_@@_listings_in_output_bool
+      { \exp_args:Nc \group_insert_after:N { @@_listings_emit_left_#1: } }
+      { \@@_listings_put_left:n {#1} }
+  }
+\cs_new_protected:Npn \@@_listings_put_left:n #1
+  {
+    \hbox_set:Nn \l_@@_listings_left_box
+      { \@@_boundary_capture_emit_left:nn {#1} { default } }
+    \dim_gadd:Nn \lst@currlwidth { \box_wd:N \l_@@_listings_left_box }
+    \hbox_unpack_drop:N \l_@@_listings_left_box
+  }
 \lst@AddToHook { Init } { \@@_listings_initial_hook: }
 \lst@AddToHook { SelectCharTable } { \@@_listings_toks_hook: }
 \lst@AddToHook { OutputBox }
@@ -18321,6 +18367,15 @@ Copyright and Licence
     \tl_set_eq:NN \l_xeCJK_punct_style_tl \c_@@_punct_style_plain_tl
     \l_@@_restore_listings_toks_tl
     \@@_listings_output_CM:
+    % Hidden comments still build boxes, but listings discards their output.
+    \bool_if:NT \l_@@_listings_boundary_bool
+      {
+        \cs_if_eq:NNF \lst@OutputBox \@gobble
+          {
+            \bool_set_true:N \l_@@_listings_in_output_bool
+            \cs_set_eq:NN \xeCJK_Boundary_and_NormalSp: \@@_listings_normalspace:
+          }
+      }
   }
 \lst@AddToHook { PreSet } { \bool_set_true:N \l_@@_listings_env_bool }
 %    \end{macrocode}
