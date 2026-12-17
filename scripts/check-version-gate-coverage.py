@@ -75,8 +75,9 @@ RELEASE = ROOT / ".github/workflows/release.yml"
 # 判据要跟着 support/build-config.lua 的 update_tag 实际写入的位置走, 不能凭
 # 印象列举. 那里当前有两条 gsub: `({\ExplFileDate})%b{}` 与
 # `(%[)(%d%d%d%d/%d%d/%d%d) v([^%]%s]+)`; 加上 ctex/zhlineskip 包级覆写版改的
-# `$Id:$` stamp, 一共三种.
+# `$Id:$` stamp 和 CJKpunct 的 `\def\fileversion`。
 STAMP_PATTERNS = (
+    re.compile(r"^\\def\\fileversion\{[^}]+\}", re.MULTILINE),
     re.compile(r"\{\\ExplFileDate\}\{[^}]*\}"),
     re.compile(r"\$Id:\s*\S+\s+\S+"),
     re.compile(r"\[\d{4}/\d{2}/\d{2}\s+v[^\]\s]+"),

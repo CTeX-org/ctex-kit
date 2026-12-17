@@ -85,7 +85,7 @@
 
 ### 6. CTAN 上传配置生成器
 
-`ctex_kit_uploadconfig{...}` 为接入 CTAN 投递的包生成 `uploadconfig` 表，`uploader` / `email` 不落 git，而是在 build.lua 加载时通过 `os.getenv("CTAN_UPLOADER")` / `CTAN_EMAIL` 从环境读取。目前 `xeCJK` / `ctex` / `xpinyin` / `zhnumber` / `zhlineskip` / `zhmetrics-uptex` 的 `build.lua` 已接入，供 `release-ctan-upload.yml`（stage 2 CTAN 投递）的 `l3build upload` 使用。`zhmetrics-uptex` 仅在 `upload` 目标加载共享上传配置 `support/ctan-upload.lua`。完整投递流程见 `llmdoc/guides/release-workflow.md`。
+`ctex_kit_uploadconfig{...}` 为接入 CTAN 投递的包生成 `uploadconfig` 表，`uploader` / `email` 不落 git，而是在 build.lua 加载时通过 `os.getenv("CTAN_UPLOADER")` / `CTAN_EMAIL` 从环境读取。目前 `xeCJK` / `ctex` / `xpinyin` / `zhnumber` / `zhlineskip` / `CJKpunct` / `zhmetrics-uptex` 的 `build.lua` 已接入，供 `release-ctan-upload.yml`（stage 2 CTAN 投递）的 `l3build upload` 使用。`zhmetrics-uptex` 仅在 `upload` 目标加载共享上传配置 `support/ctan-upload.lua`。完整投递流程见 `llmdoc/guides/release-workflow.md`。
 
 ## 各包 `build.lua` 的标准结构
 
@@ -1272,13 +1272,13 @@ CTAN 打包现已完全由 `.github/workflows/release.yml` 自动化驱动。原
 | `xCJK2uni` | `build.lua` `version`（`7884050a` 起） | `{\ExplFileDate}{<ver>}`（**无** docstrip 守卫，行首只有缩进） | 共享 | ✓ | ✓ |
 | `jiazhu` | 无 | `{\ExplFileDate}{0.0-beta}` | 共享 | ✗ | ✗（走 `*)`）——但 `release.yml` **没有** `jiazhu-v*` 触发器，无法发版，属潜在缺口 |
 | `zhmetrics` | `build.lua` `version`（`ec704e64` 起） | `[<日期> v<版本> setup CJK fonts dynamically]`（`zhmCJK.dtx`，**旧式**写法，非 `{\ExplFileDate}`） | 共享 | ✓ | ✓ |
-| `CJKpunct` | 无 | **两种写法都没有** — 共享 `update_tag` 对它恒为空操作 | 共享（不生效） | ✗ | ✗（走 `*)`） |
+| `CJKpunct` | `build.lua` 的 `version`、`date` | `\fileversion`、`\filedate` | 包级覆写 | ✓ | ✓ |
 | `zhmetrics-uptex` | `build.lua` 的 `version` | `README.md`、`makemetrics.lua` 和 `build-legacy.lua` | 包级覆写；另核对手写变更记录首节 | ✓ | ✓ |
 | `zhspacing` | — | — | — | ✗ | ✗ |
 
 **这张表的行必须覆盖 `release.yml` 的 `Parse tag` 能识别的全部 tag 前缀**（当前十个：`CJKpunct`、`ctex`、`xCJK2uni`、`xeCJK`、`xpinyin`、`zhlineskip`、`zhmetrics`、`zhmetrics-uptex`、`zhnumber`、`zhspacing`），否则漏掉的那一行正是矩阵想拦住的「静默跳过」。`zhmetrics-uptex` 就是这样漏过一次的——它能触发 `release.yml` 却不在表里。
 
-**对账现在由 `scripts/check-version-gate-coverage.py` 自动完成**，接在 `check-tag.yml` 的 `gate-coverage` job 上（无 `paths` 过滤，总是跑——用 `paths` 过滤自己就会重现同一类漏报）。它另列出 `zhmetrics-uptex` 的 README 和两个 Lua 文件，并扫描全部 `*/build.lua` 同目录的 `.dtx`，凡含 `l3build tag` 会回写的版本槽位（`{\ExplFileDate}{...}`、`$Id: <file> <ver>` 或旧式 `[<日期> v<版本>]`）就要求该包同时出现在两个 workflow 里，否则失败并指出该补哪一处。
+**对账现在由 `scripts/check-version-gate-coverage.py` 自动完成**，接在 `check-tag.yml` 的 `gate-coverage` job 上（无 `paths` 过滤，总是跑——用 `paths` 过滤自己就会重现同一类漏报）。它另列出 `zhmetrics-uptex` 的 README 和两个 Lua 文件，并扫描全部 `*/build.lua` 同目录的 `.dtx`，凡含 `l3build tag` 会回写的版本槽位（`\def\fileversion`、`{\ExplFileDate}{...}`、`$Id: <file> <ver>` 或旧式 `[<日期> v<版本>]`）就要求该包同时出现在两个 workflow 里，否则失败并指出该补哪一处。
 
 判据刻意选「**有没有版本槽位**」而不是「有没有 release tag」或「有没有 `version` 字段」：后两者都是可以补的，而前者决定了忘同步会不会发出错版的包。
 
@@ -1389,7 +1389,7 @@ cd <pkg> && python3 ../scripts/extract-changes.py "*.dtx" all -o CHANGELOG.md
 
 再 `git add -N -- '*/CHANGELOG.md'`（覆盖新包首次生成、CHANGELOG.md 尚未被 git 跟踪的场景，否则 `git diff` 看不到差异）+ `git diff --exit-code -- '*/CHANGELOG.md'`。fail 时按上述三通道贴出期望内容。
 
-`CHANGELOG_PKGS`（单一事实源：`Makefile` 的 `CHANGELOG_PKGS` 变量，workflow 经 `make changelog` 间接消费，无需同步第二处）：`ctex xeCJK xpinyin zhlineskip zhmetrics zhnumber`。xpinyin 随 #1041 测试接入补写了首条 `\changes{v3.2}{...}` 后加入这份列表。其余 3 个含 `.dtx` 的包（`CJKpunct`/`jiazhu`/`xCJK2uni`）目前没有写任何 `\changes` 条目，暂不参与；补写 `\changes` 后只需把包名加入 `Makefile` 的 `CHANGELOG_PKGS` 一行。
+`CHANGELOG_PKGS`（单一事实源：`Makefile` 的 `CHANGELOG_PKGS` 变量，workflow 经 `make changelog` 间接消费，无需同步第二处）：`ctex xeCJK xpinyin zhlineskip zhmetrics zhnumber CJKpunct`。xpinyin 随 #1041 测试接入补写了首条 `\changes{v3.2}{...}` 后加入这份列表。其余 2 个含 `.dtx` 的包（`jiazhu`/`xCJK2uni`）目前没有写任何 `\changes` 条目，暂不参与；补写 `\changes` 后只需把包名加入 `Makefile` 的 `CHANGELOG_PKGS` 一行。
 
 `zhmetrics-uptex/CHANGELOG.md` 由维护者手写，随 CTAN 和 TDS 压缩包分发，因此 `zhmetrics-uptex` 不在 `CHANGELOG_PKGS` 中。
 

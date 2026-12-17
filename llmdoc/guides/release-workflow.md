@@ -33,7 +33,7 @@ release 流程明确分为两个阶段：
 该工作流在 `ubuntu-latest` 上运行，稳定阶段可以分为：
 
 1. `prepare`：解析 tag，核对远端 tag 指向和已有 Release。删除 tag 不触发构建，已有合格发布则跳过后续步骤。
-2. `Verify version consistency (git tag vs build.lua vs stamp)`：比对 tag 里的版本号（先去掉 `-rc<N>` 等后缀）、`build.lua` 的 `version` 与源文件里的版本行，三者不一致就拒绝发版。`ctex` 与 `zhlineskip` 的版本行是 `\GetIdInfo $Id: ...$` 一行，其中的版本号都不带 `v`（`zhlineskip/build.lua` 的 `version` 带 `v`，比对时去掉）；`xeCJK`、`xpinyin`、`zhnumber`、`xCJK2uni`、`zhmetrics` 取 `.dtx` 里由 `l3build tag` 回写的版本行；`zhmetrics-uptex` 检查 README、两个 Lua 文件和手写变更记录。其余包跳过这项校验。
+2. `Verify version consistency (git tag vs build.lua vs stamp)`：比对 tag 里的版本号（先去掉 `-rc<N>` 等后缀）、`build.lua` 的 `version` 与源文件里的版本行，三者不一致就拒绝发版。`ctex` 与 `zhlineskip` 的版本行是 `\GetIdInfo $Id: ...$` 一行，其中的版本号都不带 `v`（`zhlineskip/build.lua` 的 `version` 带 `v`，比对时去掉）；`xeCJK`、`xpinyin`、`zhnumber`、`xCJK2uni`、`zhmetrics` 取 `.dtx` 里由 `l3build tag` 回写的版本行；`CJKpunct` 检查传统版本号、日期和变更记录；`zhmetrics-uptex` 检查 README、两个 Lua 文件和手写变更记录。其余包跳过这项校验。
 3. `Install TeX Live`：先恢复与 `test.yml` 共用的每周 TeX Live 缓存（`TL bypass cache (restore)`）；缓存未命中或损坏时，通过 `TeX-Live/setup-texlive-action@v4` 按 `.github/tl_packages` 安装，饮水字体由 `yinshui` 包提供。
 4. `Install zhmakeindex`：从 `Liam0205/zhmakeindex` 的最新 release 下载 Linux 二进制，供文档索引与 CTAN 打包使用。
 5. `Install xeCJK extra fonts`：仅发布 `xeCJK` 时安装 `fonts-freefont-ttf`，下载 `HanaMinB` 和 `Noto Sans Symbols 2`，供扩展 B 区和符号表使用。发布任务不下载 Noto CJK 字体合集。
@@ -78,6 +78,12 @@ l3kernel 与 l3backend 的版本错配。上游已把 l3backend 并入 l3kernel�
 - 发布时若仍有测试未完成或缺少结果，每 30 秒重查，最多等 60 分钟。若没有完整成功记录和待完成的运行，但有明确失败，两种检查都会失败；应重新运行测试工作流。
 
 ## Release notes 生成约定
+
+### CJKpunct：保留传统版本格式
+
+`CJKpunct/build.lua` 中的 `version`、`date` 分别使用三段式版本号和 `YYYY/MM/DD`。在包目录执行 `l3build tag` 同步 `CJKpunct.dtx` 的 `\fileversion` 和 `\filedate`，再在根目录执行 `make changelog-CJKpunct`。手册和安装文件读取同一组定义。
+
+Git 标签使用 `CJKpunct-v<版本号>`，CTAN 包名和附件前缀使用小写 `cjkpunct`。仅正式版本标签可以进入 CTAN 投递流程；工作流还核对附件名的版本和提交摘要，防止取用同版本的旧公测包。审批环境为 `ctan-release-cjkpunct`。
 
 ### zhmetrics-uptex：手写变更记录
 
@@ -165,7 +171,7 @@ release 自动化并不绕过包内 `l3build` 逻辑。真正的打包仍在目�
 **Job `prepare-announcement`** —— 生成英文 announcement：
 
 1. Checkout to `inputs.tag`（历史 ref，读取对应版本的 `.dtx` 或手写变更记录）。
-2. Parse tag —— 复用 `release.yml` 中同样的 case 表（目前 `ctex` / `xeCJK` / `zhlineskip` / `xpinyin` / `zhnumber` / `zhmetrics-uptex`）。
+2. Parse tag —— 复用 `release.yml` 中同样的 case 表（目前 `ctex` / `xeCJK` / `zhlineskip` / `xpinyin` / `zhnumber` / `zhmetrics-uptex` / `CJKpunct`）。
 3. Fetch CTAN path —— `curl https://ctan.org/json/2.0/pkg/<module>` 拿 `.ctan.path`，这样 CTAN 重组结构时不必改 `build.lua`。
 4. `zhmetrics-uptex` 按上文读取手写变更记录。其他包复用 `scripts/extract-changes.py`（与 `release.yml` 生成 GH Release body **共用同一脚本**）从 `.dtx` 抽出已清洗的 markdown bullet 列表，写 `release-notes.md`。提取前先 `sed` 剥离 `-rc<N>` / `-pre` / `-alpha` / `-beta` 后缀，让 RC tag 共享 base 版本的 `\changes` 条目。**两个 workflow 共用提取 + 命令清洗脚本是为了保证 CTAN announcement 与 GH Release body 的事实层字面一致**——曾出现 LLM 直接读 `\changes` 原文时凭空编造出 dtx 里不存在的条目的事故（zhlineskip-v1.0f，PR #928）。
 5. Fetch prev CTAN announcement —— 从 CTAN API 拿上一版 announcement（若有）作为**风格 / 措辞参考**，不是事实源。
@@ -189,7 +195,7 @@ release 自动化并不绕过包内 `l3build` 逻辑。真正的打包仍在目�
 
 共享的 CTAN 上传配置由 `support/ctan-upload.lua` 提供。使用 `support/build-config.lua` 的包通过它间接加载；`zhmetrics-uptex` 仅在 `upload` 目标加载上传配置，日常打包无需共享构建脚本。
 
-- 各包 `build.lua` 须有 `uploadconfig = ctex_kit_uploadconfig{...}`（目前 `xeCJK` / `ctex` / `zhlineskip` / `xpinyin` / `zhnumber` / `zhmetrics-uptex`）。xpinyin 的 `topic` 显式列出 `chinese` 与 CTAN 已登记的 `tagged-pdf-incompatible`，zhnumber 的 `topic` 显式列出 CTAN 已登记的 `numbers`、`tagged-pdf` 与 `chinese`，都与 CTAN 现有条目一致。
+- 各包 `build.lua` 须有 `uploadconfig = ctex_kit_uploadconfig{...}`（目前 `xeCJK` / `ctex` / `zhlineskip` / `xpinyin` / `zhnumber` / `zhmetrics-uptex` / `CJKpunct`）。xpinyin 的 `topic` 显式列出 `chinese` 与 CTAN 已登记的 `tagged-pdf-incompatible`，zhnumber 的 `topic` 显式列出 CTAN 已登记的 `numbers`、`tagged-pdf` 与 `chinese`，都与 CTAN 现有条目一致。
 - 仓库 Secrets 须有 `ANTHROPIC_API_KEY`（已配）；可选 `ANTHROPIC_BASE_URL`、`PAT_TOKEN`。
 - `uploader`/`email` 不写入 git —— workflow input 走 env，build.lua 通过 `os.getenv("CTAN_UPLOADER")` 读。
 - 第一次发新包前，记得在 CTAN 网页填一次表（`update=false`）。本仓库当前 `uploadconfig.update=true`，即仅用于已存在的包发新版本。
