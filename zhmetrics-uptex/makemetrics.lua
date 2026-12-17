@@ -1,6 +1,6 @@
 #!/usr/bin/env texlua
 
--- zhmetrics-uptex v1.0
+-- zhmetrics-uptex v1.1
 -- Copyright (C) 2016 by Leo Liu <leoliu.pku@gmail.com>
 
 local fonts = {'serif', 'serifit', 'serifb', 'sans', 'sansb', 'mono'}
@@ -13,7 +13,7 @@ for _, hv in pairs({'h', 'v'}) do
 		local jfm = string.format('upzh%s-%s.tfm', fnt, hv)
 		local vf = string.format('upzh%s-%s.vf', fnt, hv)
 		local pstfm = string.format('up%s-%s.tfm', fnt, hv)
-		os.execute(string.format('%s %s %s', pltopf, pl, jfm))
-		os.execute(string.format('%s %s %s', makejvf, jfm, pstfm))
+		assert(os.execute(string.format('%s %s %s', pltopf, pl, jfm)) == 0, 'Cannot build ' .. jfm)
+		assert(os.execute(string.format('%s %s %s', makejvf, jfm, pstfm)) == 0, 'Cannot build ' .. vf)
 	end
 end

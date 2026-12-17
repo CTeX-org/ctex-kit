@@ -276,6 +276,10 @@ jobs:
             fi
             STAMP_VERS=$(printf '%s\n%s\n%s\n' "${EXPL_VER}" "${DEF_VER}" "${QUERY_VER}" | sort -u)
             ;;
+          zhmetrics-uptex)
+            python3 scripts/zhmetrics_uptex_release.py --version "$BASE_VER" || exit 1
+            exit 0
+            ;;
           zhnumber|xCJK2uni|zhmetrics)
             # 与 xeCJK / xpinyin 同一套: build.lua 的 version 是事实源, 共享
             # update_tag 把它回写进 `{\ExplFileDate}{<ver>}`.
@@ -507,7 +511,11 @@ jobs:
         # Try extracting from \changes entries. 共用 scripts/extract-changes.py
         # 与 release-ctan-upload.yml 一致, 防 \changes → markdown 的清洗规则
         # 在两个 workflow 间漂移.
-        python3 scripts/extract-changes.py "${DIR}/${DTX}" "v${BASE_VER}" > "${NOTES_FILE}"
+        if [ "$DIR" = zhmetrics-uptex ]; then
+          python3 scripts/zhmetrics_uptex_release.py --version "$BASE_VER" > "$NOTES_FILE"
+        else
+          python3 scripts/extract-changes.py "${DIR}/${DTX}" "v${BASE_VER}" > "${NOTES_FILE}"
+        fi
 
         # Fallback: use git log between previous tag and current tag
         if [ ! -s "${NOTES_FILE}" ]; then
