@@ -1,7 +1,7 @@
 zhmetrics-uptex
 ===============================================
 
-**2016/04/23 Ver 1.0**
+**2026/12/16 Ver 1.1**
 
 `zhmetrics-uptex` 提供 upTeX 的中文字体度量和 dvipdfmx 映射。饮水和 Fandol 使用相同的 JFM、VF 和 TFM，不需要加载 `ctex`。
 

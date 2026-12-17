@@ -85,7 +85,7 @@
 
 ### 6. CTAN 上传配置生成器
 
-`ctex_kit_uploadconfig{...}` 为接入 CTAN 投递的包生成 `uploadconfig` 表，`uploader` / `email` 不落 git，而是在 build.lua 加载时通过 `os.getenv("CTAN_UPLOADER")` / `CTAN_EMAIL` 从环境读取。目前 `xeCJK` / `ctex` / `xpinyin` / `zhnumber` / `zhlineskip` 的 `build.lua` 已接入，供 `release-ctan-upload.yml`（stage 2 CTAN 投递）的 `l3build upload` 使用。完整投递流程见 `llmdoc/guides/release-workflow.md`。
+`ctex_kit_uploadconfig{...}` 为接入 CTAN 投递的包生成 `uploadconfig` 表，`uploader` / `email` 不落 git，而是在 build.lua 加载时通过 `os.getenv("CTAN_UPLOADER")` / `CTAN_EMAIL` 从环境读取。目前 `xeCJK` / `ctex` / `xpinyin` / `zhnumber` / `zhlineskip` / `zhmetrics-uptex` 的 `build.lua` 已接入，供 `release-ctan-upload.yml`（stage 2 CTAN 投递）的 `l3build upload` 使用。`zhmetrics-uptex` 仅在 `upload` 目标加载共享上传配置 `support/ctan-upload.lua`。完整投递流程见 `llmdoc/guides/release-workflow.md`。
 
 ## 各包 `build.lua` 的标准结构
 
@@ -112,7 +112,7 @@
 
 `zhmetrics-uptex/build.lua` 独立使用 l3build，不加载 `support/build-config.lua`。解包时运行 `texlua makemetrics.lua`，从横竖排的 `.pl` 文件生成度量和虚拟字体。`docinit_hook` 在排版前检查本次解包生成的 24 个 `.tfm` 和 12 个 `.vf`，并复制到排版目录，避免已安装的旧版文件掩盖生成失败。`tdslocations` 指定安装路径，`packtdszip = true` 将 TDS 压缩包加入 CTAN 发行包。旧版打包脚本为 `build-legacy.lua`。
 
-`zhmetrics-uptex` 安装 `upzhyinshuifonts.tex` 和 `upzhfandolfonts.tex`，两者共用 JFM、VF 和 TFM。`doc` 和 `ctan` 用 upLaTeX 和 dvipdfmx 编译独立饮水示例，第一页横排、第二页竖排；Fandol 示例仅分发源码。核对字体时可用 `pdffonts` 分页检查六款饮水字体及 `Identity-H`、`Identity-V`，再检查实际页面中的标点方向。
+`zhmetrics-uptex` 的版本同步和手写变更记录见 [发布指南](../guides/release-workflow.md)。`zhmetrics-uptex` 安装 `upzhyinshuifonts.tex` 和 `upzhfandolfonts.tex`，两者共用 JFM、VF 和 TFM。`doc` 和 `ctan` 用 upLaTeX 和 dvipdfmx 编译独立饮水示例，第一页横排、第二页竖排；Fandol 示例仅分发源码。核对字体时可用 `pdffonts` 分页检查六款饮水字体及 `Identity-H`、`Identity-V`，再检查实际页面中的标点方向。
 
 ## 测试框架
 
@@ -1261,7 +1261,7 @@ CTAN 打包现已完全由 `.github/workflows/release.yml` 自动化驱动。原
 
 两道校验都是**白名单**（`check-tag.yml` 用 `paths` filter、`release.yml` 用 `case "${DIR}"`），未列出的包**静默跳过**且不产生 failure——`release.yml` 只打一条 `::notice::...跳过三方校验`。因此这份矩阵必须与两个 workflow 同步维护：
 
-| 包 | `version` 事实源 | dtx 版本位置 | `update_tag` | PR 校验 | release 三方校验 |
+| 包 | `version` 事实源 | 版本位置 | `update_tag` | PR 校验 | release 三方校验 |
 |---|---|---|---|---|---|
 | `ctex` | `build.lua` `version` | `$Id:$` stamp（6 个拆分 dtx，均含 stamp） | 包级覆写 | ✓ | ✓ |
 | `zhlineskip` | `build.lua` `version` + `date` | `$Id:$` stamp | 包级覆写 | ✓ | ✓ |
@@ -1272,12 +1272,12 @@ CTAN 打包现已完全由 `.github/workflows/release.yml` 自动化驱动。原
 | `jiazhu` | 无 | `{\ExplFileDate}{0.0-beta}` | 共享 | ✗ | ✗（走 `*)`）——但 `release.yml` **没有** `jiazhu-v*` 触发器，无法发版，属潜在缺口 |
 | `zhmetrics` | `build.lua` `version`（`ec704e64` 起） | `[<日期> v<版本> setup CJK fonts dynamically]`（`zhmCJK.dtx`，**旧式**写法，非 `{\ExplFileDate}`） | 共享 | ✓ | ✓ |
 | `CJKpunct` | 无 | **两种写法都没有** — 共享 `update_tag` 对它恒为空操作 | 共享（不生效） | ✗ | ✗（走 `*)`） |
-| `zhmetrics-uptex` | 无 | 无 `.dtx` | 不适用（有自己的 `build.lua`、`dir=zhmetrics-uptex`，但不 `dofile` 共享配置） | ✗ | ✗（走 `*)`）|
+| `zhmetrics-uptex` | `build.lua` 的 `version` | `README.md`、`makemetrics.lua` 和 `build-legacy.lua` | 包级覆写；另核对手写变更记录首节 | ✓ | ✓ |
 | `zhspacing` | — | — | — | ✗ | ✗ |
 
 **这张表的行必须覆盖 `release.yml` 的 `Parse tag` 能识别的全部 tag 前缀**（当前十个：`CJKpunct`、`ctex`、`xCJK2uni`、`xeCJK`、`xpinyin`、`zhlineskip`、`zhmetrics`、`zhmetrics-uptex`、`zhnumber`、`zhspacing`），否则漏掉的那一行正是矩阵想拦住的「静默跳过」。`zhmetrics-uptex` 就是这样漏过一次的——它能触发 `release.yml` 却不在表里。
 
-**对账现在由 `scripts/check-version-gate-coverage.py` 自动完成**，接在 `check-tag.yml` 的 `gate-coverage` job 上（无 `paths` 过滤，总是跑——用 `paths` 过滤自己就会重现同一类漏报）。它扫全部 `*/build.lua` 同目录的 `.dtx`，凡含 `l3build tag` 会回写的版本槽位（`{\ExplFileDate}{...}`、`$Id: <file> <ver>` 或旧式 `[<日期> v<版本>]`）就要求该包同时出现在两个 workflow 里，否则失败并指出该补哪一处。
+**对账现在由 `scripts/check-version-gate-coverage.py` 自动完成**，接在 `check-tag.yml` 的 `gate-coverage` job 上（无 `paths` 过滤，总是跑——用 `paths` 过滤自己就会重现同一类漏报）。它另列出 `zhmetrics-uptex` 的 README 和两个 Lua 文件，并扫描全部 `*/build.lua` 同目录的 `.dtx`，凡含 `l3build tag` 会回写的版本槽位（`{\ExplFileDate}{...}`、`$Id: <file> <ver>` 或旧式 `[<日期> v<版本>]`）就要求该包同时出现在两个 workflow 里，否则失败并指出该补哪一处。
 
 判据刻意选「**有没有版本槽位**」而不是「有没有 release tag」或「有没有 `version` 字段」：后两者都是可以补的，而前者决定了忘同步会不会发出错版的包。
 
@@ -1389,6 +1389,8 @@ cd <pkg> && python3 ../scripts/extract-changes.py "*.dtx" all -o CHANGELOG.md
 再 `git add -N -- '*/CHANGELOG.md'`（覆盖新包首次生成、CHANGELOG.md 尚未被 git 跟踪的场景，否则 `git diff` 看不到差异）+ `git diff --exit-code -- '*/CHANGELOG.md'`。fail 时按上述三通道贴出期望内容。
 
 `CHANGELOG_PKGS`（单一事实源：`Makefile` 的 `CHANGELOG_PKGS` 变量，workflow 经 `make changelog` 间接消费，无需同步第二处）：`ctex xeCJK xpinyin zhlineskip zhmetrics zhnumber`。xpinyin 随 #1041 测试接入补写了首条 `\changes{v3.2}{...}` 后加入这份列表。其余 3 个含 `.dtx` 的包（`CJKpunct`/`jiazhu`/`xCJK2uni`）目前没有写任何 `\changes` 条目，暂不参与；补写 `\changes` 后只需把包名加入 `Makefile` 的 `CHANGELOG_PKGS` 一行。
+
+`zhmetrics-uptex/CHANGELOG.md` 由维护者手写，随 CTAN 和 TDS 压缩包分发，因此 `zhmetrics-uptex` 不在 `CHANGELOG_PKGS` 中。
 
 **占位符校验与新鲜度校验互补而非重叠（4cec42b6）**：`check-changelog.yml` 在「重新生成 + diff」这道新鲜度校验之前，另加一道「`CHANGELOG.md` 不得含 `extract-changes.py` 的内部占位符（`\x00`–`\x05`）」校验。两者不是同一件事：`\texttt{... \cs{???} ...}` 这类嵌套里，内层 `\x00..\x01` 占位符被整段收进 `verbatim_blocks` 后再也扫不到，原始控制字符会直接写进 `CHANGELOG.md`（当时提交的 zhnumber 条目里就是 `Use of ^@???^A`）。这类漏出是**确定性**的——新鲜度 diff 对它没有判别力，因为两边生成物一致、只是两边都错。占位符校验实测：旧脚本下退出 1（含占位符），修好 `extract-changes.py` 后通过。
 
