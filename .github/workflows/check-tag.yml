@@ -41,6 +41,13 @@ on:
       - 'zhnumber/**'
       - 'xCJK2uni/**'
       - 'zhmetrics/**'
+      - 'CJKpunct/**'
+      - 'scripts/test_cjkpunct_release.py'
+      - 'scripts/check_cjkpunct_release.py'
+      - 'zhmetrics-uptex/**'
+      - 'scripts/zhmetrics_uptex_release.py'
+      - 'scripts/test_zhmetrics_uptex_release.py'
+      - 'support/ctan-upload.lua'
       - 'support/build-config.lua'
       - '.github/workflows/check-tag.yml'
       # 下面两条是给 gate-coverage 用的, 与上面按包列的路径不同源:
@@ -53,6 +60,7 @@ on:
       # 新包目录不需要单独列: 新包必然带来 build.lua, 而任何新包接入版本校验时
       # 都要改 check-tag.yml (加 paths/outputs/filters/job), 那一条已在上面。
       - '.github/workflows/release.yml'
+      - '.github/workflows/release-ctan-upload.yml'
       - 'scripts/check-version-gate-coverage.py'
 
 concurrency:
@@ -95,6 +103,8 @@ jobs:
       zhnumber:   ${{ steps.filter.outputs.zhnumber }}
       xcjk2uni:   ${{ steps.filter.outputs.xcjk2uni }}
       zhmetrics:  ${{ steps.filter.outputs.zhmetrics }}
+      cjkpunct: ${{ steps.filter.outputs.cjkpunct }}
+      zhmetrics-uptex: ${{ steps.filter.outputs.zhmetrics-uptex }}
     steps:
       - uses: actions/checkout@v7
       - name: Filter paths
@@ -105,6 +115,7 @@ jobs:
             _all: &all
               - '.github/workflows/check-tag.yml'
               - 'support/build-config.lua'
+              - 'support/ctan-upload.lua'
             ctex:
               - *all
               - 'ctex/**'
@@ -126,6 +137,18 @@ jobs:
             zhmetrics:
               - *all
               - 'zhmetrics/**'
+            cjkpunct:
+              - *all
+              - 'CJKpunct/**'
+              - 'scripts/test_cjkpunct_release.py'
+              - 'scripts/check_cjkpunct_release.py'
+              - '.github/workflows/release.yml'
+              - '.github/workflows/release-ctan-upload.yml'
+            zhmetrics-uptex:
+              - *all
+              - 'zhmetrics-uptex/**'
+              - 'scripts/zhmetrics_uptex_release.py'
+              - 'scripts/test_zhmetrics_uptex_release.py'
 
   tag-ctex:
     needs: changes
@@ -315,6 +338,37 @@ jobs:
           fi
           echo "✓ xCJK2uni .dtx 版本与 version 一致 (l3build tag 为 no-op)"
 
+  tag-cjkpunct:
+    needs: changes
+    if: needs.changes.outputs.cjkpunct == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - *tl1
+      - *tl2
+      - *tl3
+      - name: Check CJKpunct version, date and release notes
+        run: |
+          python3 scripts/test_cjkpunct_release.py
+          (cd CJKpunct && l3build tag)
+          git diff --exit-code -- CJKpunct/
+
+  tag-zhmetrics-uptex:
+    needs: changes
+    if: needs.changes.outputs.zhmetrics-uptex == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - *tl1
+      - *tl2
+      - *tl3
+      - name: Verify version stamps and release notes
+        run: |
+          python3 scripts/test_zhmetrics_uptex_release.py
+          python3 scripts/zhmetrics_uptex_release.py
+          (cd zhmetrics-uptex && l3build tag)
+          git diff --exit-code -- zhmetrics-uptex/
+
   # zhmetrics 用**旧式** `[<日期> v<版本>]` 写法而非 `{\ExplFileDate}{<ver>}`,
   # 共享 update_tag 两种都会回写, 所以校验方式与其余包一致.
   # 它是本批三个包里最容易漏掉的: 既能发版 (`zhmetrics-v*` 触发器存在), 又只有
@@ -344,7 +398,7 @@ jobs:
   check-tag-result:
     if: ${{ !cancelled() }}
     needs: [gate-coverage, tag-ctex, tag-zhlineskip, tag-xecjk, tag-xpinyin,
-            tag-zhnumber, tag-xcjk2uni, tag-zhmetrics]
+            tag-zhnumber, tag-xcjk2uni, tag-zhmetrics, tag-zhmetrics-uptex, tag-cjkpunct]
     runs-on: ubuntu-latest
     steps:
       - name: Aggregate results
@@ -357,6 +411,8 @@ jobs:
           R_ZHNUMBER:   ${{ needs.tag-zhnumber.result }}
           R_XCJK2UNI:   ${{ needs.tag-xcjk2uni.result }}
           R_ZHMETRICS:  ${{ needs.tag-zhmetrics.result }}
+          R_CJKPUNCT:    ${{ needs.tag-cjkpunct.result }}
+          R_ZHMETRICS_UPTEX: ${{ needs.tag-zhmetrics-uptex.result }}
         run: |
           fail=0
           # gate-coverage 单独判: 它没有 if: 条件, 正常情况下**不会** skipped,
@@ -372,7 +428,8 @@ jobs:
           # skipped 是预期的。
           for nv in "ctex:$R_CTEX" "zhlineskip:$R_ZHLINESKIP" "xeCJK:$R_XECJK" \
                     "xpinyin:$R_XPINYIN" "zhnumber:$R_ZHNUMBER" \
-                    "xCJK2uni:$R_XCJK2UNI" "zhmetrics:$R_ZHMETRICS"; do
+                    "xCJK2uni:$R_XCJK2UNI" "zhmetrics:$R_ZHMETRICS" \
+                    "zhmetrics-uptex:$R_ZHMETRICS_UPTEX" "CJKpunct:$R_CJKPUNCT"; do
             name="${nv%%:*}"; res="${nv#*:}"
             if [ "$res" = "success" ] || [ "$res" = "skipped" ]; then
               echo "✓ ${name}: ${res}"

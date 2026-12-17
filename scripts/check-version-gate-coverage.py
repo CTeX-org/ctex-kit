@@ -20,9 +20,10 @@
 
 判据
 ----
-一个包「应当被版本校验覆盖」的判据是**它的 `.dtx` 里有 `l3build tag` 会回写的
+一个包「应当被版本校验覆盖」的判据是**它有 `l3build tag` 会回写的
 版本槽位**，即下面任一种写法：
 
+* `zhmetrics-uptex` 的 README 和 Lua 版本行（没有 `.dtx`）
 * `{\\ExplFileDate}{<ver>}`（共享 `update_tag`，见 `support/build-config.lua`）
 * `$Id: <file> <ver> ...$`（ctex / zhlineskip 在各自 `build.lua` 里覆写 update_tag）
 
@@ -74,8 +75,9 @@ RELEASE = ROOT / ".github/workflows/release.yml"
 # 判据要跟着 support/build-config.lua 的 update_tag 实际写入的位置走, 不能凭
 # 印象列举. 那里当前有两条 gsub: `({\ExplFileDate})%b{}` 与
 # `(%[)(%d%d%d%d/%d%d/%d%d) v([^%]%s]+)`; 加上 ctex/zhlineskip 包级覆写版改的
-# `$Id:$` stamp, 一共三种.
+# `$Id:$` stamp 和 CJKpunct 的 `\def\fileversion`。
 STAMP_PATTERNS = (
+    re.compile(r"^\\def\\fileversion\{[^}]+\}", re.MULTILINE),
     re.compile(r"\{\\ExplFileDate\}\{[^}]*\}"),
     re.compile(r"\$Id:\s*\S+\s+\S+"),
     re.compile(r"\[\d{4}/\d{2}/\d{2}\s+v[^\]\s]+"),
@@ -83,7 +85,7 @@ STAMP_PATTERNS = (
 
 
 def packages_with_version_stamp() -> dict[str, list[str]]:
-    """扫出所有 .dtx 里含版本槽位的包，返回 {目录名: [命中的 dtx 文件名]}。"""
+    """列出有版本标记的包及其相应文件，包括没有 .dtx 的 zhmetrics-uptex。"""
     found: dict[str, list[str]] = {}
     for build_lua in sorted(ROOT.glob("*/build.lua")):
         pkg_dir = build_lua.parent
@@ -92,6 +94,8 @@ def packages_with_version_stamp() -> dict[str, list[str]]:
             text = dtx.read_text(encoding="utf-8", errors="replace")
             if any(p.search(text) for p in STAMP_PATTERNS):
                 hits.append(dtx.name)
+        if pkg_dir.name == "zhmetrics-uptex":
+            hits.extend(["README.md", "makemetrics.lua", "build-legacy.lua"])
         if hits:
             found[pkg_dir.name] = hits
     return found
@@ -133,11 +137,11 @@ def check_tag_covered() -> set[str]:
     # (2) changes job 的 outputs: 映射 (键是小写的, 与 job 名同一坐标系)。
     outputs_keys = {
         m.lower()
-        for m in re.findall(r"^      ([a-z0-9]+):\s*\$\{\{\s*steps\.filter\.outputs\.", body, re.MULTILINE)
+        for m in re.findall(r"^      ([a-z0-9-]+):\s*\$\{\{\s*steps\.filter\.outputs\.", body, re.MULTILINE)
     }
 
     # (4) tag-<pkg> job (名字是小写的)。
-    job_names = {m.lower() for m in re.findall(r"^  tag-([a-z0-9]+):", body, re.MULTILINE)}
+    job_names = {m.lower() for m in re.findall(r"^  tag-([a-z0-9-]+):", body, re.MULTILINE)}
 
     return {
         pkg
@@ -184,7 +188,7 @@ def release_covered() -> set[str]:
 
     covered: set[str] = set()
     # 形如 `          ctex)` 或 `          zhnumber|xCJK2uni|zhmetrics)`
-    for m in re.finditer(r"^\s{10}([A-Za-z0-9|]+)\)$", section, re.MULTILINE):
+    for m in re.finditer(r"^\s{10}([A-Za-z0-9|-]+)\)$", section, re.MULTILINE):
         for name in m.group(1).split("|"):
             if name != "*":
                 covered.add(name)
@@ -205,7 +209,7 @@ def main() -> int:
     triggerable = release_triggerable()
 
     print(f"扫到 {len(expected)} 个含版本槽位的包:\n")
-    print(f"{'包':<20} {'可发版':<8} {'check-tag':<11} {'release':<9} 版本槽位所在 dtx")
+    print(f"{'包':<20} {'可发版':<8} {'check-tag':<11} {'release':<9} 版本所在文件")
     print("-" * 92)
 
     missing: list[str] = []   # 可发版且漏校验 —— 真缺口, 失败

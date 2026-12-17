@@ -9,7 +9,7 @@ name: Release CTAN upload
 # 安全设计:
 #   - workflow_dispatch only, 无 push trigger ⟹ 不会被打 tag 误触
 #   - dry_run 默认 true ⟹ 第一次跑必然是 --dry-run, 不会真上传
-#   - announcement 由 LLM 从 .dtx \changes 整理英文, 投递到 CTAN
+#   - Translate the tagged release notes into the CTAN announcement.
 #   - 上传成功且非 dry-run ⟹ 自动把 GH Release prerelease 翻成 latest
 
 on:
@@ -67,6 +67,7 @@ jobs:
       dtx: ${{ steps.parse.outputs.dtx }}
       ver: ${{ steps.parse.outputs.ver }}
       ctan_path: ${{ steps.ctan.outputs.path }}
+      source_sha: ${{ steps.parse.outputs.source_sha }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -84,8 +85,9 @@ jobs:
 
       - name: Parse tag
         id: parse
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
-          TAG="${{ inputs.tag }}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           case "${TAG}" in
             ctex-v*)
@@ -116,6 +118,28 @@ jobs:
               echo "dtx=xpinyin.dtx"          >> "$GITHUB_OUTPUT"
               echo "ver=${TAG#xpinyin-v}"     >> "$GITHUB_OUTPUT"
               ;;
+            CJKpunct-v*)
+              # Only final tags are eligible. The May 4.8.5 preview lacks this check.
+              if [[ ! "$TAG" =~ ^CJKpunct-v([0-9]+\.[0-9]+\.[0-9]+[a-z]?)$ ]]; then
+                echo "::error::Select a final CJKpunct release tag, not an RC." >&2
+                exit 1
+              fi
+              VERSION="${BASH_REMATCH[1]}"
+              python3 scripts/check_cjkpunct_release.py "$VERSION"
+              echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+              echo "pkg=CJKpunct"           >> "$GITHUB_OUTPUT"
+              echo "dir=CJKpunct"           >> "$GITHUB_OUTPUT"
+              echo "module=cjkpunct"        >> "$GITHUB_OUTPUT"
+              echo "dtx=CJKpunct.dtx"       >> "$GITHUB_OUTPUT"
+              echo "ver=$VERSION"           >> "$GITHUB_OUTPUT"
+              ;;
+            zhmetrics-uptex-v*)
+              echo "pkg=zhmetrics-uptex"          >> "$GITHUB_OUTPUT"
+              echo "dir=zhmetrics-uptex"          >> "$GITHUB_OUTPUT"
+              echo "module=zhmetrics-uptex"       >> "$GITHUB_OUTPUT"
+              echo "dtx="                         >> "$GITHUB_OUTPUT"
+              echo "ver=${TAG#zhmetrics-uptex-v}" >> "$GITHUB_OUTPUT"
+              ;;
             zhnumber-v*)
               echo "pkg=zhnumber"             >> "$GITHUB_OUTPUT"
               echo "dir=zhnumber"             >> "$GITHUB_OUTPUT"
@@ -124,7 +148,7 @@ jobs:
               echo "ver=${TAG#zhnumber-v}"    >> "$GITHUB_OUTPUT"
               ;;
             *)
-              echo "::error::目前只支持 ctex / xeCJK / zhlineskip / xpinyin / zhnumber. 其它包请扩展 Parse tag step." >&2
+              echo "::error::目前只支持 ctex / xeCJK / zhlineskip / xpinyin / zhnumber / zhmetrics-uptex / CJKpunct. 其它包请扩展 Parse tag step." >&2
               exit 1
               ;;
           esac
@@ -150,6 +174,7 @@ jobs:
         id: changes
         if: inputs.announce == true
         env:
+          PKG: ${{ steps.parse.outputs.pkg }}
           DTX_PATH: ${{ steps.parse.outputs.dir }}/${{ steps.parse.outputs.dtx }}
           VER: ${{ steps.parse.outputs.ver }}
         run: |
@@ -167,7 +192,11 @@ jobs:
           # (CTAN announcement vs GH Release body 不一致, myhsia 在 PR #928
           # 评论中指出). 把"提取 + 命令清洗" 落实到机械脚本后, 命令清洗规则
           # 与 release.yml 100% 共用, 两个产物的事实层一定一致.
-          python3 scripts/extract-changes.py "${DTX_PATH}" "v${BASE_VER}" > release-notes.md
+          if [ "$PKG" = zhmetrics-uptex ]; then
+            python3 scripts/zhmetrics_uptex_release.py --version "$BASE_VER" > release-notes.md
+          else
+            python3 scripts/extract-changes.py "${DTX_PATH}" "v${BASE_VER}" > release-notes.md
+          fi
           if [ ! -s release-notes.md ]; then
               echo "::error::No \\changes{v${BASE_VER}} entries found in ${DTX_PATH} (VER=${VER}, BASE_VER=${BASE_VER})" >&2
               exit 1
@@ -314,7 +343,7 @@ jobs:
     # - dry_run=false ⟹ 进 ctan-release-<module>, 等该包 required reviewers
     #   在 GH UI 点 Approve 才放行真上 CTAN. environment 名跟 module (全小写).
     # 需先在 Settings → Environments 建好 environment + 配 required reviewers
-    # (+ 可选 wait timer); environment 名缺失会让 job fail.
+    # An implicitly created environment may have no protection rules.
     environment:
       name: ${{ inputs.dry_run == false && format('ctan-release-{0}', needs.prepare-announcement.outputs.module) || '' }}
     steps:
@@ -322,7 +351,7 @@ jobs:
         with:
           fetch-depth: 0
           # 这里**故意不 checkout inputs.tag**: upload-ctan job 需要
-          # build.lua / support/build-config.lua 的最新版本 (含 uploadconfig
+          # build.lua / support/ctan-upload.lua 的最新版本 (含 uploadconfig
           # builder), 而 tag 指向的历史 commit 可能早于 release pipeline 接入,
           # 那时 build.lua 还没 uploadconfig, l3build 会拿到空 author 而 abort.
           # 实际的 zip 资产由下面 gh release download 拉, 与本次 checkout 无关.
@@ -406,7 +435,7 @@ jobs:
       # 的 "Empty announcement: No ctan announcement will be made" 放行路径.
       # (rc-2 实测: announce=false 跑 dry-run 在 file_contents 里直接 fail.)
       # 写空文件让 l3build 能 open, 读到空串 trim 后 == "" 走 L319 放行.
-      # build-config.lua 的 announcement_file 默认仍是 "announcement.md", 不必改.
+      # ctan-upload.lua 的 announcement_file 默认仍是 "announcement.md", 不必改.
       - name: Create empty announcement.md (announce=false path)
         if: inputs.announce == false
         run: |
@@ -418,17 +447,37 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DIR: ${{ needs.prepare-announcement.outputs.dir }}
           MODULE: ${{ needs.prepare-announcement.outputs.module }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          SOURCE_SHA: ${{ needs.prepare-announcement.outputs.source_sha }}
         run: |
           mkdir -p downloaded
-          gh release download "${{ inputs.tag }}" \
+          gh release download "$RELEASE_TAG" \
             --pattern '*.zip' \
             --dir downloaded
           # GH Release 上的 zip 文件名是 `<module>-v<ver>-<sha>.zip`,
           # l3build upload 期待 `<DIR>/<module>-ctan.zip`. 改名后放对位置.
-          ASSET="$(ls downloaded/*.zip | head -1)"
-          if [ -z "$ASSET" ]; then
-            echo "::error::GH Release ${{ inputs.tag }} has no zip asset" >&2
-            exit 1
+          if [[ "$MODULE" = cjkpunct ]]; then
+            shopt -s nullglob
+            assets=(downloaded/*.zip)
+            if (( ${#assets[@]} != 1 )); then
+              echo "::error::Expected one release archive for $RELEASE_TAG" >&2
+              exit 1
+            fi
+            ASSET=${assets[0]}
+            expected="cjkpunct-v${RELEASE_TAG#CJKpunct-v}-"
+            name=${ASSET##*/}
+            short_sha=${name#"$expected"}
+            short_sha=${short_sha%.zip}
+            if [[ "$name" != "$expected"* || ! "$short_sha" =~ ^[0-9a-f]{7,40}$ || "$SOURCE_SHA" != "$short_sha"* ]]; then
+              echo "::error::CJKpunct archive does not match the selected tag and commit" >&2
+              exit 1
+            fi
+          else
+            ASSET="$(ls downloaded/*.zip | head -1)"
+            if [ -z "$ASSET" ]; then
+              echo "::error::GH Release $RELEASE_TAG has no zip asset" >&2
+              exit 1
+            fi
           fi
           mv "$ASSET" "${DIR}/${MODULE}-ctan.zip"
           ls -la "${DIR}/${MODULE}-ctan.zip"
@@ -469,7 +518,7 @@ jobs:
           CTAN_EMAIL: ${{ inputs.email }}
           # ctex_kit_uploadconfig() 同样从 env 读 note (CTAN 内部备注).
           # l3build CLI 不暴露 --note, 仅认 uploadconfig.note / note_file.
-          # input 留空时 GH Actions 会注入空串 "", build-config.lua 的
+          # input 留空时 GH Actions 会注入空串 "", ctan-upload.lua 的
           # ctex_kit_env_or_nil() 把空串当成 nil, 不会写入空 note 字段.
           CTAN_NOTE: ${{ inputs.note }}
           # 本 job 故意 checkout 默认分支 (见上方 checkout 注释), 所以 build.lua 里

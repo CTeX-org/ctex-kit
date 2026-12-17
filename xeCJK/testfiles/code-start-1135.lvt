@@ -1,0 +1,102 @@
+\input{regression-test}
+\documentclass{article}
+\usepackage{xeCJK,listings,xcolor}
+\lstset{basicstyle=\ttfamily}
+\xeCJKsetup{CJKecglue={\hskip 5pt}}
+\newdimen\HiddenReference
+\newbox\HiddenLine
+\newbox\HiddenPara
+\begin{document}
+\newbox\ProbeBox
+\tracingoutput=1
+\setbox0=\hbox{\ttfamily abc中}
+\START
+\showboxbreadth=80 \showboxdepth=12
+\setbox\ProbeBox=\hbox{前 \lstinline|\centerline| 后}\shipout\box\ProbeBox
+\setbox\ProbeBox=\hbox{前 \verb|\centerline| 后}\shipout\box\ProbeBox
+\setbox\ProbeBox=\hbox{前 \lstinline|-c| 后}\shipout\box\ProbeBox
+\setbox\ProbeBox=\hbox{前 \verb|/c| 后}\shipout\box\ProbeBox
+\xeCJKsetup{xCJKecglue=true}
+\setbox\ProbeBox=\hbox{前 \lstinline|/c| 后}\shipout\box\ProbeBox
+\setbox\ProbeBox=\hbox{前 \verb|-c| 后}\shipout\box\ProbeBox
+\setbox\ProbeBox=\hbox{前 \lstinline{-c} 后}\shipout\box\ProbeBox
+% The leading space must not consume any of the two hyphens' fixed width.
+\setbox\ProbeBox=\hbox{\lstinline[columns=fixed]|--help|}\shipout\box\ProbeBox
+\setbox\ProbeBox=\hbox{前\lstinline[columns=fixed]|--help|后}\shipout\box\ProbeBox
+\setbox\ProbeBox=\hbox{前\lstinline[columns=fixed]{--help}后}\shipout\box\ProbeBox
+\setbox\ProbeBox=\hbox{前 \lstinline[columns=fixed]|\centerline| 后}\shipout\box\ProbeBox
+% Exercise both entry paths. The outer width includes both 5pt gaps.
+\newcommand\CheckCodeSpan[1]{%
+  \ifdim\wd2=\dimexpr\wd0+\wd4+10pt\relax
+    \TYPE{#1: outer width preserved}%
+  \else\TYPE{FAIL: #1, \the\wd0, \the\wd2}\fi}
+\setbox4=\hbox{\hbox{前}\hbox{后}}
+\setbox0=\hbox{\lstinline[columns=fixed]|--help|}
+\setbox2=\hbox{前\lstinline[columns=fixed]|--help|后}
+\CheckCodeSpan{fixed delimiter}
+\setbox2=\hbox{前\lstinline[columns=fixed]{--help}后}
+\CheckCodeSpan{fixed braces}
+\setbox0=\hbox{\lstinline|- a|}
+\setbox2=\hbox{前\lstinline|- a|后}
+\CheckCodeSpan{one space}
+\setbox6=\copy2
+\setbox0=\hbox{\lstinline|-  a|}
+\setbox2=\hbox{前\lstinline|-  a|后}
+\CheckCodeSpan{two spaces}
+\ifdim\wd2>\wd6 \TYPE{Extra space preserved}\else\TYPE{FAIL: spaces}\fi
+\setbox2=\hbox{前\lstinline{-  a}后}
+\CheckCodeSpan{two spaces in braces}
+\begingroup
+\xeCJKsetup{CJKglue={\hskip 1pt}}
+\setbox0=\hbox{前\lstinline[columns=fixed]|中文|后}
+\setbox2=\hbox{前\lstinline[columns=fixed,breaklines=true,prebreak={-}]|中文|后}
+\ifdim\wd0=\wd2 \TYPE{Fixed CJK: prebreak ignored}\else\TYPE{FAIL: fixed prebreak}\fi
+\setbox2=\hbox{前\lstinline[columns=fixed,breaklines=true,postbreak={-}]{中文}后}
+\ifdim\wd0=\wd2 \TYPE{Fixed CJK: postbreak ignored}\else\TYPE{FAIL: fixed postbreak}\fi
+\endgroup
+\begingroup
+\lstset{literate={-}{{\color{red}-}}1}
+\setbox0=\hbox{\lstinline|--help|}
+\setbox2=\hbox{前\lstinline|--help|后}
+\CheckCodeSpan{colored replacement}
+\setbox2=\hbox{前\lstinline{--help}后}
+\CheckCodeSpan{colored replacement in braces}
+\endgroup
+\begingroup
+\lstset{breaklines=true,prebreak={-}}
+\setbox0=\hbox{前\lstinline|.git|后}
+\setbox2=\hbox{前\lstinline{.git}后}
+\lstset{prebreak={},postbreak={-}}
+\setbox0=\hbox{前\lstinline|.git|后}
+\setbox2=\hbox{前\lstinline{.git}后}
+\TYPE{Break markers compiled}
+\endgroup
+% Hidden comments should not change the width of a line of visible code.
+\begingroup
+\lstset{morecomment=[is]{/*}{*/}}
+\xeCJKsetup{xCJKecglue=false,CJKglue={\hskip 1pt}}
+\tracingoutput=0
+\def\StartLine{\setbox\HiddenPara=\vbox\bgroup\hsize=345pt\noindent}
+\def\EndLine{\par\global\setbox\HiddenLine=\lastbox\egroup
+  \setbox\HiddenLine=\hbox{\unhbox\HiddenLine}}
+\def\CheckHidden#1{%
+  \ifdim\HiddenReference=\wd\HiddenLine\relax
+    \TYPE{#1: same width}%
+  \else\TYPE{FAIL: #1 (\the\HiddenReference, \the\wd\HiddenLine)}\fi}
+\StartLine 前\lstinline|中|后\EndLine
+\HiddenReference=\wd\HiddenLine
+\StartLine 前\lstinline|中/* - */|后\EndLine
+\CheckHidden{hidden suffix}
+\StartLine 前\lstinline{/* - */中}后\EndLine
+\CheckHidden{hidden prefix}
+\StartLine 前后\EndLine
+\HiddenReference=\wd\HiddenLine
+\StartLine 前\lstinline|/* - */|后\EndLine
+\CheckHidden{all hidden}
+\StartLine 前\lstinline[columns=fixed]|--help|后\EndLine
+\HiddenReference=\wd\HiddenLine
+\StartLine 前\lstinline[columns=fixed]{/* - */--help}后\EndLine
+\CheckHidden{visible hyphens after hidden prefix}
+\endgroup
+\END
+\end{document}

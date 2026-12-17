@@ -18,6 +18,8 @@
 
 ## reference
 
+- #1145：`llmdoc/reference/build-and-test.md` 介绍 `zhmetrics-uptex` 的独立饮水映射、度量生成、示例校验和打包。验证方法见 `llmdoc/memory/reflections/1145-uptex-metrics.md`。
+
 - #1131：`llmdoc/reference/build-and-test.md` 说明 `ctxdoc` 如何加载本仓库的 `ctex` 和 `xeCJK`、`zhmetrics` 如何生成局部映射并校验两份 PDF，以及测试、文档、发布和 Agent 环境的字体来源。
 - #1140：`llmdoc/reference/build-and-test.md` 的「LuaTeX-ja 上游审查与分页复核」说明独立只读监测、离线样本、清单复算与审查表更新，以及分离加载、真实分页和 #556 反向实验。
 - #1119 排查入口：`llmdoc/reference/build-and-test.md` 的「文本下划线不再进入数学模式（#1119）」记录 LaTeX2e 2026-11-01 的 `\underline` 变更、两项 XeTeX 基线更新与旧实现对照实验；环境指纹表不再仅凭 `\mathon`／`\mathoff` 判断本地过旧，本地同步一节补充完整官方安装与账户迁移检查。「加载期失败的完整日志（#1119）」补充小包主测试的 `--show-log-on-error`、额外配置的手动诊断及整目录对照条件。
@@ -33,7 +35,7 @@
 ## guides
 
 - `llmdoc/guides/push-and-pr-review-workflow.md` — 安装 self-wrapping pre-push、无管道执行 push、解读内层 push 与 rc、联合审计 GitHub review 和被 git 忽略的本地 `.code-review` 报告；正式本地审查必须启动不继承主对话的新子代理，只提供仓库规则、公开目标、完整 base/head SHA、范围和必要公开证据，并在报告中记录隔离方式与允许输入；另含隔离增量审查、bot finding 确认、按风险验证、复杂排版 PR 图示、新分支首次 PR 补跑及 llmdoc 收尾；含 Agent 可信检出、TeX Live 与 xeCJK 附加字体的安装诊断；新增「收尾链条」一节（#1008），把本地独立审计（close-local-code-review）→ 复现资产备份到 `gh-assets` 分支 `issues/<n>/` 并用 `raw.githubusercontent.com` 的原始文件链接引用 → 开 PR（含确认目标分支不一定是 master，如 #1008 的 PR 当时以 zhnumber 的集成分支 `zhnumber/maintaining` 为目标）→ `make check-pr-ci` 记录为可复用模板；并记下 bot 审查即使 APPROVE 且没有审查意见，`check-pr-ci` 仍以 exit 75 报「Unacknowledged bot comment」，需回一条带 CI 计数与不改动依据的评论才能转 exit 0；「文档收尾」已改为 llmdoc 在开 PR 之前更新、随代码一起推送（#1130 的更正），并补充 job 被取消且没有执行任何步骤（runner 没有接走）时的判断与重跑办法。
-- `llmdoc/guides/release-workflow.md` — #1151 按提交复用完整回归、按标签保护已有发布。两阶段 release 流程：① `release.yml` 推 tag 自动打 CTAN zip + 发 GH prerelease（公测）；② `release-ctan-upload.yml` 手动触发，复用同一 zip + LLM 忠实翻译 `scripts/extract-changes.py` 抽出的 release notes 为英文 announcement 投递 CTAN，成功后把 GH Release 标为 latest；`announce=false` 可跳过 announcement；本地 `make tag` 打 release tag；含 `scripts/extract-changes.py` 参数语义（单版本模式字节兼容承诺 + `all`/`-o` 参数 #961）；流水线为十二个编号步骤（第 2 步是版本一致性校验，饮水随 TeX Live 安装，第 5 步只为 `xeCJK` 安装附加字体；`Sync l3backend to l3kernel` 那一步已随上游把 l3backend 并入 l3kernel 而在 #1074 撤除）；该节现以「打包路径上的污染不触发任何退出码」记录那条与具体上游无关的洞察：`l3build ctan` 内部会 call check，`.tlg` 侧的红能发现，但它同时打包 typeset 出的 PDF，正文污染不触发任何退出码（#1051 就是这样漏进本地产物的），所以打包路径上「构建绿」不足以说明产物干净；`release-ctan-upload.yml` 只转发 zip、不重新排版。
+- `llmdoc/guides/release-workflow.md` — `CJKpunct` 的传统版本格式与正式标签检查；`zhmetrics-uptex` 的版本回写、手写变更记录与 CTAN 发布；#1151 按提交复用完整回归、按标签保护已有发布。两阶段 release 流程：① `release.yml` 推 tag 自动打 CTAN zip + 发 GH prerelease（公测）；② `release-ctan-upload.yml` 手动触发，复用同一 zip + LLM 将发布说明译成英文公告后投递 CTAN（`zhmetrics-uptex` 用 `scripts/zhmetrics_uptex_release.py` 读取手写变更记录，其他接入投递的包用 `scripts/extract-changes.py`），成功后把 GH Release 标为 latest；`announce=false` 可跳过 announcement；本地 `make tag` 打 release tag；含 `scripts/extract-changes.py` 参数语义（单版本模式字节兼容承诺 + `all`/`-o` 参数 #961）；流水线为十二个编号步骤（第 2 步是版本一致性校验，饮水随 TeX Live 安装，第 5 步只为 `xeCJK` 安装附加字体；`Sync l3backend to l3kernel` 那一步已随上游把 l3backend 并入 l3kernel 而在 #1074 撤除）；该节现以「打包路径上的污染不触发任何退出码」记录那条与具体上游无关的洞察：`l3build ctan` 内部会 call check，`.tlg` 侧的红能发现，但它同时打包 typeset 出的 PDF，正文污染不触发任何退出码（#1051 就是这样漏进本地产物的），所以打包路径上「构建绿」不足以说明产物干净；`release-ctan-upload.yml` 只转发 zip、不重新排版。
 
 ## memory
 
@@ -189,6 +191,7 @@
 - `llmdoc/memory/reflections/681-xecjk-ellipsis-longpunct.md` — 反思：xeCJK #681 省略号（U+2025、U+2026）可能出现在行首的问题；两个字符保留在 `LongPunct` 中，新增正交属性 `NoBreakLongPunct` 禁止在其前断行。
 - `llmdoc/memory/reflections/811-halfright-prebreakpenalty.md` — 反思：xeCJK #811 的 `experiment/halfright-prebreakpenalty`：`FullRight -> HalfRight` 的 penalty 必须放在 `\@@_punct_glue:NN` 排出的 glue 之前，在 interchartoks 末尾追加无效；另记键要定义在 `xeCJK / options / experiment` 路径下。
 - `llmdoc/memory/reflections/973-ctxdoc-optimize-long-function-scaling.md` — 反思：优化 `support/ctxdoc.cls` 超长函数名压缩机制（均匀压缩下限 50%、自适应放大、用盒子量符号宽度）时的测宽时序修正，以及 rEXP 盒子全局／局部命名不一致的问题。
+- `llmdoc/memory/reflections/zhmetrics-uptex-release.md` — 反思：如何验证含连字符的包名和版本同步检查的覆盖范围，以及区分离线验证与正式投递。
 - `llmdoc/memory/reflections/2026-12-llmdoc-full-sweep.md` — 反思：2026-12 全库审校 llmdoc 的做法（指南加 18 组分片通读、每处事实性修改附证据、跨文件问题留给协调者）与发现（稳定文档落后于 `ctex` 的源码拆分、数量与行号最容易过时、130 个提交号在 rebase 合并后不在 `master` 上、稳定文档里混进更正经过、frontmatter 的 `description:` 会被 YAML 截断）；另记提交号的对照与替换方法、替换脚本误改文件名的问题，以及本轮没有处理的遗留项。
 - `llmdoc/memory/archive/2026-07-12/531-underline-leader-phase.md` — 反思：#531 下划线 leader 相位。
 - `llmdoc/memory/archive/2026-07-12/704-ctxdoc-patch-health-test.md` — 反思：#704 ctxdoc patch 健康检查测试。

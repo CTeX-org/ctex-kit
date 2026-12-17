@@ -26,14 +26,14 @@ release 流程明确分为两个阶段：
 - `zhspacing-v*`
 - `zhlineskip-v*`
 
-工作流会先解析 tag 前缀，把包名、目录、`l3build` 模块名、目标 `.dtx` 与版本号映射出来；未知格式会直接失败。release 自动化现已覆盖全部 10 个 CTAN 发布单元。其中 `zhmetrics-uptex` 和 `zhspacing` 没有 `.dtx` 文件，因此 release notes 生成会直接回退到 git log 或最小占位说明。
+工作流会先解析 tag 前缀，把包名、目录、`l3build` 模块名、目标 `.dtx` 与版本号映射出来；未知格式会直接失败。release 自动化现已覆盖全部 10 个 CTAN 发布单元。`zhmetrics-uptex` 从手写的 `CHANGELOG.md` 提取发布说明。`zhspacing` 没有 `.dtx`，使用 git log 或最小占位说明。
 
 ## 流水线阶段
 
 该工作流在 `ubuntu-latest` 上运行，稳定阶段可以分为：
 
 1. `prepare`：解析 tag，核对远端 tag 指向和已有 Release。删除 tag 不触发构建，已有合格发布则跳过后续步骤。
-2. `Verify version consistency (git tag vs build.lua vs stamp)`：比对 tag 里的版本号（先去掉 `-rc<N>` 等后缀）、`build.lua` 的 `version` 与源文件里的版本行，三者不一致就拒绝发版。`ctex` 与 `zhlineskip` 的版本行是 `\GetIdInfo $Id: ...$` 一行，其中的版本号都不带 `v`（`zhlineskip/build.lua` 的 `version` 带 `v`，比对时去掉）；`xeCJK`、`xpinyin`、`zhnumber`、`xCJK2uni`、`zhmetrics` 取 `.dtx` 里由 `l3build tag` 回写的版本行；其余包跳过这项校验。
+2. `Verify version consistency (git tag vs build.lua vs stamp)`：比对 tag 里的版本号（先去掉 `-rc<N>` 等后缀）、`build.lua` 的 `version` 与源文件里的版本行，三者不一致就拒绝发版。`ctex` 与 `zhlineskip` 的版本行是 `\GetIdInfo $Id: ...$` 一行，其中的版本号都不带 `v`（`zhlineskip/build.lua` 的 `version` 带 `v`，比对时去掉）；`xeCJK`、`xpinyin`、`zhnumber`、`xCJK2uni`、`zhmetrics` 取 `.dtx` 里由 `l3build tag` 回写的版本行；`CJKpunct` 检查传统版本号、日期和变更记录；`zhmetrics-uptex` 检查 README、两个 Lua 文件和手写变更记录。其余包跳过这项校验。
 3. `Install TeX Live`：先恢复与 `test.yml` 共用的每周 TeX Live 缓存（`TL bypass cache (restore)`）；缓存未命中或损坏时，通过 `TeX-Live/setup-texlive-action@v4` 按 `.github/tl_packages` 安装，饮水字体由 `yinshui` 包提供。
 4. `Install zhmakeindex`：从 `Liam0205/zhmakeindex` 的最新 release 下载 Linux 二进制，供文档索引与 CTAN 打包使用。
 5. `Install xeCJK extra fonts`：仅发布 `xeCJK` 时安装 `fonts-freefont-ttf`，下载 `HanaMinB` 和 `Noto Sans Symbols 2`，供扩展 B 区和符号表使用。发布任务不下载 Noto CJK 字体合集。
@@ -41,7 +41,7 @@ release 流程明确分为两个阶段：
 7. `Download Unihan data (xeCJK)`：仅在 `xeCJK` release 时预先下载 `support/Unihan.zip`，避免 `xeCJK/build.lua` 在构建期再联网拉取 Unicode 数据。xpinyin release 不经过这一步：unpack 时 `xpinyin.lua` 找不到 `Unihan.zip` 会自己下载，拼音数据库因此总是用打包当时最新的 Unihan 生成。
 8. `Build CTAN zip`：在目标子目录运行 `l3build ctan`。
 9. `Prepare release asset`：把 `<module>-ctan.zip` 重命名为 `<module>-v<ver>-<短 SHA>.zip`，作为 GitHub Release 附件。
-10. `Generate release notes`：优先从对应 `.dtx` 的 `\changes{v<ver>}{...}{...}` 条目提取发布说明，失败时再回退到 git log。
+10. `Generate release notes`：`zhmetrics-uptex` 使用下文的手写变更记录，不回退到 git log。其他包优先从对应 `.dtx` 的 `\changes{v<ver>}{...}{...}` 条目提取发布说明，失败时再回退到 git log。
 11. `Wait for full regression evidence`：确认同一提交已通过完整回归测试。
 12. `Recheck before publishing`：再次检查 tag 和已有 Release。仅在该 tag 尚无 Release 时，才用 `gh release create --verify-tag --prerelease` 创建公测发布。
 
@@ -78,6 +78,21 @@ l3kernel 与 l3backend 的版本错配。上游已把 l3backend 并入 l3kernel�
 - 发布时若仍有测试未完成或缺少结果，每 30 秒重查，最多等 60 分钟。若没有完整成功记录和待完成的运行，但有明确失败，两种检查都会失败；应重新运行测试工作流。
 
 ## Release notes 生成约定
+
+### CJKpunct：保留传统版本格式
+
+`CJKpunct/build.lua` 中的 `version`、`date` 分别使用三段式版本号和 `YYYY/MM/DD`。在包目录执行 `l3build tag` 同步 `CJKpunct.dtx` 的 `\fileversion` 和 `\filedate`，再在根目录执行 `make changelog-CJKpunct`。手册和安装文件读取同一组定义。
+
+Git 标签使用 `CJKpunct-v<版本号>`，CTAN 包名和附件前缀使用小写 `cjkpunct`。仅正式版本标签可以进入 CTAN 投递流程；工作流还核对附件名的版本和提交摘要，防止取用同版本的旧公测包。审批环境为 `ctan-release-cjkpunct`。
+
+### zhmetrics-uptex：手写变更记录
+
+1. 在 `zhmetrics-uptex/build.lua` 修改 `version`，不带 `v`。在 `zhmetrics-uptex/CHANGELOG.md` 最前面增加 `## v版本号` 和本版的中文列表。该文件不由 `make changelog` 生成。
+2. 在包目录运行 `l3build tag`，同步 README 和两个 Lua 文件的版本行。只有版本变化才更新 README 日期。回到仓库根目录运行 `python3 scripts/zhmetrics_uptex_release.py`，核对本版说明，再运行 `make ctan-zhmetrics-uptex` 检查发行包。
+3. 合并后，按通用流程打 `zhmetrics-uptex-v<版本号>` 标签。`release.yml` 与 CTAN 公告准备步骤都使用标签提交里的 `scripts/zhmetrics_uptex_release.py`。预发布后缀不写入变更记录。首节版本不符、标题重复、缺少条目或源文件版本不同步时，检查失败。
+4. 正式投递前，在仓库设置中确认 `ctan-release-zhmetrics-uptex` 已配置所需审批人，再通过 `release-ctan-upload.yml` 先验证后上传。使用已有 GitHub Release 附件，不重新打包。CTAN 路径为 `/fonts/zhmetrics-uptex`。
+
+### 其他包
 
 release notes 的稳定优先级是：
 
@@ -146,6 +161,7 @@ release 自动化并不绕过包内 `l3build` 逻辑。真正的打包仍在目�
 | `ctan-release-ctex`  | ctex   | Liam0205、leo-liu、qinglee、stone-zeng |
 | `ctan-release-zhlineskip` | zhlineskip | RuixiZhang42、myhsia |
 | `ctan-release-xpinyin` | xpinyin | Liam0205、qinglee |
+| `ctan-release-zhmetrics-uptex` | zhmetrics-uptex | Liam0205、leo-liu（等待 5 分钟，允许自审） |
 | `ctan-release-zhnumber` | zhnumber | Liam0205、qinglee（按 xpinyin 的配置建立） |
 
 推荐 **wait timer 5 分钟** —— approve 后等 5 分钟才能启动，防止一时手快立即批准。其他包接入时按 `ctan-release-<lowercase-module>` 命名添加。
@@ -154,10 +170,10 @@ release 自动化并不绕过包内 `l3build` 逻辑。真正的打包仍在目�
 
 **Job `prepare-announcement`** —— 生成英文 announcement：
 
-1. Checkout to `inputs.tag`（历史 ref，保证抓到正确版本的 `.dtx`）。
-2. Parse tag —— 复用 `release.yml` 中同样的 case 表（目前 `ctex` / `xeCJK` / `zhlineskip` / `xpinyin` / `zhnumber`）。
+1. Checkout to `inputs.tag`（历史 ref，读取对应版本的 `.dtx` 或手写变更记录）。
+2. Parse tag —— 复用 `release.yml` 中同样的 case 表（目前 `ctex` / `xeCJK` / `zhlineskip` / `xpinyin` / `zhnumber` / `zhmetrics-uptex` / `CJKpunct`）。
 3. Fetch CTAN path —— `curl https://ctan.org/json/2.0/pkg/<module>` 拿 `.ctan.path`，这样 CTAN 重组结构时不必改 `build.lua`。
-4. Extract `\changes{v<ver>}` block —— 复用 `scripts/extract-changes.py`（与 `release.yml` 生成 GH Release body **共用同一脚本**）从 `.dtx` 抽出已清洗的 markdown bullet 列表，写 `release-notes.md`。提取前先 `sed` 剥离 `-rc<N>` / `-pre` / `-alpha` / `-beta` 后缀，让 RC tag 共享 base 版本的 `\changes` 条目。**两个 workflow 共用提取 + 命令清洗脚本是为了保证 CTAN announcement 与 GH Release body 的事实层字面一致**——曾出现 LLM 直接读 `\changes` 原文时凭空编造出 dtx 里不存在的条目的事故（zhlineskip-v1.0f，PR #928）。
+4. `zhmetrics-uptex` 按上文读取手写变更记录。其他包复用 `scripts/extract-changes.py`（与 `release.yml` 生成 GH Release body **共用同一脚本**）从 `.dtx` 抽出已清洗的 markdown bullet 列表，写 `release-notes.md`。提取前先 `sed` 剥离 `-rc<N>` / `-pre` / `-alpha` / `-beta` 后缀，让 RC tag 共享 base 版本的 `\changes` 条目。**两个 workflow 共用提取 + 命令清洗脚本是为了保证 CTAN announcement 与 GH Release body 的事实层字面一致**——曾出现 LLM 直接读 `\changes` 原文时凭空编造出 dtx 里不存在的条目的事故（zhlineskip-v1.0f，PR #928）。
 5. Fetch prev CTAN announcement —— 从 CTAN API 拿上一版 announcement（若有）作为**风格 / 措辞参考**，不是事实源。
 6. Call Claude via `anthropics/claude-code-action@v1` —— 把 `release-notes.md` 作为**唯一事实源**，要求 LLM **忠实翻译**为英文 announcement：一条中文 → 一条英文一一对应，严禁新增 / 合并 / 外推任何 release-notes.md 之外的事实，字数随条目数自适应（不强行凑长）。分 NEW FEATURES / BUG FIXES / BREAKING CHANGES / DEPRECATIONS，空类不留标题。LLM `Write` 到 `announcement.md`，用 `structured_output` 兜底校验。
 7. Upload `announcement.md` 为 artifact（90 天保留）。
@@ -169,7 +185,7 @@ release 自动化并不绕过包内 `l3build` 逻辑。真正的打包仍在目�
 3. `gh release download <tag> --pattern '*.zip'` 拿 GH Release zip，改名为 `<dir>/<module>-ctan.zip`（l3build upload 期待的位置/名字）。
 4. `Validate note length` —— 若提供了 `note`，用 `wc -c` 按 **byte** 数校验 ≤4096（bash `${#NOTE}` 在 `LANG=C.UTF-8` 下数的是字符数，中文会让校验偏宽，故必须按 byte 算）；超限直接 fail。note 经 env 传入而非 `${{ }}` 字符串插值，防 shell 元字符注入。
 5. `cd <dir> && l3build upload --file ../announcement.md --email <email> [--dry-run] -- <ver>`。
-   - `<ver>` 是 prepare-announcement 从 tag 解析出的版本号，作为位置参数覆盖 `uploadconfig.version`（`l3build-upload.lua` 用 `tagnames[1]`）。本 job 检出的是默认分支而不是 tag，`build.lua` 里 `read_dtx_version()` 读到的是 master 当前的版本；打 tag 与手动投递之间 master 若已升版，不显式传入就会把新版本号填进旧 tag 的投递表单（#1056 审查发现）。解析结果为空时直接失败。
+   - `<ver>` 是 prepare-announcement 从 tag 解析出的版本号，作为位置参数覆盖 `uploadconfig.version`（`l3build-upload.lua` 用 `tagnames[1]`）。本 job 检出的是默认分支而不是 tag，`build.lua` 中的版本可能来自更新的 master；打 tag 与手动投递之间 master 若已升版，不显式传入就会把新版本号填进旧 tag 的投递表单（#1056 审查发现）。解析结果为空时直接失败。
    - `CTAN_UPLOADER` / `CTAN_EMAIL` / `CTAN_NOTE` 通过 env 注入，`support/build-config.lua` 的 `ctex_kit_uploadconfig()` 在 build.lua 加载时从 env 读。
    - `note` 走 `ctex_kit_env_or_nil("CTAN_NOTE")`：input 留空时 GH Actions 注入空串 `""`，该工具函数把 `nil` 和 `""` 一并视为未设置，从而跳过 `note` 字段（避免给 CTAN 提交空 note）。l3build CLI 不暴露 `--note`，仅认 `uploadconfig.note` / `note_file`，故只能走 env。
 6. 非 dry-run + 上传成功 ⟹ `gh release edit <tag> --prerelease=false --latest` 改为正式版。
@@ -177,7 +193,9 @@ release 自动化并不绕过包内 `l3build` 逻辑。真正的打包仍在目�
 
 ### 配置约束
 
-- 各包 `build.lua` 须有 `uploadconfig = ctex_kit_uploadconfig{...}`（目前 `xeCJK` / `ctex` / `zhlineskip` / `xpinyin` / `zhnumber`）。xpinyin 的 `topic` 显式列出 `chinese` 与 CTAN 已登记的 `tagged-pdf-incompatible`，zhnumber 的 `topic` 显式列出 CTAN 已登记的 `numbers`、`tagged-pdf` 与 `chinese`，都与 CTAN 现有条目一致。
+共享的 CTAN 上传配置由 `support/ctan-upload.lua` 提供。使用 `support/build-config.lua` 的包通过它间接加载；`zhmetrics-uptex` 仅在 `upload` 目标加载上传配置，日常打包无需共享构建脚本。
+
+- 各包 `build.lua` 须有 `uploadconfig = ctex_kit_uploadconfig{...}`（目前 `xeCJK` / `ctex` / `zhlineskip` / `xpinyin` / `zhnumber` / `zhmetrics-uptex` / `CJKpunct`）。xpinyin 的 `topic` 显式列出 `chinese` 与 CTAN 已登记的 `tagged-pdf-incompatible`，zhnumber 的 `topic` 显式列出 CTAN 已登记的 `numbers`、`tagged-pdf` 与 `chinese`，都与 CTAN 现有条目一致。
 - 仓库 Secrets 须有 `ANTHROPIC_API_KEY`（已配）；可选 `ANTHROPIC_BASE_URL`、`PAT_TOKEN`。
 - `uploader`/`email` 不写入 git —— workflow input 走 env，build.lua 通过 `os.getenv("CTAN_UPLOADER")` 读。
 - 第一次发新包前，记得在 CTAN 网页填一次表（`update=false`）。本仓库当前 `uploadconfig.update=true`，即仅用于已存在的包发新版本。
