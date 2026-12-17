@@ -18327,6 +18327,7 @@ Copyright and Licence
 % 在列盒子关闭后、排出前插入左间距。只把它的自然宽度计入整行宽度，
 % 不参与 \pkg{listings} 的列宽补偿。
 %    \begin{macrocode}
+\bool_new:N \l_@@_listings_in_output_bool
 \cs_new_protected:Npn \@@_listings_normalspace:
   {
     \cs_set_eq:NN \@@_listings_emit_saved:nn \@@_boundary_capture_emit_left:nn
@@ -18347,6 +18348,13 @@ Copyright and Licence
 \box_new:N \l_@@_listings_left_box
 \cs_new_protected:Npn \@@_listings_emit_left:n #1
   {
+    % A literate replacement may wrap its glyph in extra color groups.
+    \bool_if:NTF \l_@@_listings_in_output_bool
+      { \exp_args:Nc \group_insert_after:N { @@_listings_emit_left_#1: } }
+      { \@@_listings_put_left:n {#1} }
+  }
+\cs_new_protected:Npn \@@_listings_put_left:n #1
+  {
     \hbox_set:Nn \l_@@_listings_left_box
       { \@@_boundary_capture_emit_left:nn {#1} { default } }
     \dim_gadd:Nn \lst@currlwidth { \box_wd:N \l_@@_listings_left_box }
@@ -18360,7 +18368,10 @@ Copyright and Licence
     \l_@@_restore_listings_toks_tl
     \@@_listings_output_CM:
     \bool_if:NT \l_@@_listings_boundary_bool
-      { \cs_set_eq:NN \xeCJK_Boundary_and_NormalSp: \@@_listings_normalspace: }
+      {
+        \bool_set_true:N \l_@@_listings_in_output_bool
+        \cs_set_eq:NN \xeCJK_Boundary_and_NormalSp: \@@_listings_normalspace:
+      }
   }
 \lst@AddToHook { PreSet } { \bool_set_true:N \l_@@_listings_env_bool }
 %    \end{macrocode}
@@ -18813,7 +18824,6 @@ Copyright and Licence
 \cs_set_protected:Npn \lstinline@ #1
   {
     \@@_boundary_inline_stream_begin:n { auto }
-    \cs_set_eq:NN \xeCJK_Boundary_and_NormalSp: \@@_code_normalspace:
     \bool_set_true:N \l_@@_listings_boundary_bool
     \@@_orig_listings_inline:n #1
   }
@@ -18821,7 +18831,6 @@ Copyright and Licence
 \cs_set_protected:Npn \lst@InlineG
   {
     \@@_boundary_inline_stream_begin:n { auto }
-    \cs_set_eq:NN \xeCJK_Boundary_and_NormalSp: \@@_code_normalspace:
     \bool_set_true:N \l_@@_listings_boundary_bool
     \@@_orig_listings_inline_group:
   }

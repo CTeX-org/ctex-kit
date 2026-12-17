@@ -678,7 +678,7 @@ v3.6.0（2018/01/23）起、到 v3.10.2 的 #456 修复之前，长标点（`Lon
 
 ### 行内代码语义与 `\xeCJKVerbAddon`（#808）
 
-**代码开头的符号（#1135）**：`\verb` 和 `\lstinline` 在局部分组内报告开头的 `NormalSpace` 字符。`listings` 等列盒子关闭后、输出前插入外围间距，计入 `\lst@currlwidth`，不计入 `\lst@lostspace`。`code-start-1135.lvt` 比较节点次序、列内伸缩量、外围总宽和连续空格；定宽测试须在 `\lstinline` 的可选参数中指定 `columns=fixed`。
+**代码开头的符号（#1135）**：`\verb` 局部报告 `NormalSpace`。`\lstinline` 仅在 `OutputBox` 内报告，避免让 `prebreak` 和 `postbreak` 参与捕获。若 `literate` 替换含颜色分组，等整个列盒子关闭后再插入外围间距，计入 `\lst@currlwidth` 而非 `\lst@lostspace`。`code-start-1135.lvt` 检查节点位置、列内伸缩、外层总宽、连续空格、着色替换和断行标记；定宽列需在命令的可选参数中指定。
 
 `\texttt` 只切换字体族，不表达代码语义；同一等宽字体也可能用于允许断行的普通正文。#808 所需的“片段内部取消 CJK–Latin 可见间距并保持半角/全角网格，外部仍有正常正文边界”已由公开命令 `\xeCJKVerbAddon` 提供：它在当前等宽字体度量下校准 CJK 单元、调整 CJK–CJK/CJK–Latin 间距，并禁止作用域内部自动断行。
 
