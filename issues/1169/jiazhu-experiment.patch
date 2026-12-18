@@ -1,0 +1,335 @@
+diff --git a/jiazhu/jiazhu.dtx b/jiazhu/jiazhu.dtx
+index 6252b4c5..02fea0bb 100644
+--- a/jiazhu/jiazhu.dtx
++++ b/jiazhu/jiazhu.dtx
+@@ -756,6 +756,7 @@ Copyright and Licence
+           }
+         \dim_sub:Nn \l_@@_remaining_width_dim
+           { \box_wd:N \l_@@_opening_box }
++        \dim_add:Nn \l_@@_pending_dim { \box_wd:N \l_@@_opening_box }
+       }
+     \tl_if_empty:NTF \l_@@_closing_tl
+       { \box_clear:N \l_@@_closing_box }
+@@ -772,15 +773,26 @@ Copyright and Licence
+ \cs_new_protected:Npn \@@_put_opening_box:
+   {
+     \bool_if:NT \l_@@_before_skip_bool
+-      { \skip_horizontal:N \l_@@_before_skip }
++      {
++        \skip_horizontal:N \l_@@_before_skip
++        \dim_add:Nn \l_@@_tail_dim { \l_@@_before_skip }
++      }
+     \box_if_empty:NF \l_@@_opening_box
+-      { \@@_put_mark_box:N \l_@@_opening_box }
++      {
++        \dim_add:Nn \l_@@_tail_dim { \box_wd:N \l_@@_opening_box }
++        \@@_put_mark_box:N \l_@@_opening_box
++      }
++    \dim_zero:N \l_@@_pending_dim
+     \cs_set_eq:NN \@@_put_opening_box: \prg_do_nothing:
+   }
++\dim_new:N \l_@@_pending_dim
+ \cs_new_protected:Npn \@@_put_closing_box:
+   {
+     \box_if_empty:NF \l_@@_closing_box
+-      { \@@_put_mark_box:N \l_@@_closing_box }
++      {
++        \dim_add:Nn \l_@@_tail_dim { \box_wd:N \l_@@_closing_box }
++        \@@_put_mark_box:N \l_@@_closing_box
++      }
+   }
+ \box_new:N \l_@@_opening_box
+ \box_new:N \l_@@_closing_box
+@@ -971,6 +983,11 @@ Copyright and Licence
+                       \l_@@_before_skip
+                     - \tex_glueshrink:D \l_@@_before_skip
+                   }
++                \dim_add:Nn \l_@@_pending_dim
++                  {
++                      \l_@@_before_skip
++                    - \tex_glueshrink:D \l_@@_before_skip
++                  }
+               }
+           }
+       }
+@@ -1058,6 +1075,7 @@ Copyright and Licence
+   {
+       \@@_split_lines:
+       \@@_put_closing_box:
++      \@@_grid_pad:
+       \@@_good_break:
+       \@@_hskip:N \l_@@_after_skip_tl
+     \group_end:
+@@ -1066,6 +1084,41 @@ Copyright and Licence
+ %    \end{macrocode}
+ % \end{macro}
+ %
++% \begin{macro}{\@@_grid_pad:, \@@_grid_ceil:N}
++% 打开 \opt{grid} 时，把夹注最后一段（含括弧）的宽度补足到正文字宽的整数倍，
++% 使夹注之后的正文回到字格上。补白放在盒子里，不会在断行处被丢弃。
++%    \begin{macrocode}
++\cs_new_protected:Npn \@@_grid_pad:
++  {
++    \bool_if:NT \l_@@_grid_bool
++      {
++        \dim_set_eq:NN \l_@@_tmp_dim \l_@@_tail_dim
++        \@@_grid_ceil:N \l_@@_tmp_dim
++        \dim_sub:Nn \l_@@_tmp_dim { \l_@@_tail_dim }
++        \dim_compare:nNnT \l_@@_tmp_dim > \c_zero_dim
++          { \hbox_to_wd:nn { \l_@@_tmp_dim } { } }
++      }
++  }
++%    \end{macrocode}
++% 把 |#1| 向上取整到正文字宽的整数倍。正文字宽不一定是整数个 sp，
++% 允许 0.01\,pt 的误差，以免把舍入误差补成一整格。
++%    \begin{macrocode}
++\cs_new_protected:Npn \@@_grid_ceil:N #1
++  {
++    \dim_set:Nn #1
++      {
++        \fp_to_dim:n
++          {
++            ceil ( ( #1 - 0.01pt ) / \l_@@_outer_unit_dim )
++            * \l_@@_outer_unit_dim
++          }
++      }
++  }
++\dim_new:N \l_@@_tail_dim
++\dim_new:N \l_@@_tmp_dim
++%    \end{macrocode}
++% \end{macro}
++%
+ % \begin{macro}{\@@_good_break:}
+ %    \begin{macrocode}
+ \cs_new_protected:Npn \@@_good_break:
+@@ -1097,9 +1150,46 @@ Copyright and Licence
+       }
+     \dim_compare:nNnTF \l_@@_width_dim > \l_@@_remaining_width_dim
+       { \@@_split_parshape_lines: }
+-      { \@@_typeset_remaining: }
++      {
++        \@@_typeset_remaining:
++        \@@_if_last_fits:TF
++          { \@@_typeset: }
++          {
++            \bool_set_true:N \l_@@_force_split_bool
++            \@@_split_parshape_lines:
++          }
++      }
+   }
+ \dim_new:N \l_@@_width_dim
++\bool_new:N \l_@@_force_split_bool
++%    \end{macrocode}
++% \end{macro}
++%
++% \begin{macro}[TF]{\@@_if_last_fits:}
++% 判断已排好的最后一段夹注能否放进当前行的剩余空间。
++% 最后一段之后还有后置括弧，打开 \opt{grid} 时还要补足到整格，这些都要算进去。
++% 尚未输出的前置括弧和前置空白已经从剩余空间里减掉了，这里补回来一起取整。
++%    \begin{macrocode}
++\prg_new_protected_conditional:Npnn \@@_if_last_fits: { TF }
++  {
++    \dim_compare:nNnTF \l_@@_remaining_width_dim = \c_max_dim
++      { \prg_return_true: }
++      {
++        \dim_set:Nn \l_@@_tmp_dim
++          {
++              \box_wd:N \l_@@_typeset_box
++            + \box_wd:N \l_@@_closing_box
++            + \l_@@_pending_dim
++          }
++        \bool_if:NT \l_@@_grid_bool
++          { \@@_grid_ceil:N \l_@@_tmp_dim }
++        \dim_compare:nNnTF
++          { \l_@@_tmp_dim - \l_@@_pending_dim }
++            > { \l_@@_remaining_width_dim + 0.01pt }
++          { \prg_return_false: }
++          { \prg_return_true: }
++      }
++  }
+ %    \end{macrocode}
+ % \end{macro}
+ %
+@@ -1120,14 +1210,61 @@ Copyright and Licence
+     \@@_split_lines:
+   }
+ \cs_new_protected:Npn \@@_split_parshape_lines_auxii:
++  {
++    \dim_set_eq:NN \l_@@_segment_dim \l_@@_remaining_width_dim
++    \bool_if:NF \l_@@_full_line_bool
++      { \@@_dim_normalize:N \l_@@_segment_dim }
++    \@@_split_parshape_lines_build:
++    \bool_if:NTF \l_@@_force_split_bool
++      {
++        \bool_set_false:N \l_@@_force_split_bool
++        \@@_force_split_loop:
++        \box_if_empty:NTF \g_@@_last_box
++          { \@@_split_parshape_lines_auxi: }
++          {
++            \box_set_wd:Nn \l_@@_typeset_box { \l_@@_segment_dim }
++            \@@_split_parshape_lines_output:
++          }
++      }
++      { \@@_split_parshape_lines_output: }
++  }
++%    \end{macrocode}
++% 整条夹注能放进本行，只是加上后置括弧（或补足整格）以后放不下时，
++% 逐次把本行的夹注行收窄一个夹注字宽，直到有内容移到下一行，
++% 从而让后置括弧随最后一段换行，不会伸出行尾，也不会出现在行首。
++% 收窄后的盒子仍占满本行的剩余空间。
++%    \begin{macrocode}
++\cs_new_protected:Npn \@@_force_split_loop:
++  {
++    \box_if_empty:NT \g_@@_last_box
++      {
++        \dim_sub:Nn \l_@@_remaining_width_dim { \l_@@_unit_dim }
++        \dim_compare:nNnF \l_@@_remaining_width_dim < \l_@@_unit_dim
++          {
++            \@@_split_parshape_lines_build:
++            \@@_force_split_loop:
++          }
++      }
++  }
++\cs_new_protected:Npn \@@_split_parshape_lines_output:
++  {
++    \bool_if:NF \l_@@_full_line_bool
++      { \skip_horizontal:N \l_@@_unit_stretch_skip }
++    \@@_typeset:
++    \box_if_empty:NF \g_@@_last_box
++      { \@@_split_remaining_lines: }
++  }
++\dim_new:N \l_@@_segment_dim
++\cs_new_protected:Npn \@@_split_parshape_lines_build:
+   {
+     \vbox_set:Nn \l_@@_typeset_box
+       {
++        \int_set:Nn \tex_tolerance:D { 10000 }
+         \bool_if:NTF \l_@@_full_line_bool
+           { \int_set:Nn \tex_looseness:D { -1 } }
+           { \@@_dim_normalize:N \l_@@_remaining_width_dim }
+         \@@_parshape:
+-        \hbox_unpack_drop:N \l_@@_text_box
++        \hbox_unpack:N \l_@@_text_box
+         \para_raw_end:
+         \int_compare:nNnTF \tex_prevgraf:D > \l_@@_lines_int
+           {
+@@ -1136,11 +1273,6 @@ Copyright and Licence
+           }
+           { \box_gclear:N \g_@@_last_box }
+       }
+-    \bool_if:NF \l_@@_full_line_bool
+-      { \skip_horizontal:N \l_@@_unit_stretch_skip }
+-    \@@_typeset:
+-    \box_if_empty:NF \g_@@_last_box
+-      { \@@_split_remaining_lines: }
+   }
+ \cs_new_protected:Npn \@@_fill_newline:
+   {
+@@ -1189,7 +1321,9 @@ Copyright and Licence
+ %    \begin{macrocode}
+ \cs_new_protected:Npn \@@_typeset:
+   {
++    \dim_zero:N \l_@@_tail_dim
+     \@@_put_opening_box:
++    \dim_add:Nn \l_@@_tail_dim { \box_wd:N \l_@@_typeset_box }
+     \@@_put_box:N \l_@@_typeset_box
+   }
+ \cs_new_protected:Npn \@@_typeset_remaining:
+@@ -1212,7 +1346,18 @@ Copyright and Licence
+       }
+     \int_compare:nNnTF \g_@@_lines_int > \l_@@_lines_int
+       { \@@_typeset_remaining_auxii: }
+-      { \@@_typeset_remaining_auxiii: }
++      {
++        \int_compare:nNnTF \g_@@_lines_int > \c_one_int
++          {
++            \@@_measure_rows:N \l_@@_typeset_box
++            \dim_compare:nNnTF
++              \l_@@_last_row_dim
++                > { \l_@@_first_row_dim + 0.25 \l_@@_unit_dim }
++              { \@@_typeset_remaining_auxii: }
++              { \@@_typeset_remaining_auxiii: }
++          }
++          { \@@_typeset_remaining_auxiii: }
++      }
+   }
+ \cs_new_protected:Npn \@@_typeset_remaining_auxii:
+   {
+@@ -1232,13 +1377,58 @@ Copyright and Licence
+             \tex_baselineskip:D + \box_ht:N \l_@@_typeset_box
+           }
+       }
+-    \@@_typeset:
+   }
+ \dim_new:N \l_@@_step_dim
+ \int_new:N \g_@@_lines_int
+ %    \end{macrocode}
+ % \end{macro}
+ %
++% \begin{macro}{\@@_measure_rows:N}
++% 量出夹注第一行与最后一行的自然宽度。最后一行比第一行长时，
++% \cs{@@_typeset_remaining_auxi:} 继续加宽，直到最后一行不长于第一行。
++% 行首禁则可能把标点挤到最后一行，只看行数不足以保证这一点。
++% 标点在行末可能被压缩，所以允许四分之一个夹注字宽的误差，
++% 以免为了不到一个标点宽度的差别把夹注排成一长一短。
++%    \begin{macrocode}
++\cs_new_protected:Npn \@@_measure_rows:N #1
++  {
++    \dim_zero:N \l_@@_first_row_dim
++    \dim_zero:N \l_@@_last_row_dim
++    \vbox_set:Nw \l_@@_tmpa_box
++      \vbox_unpack:N #1
++      \bool_set_true:N \l_@@_last_row_bool
++      \int_while_do:nNnn \tex_lastnodetype:D = \c_one_int
++        { \@@_measure_rows_aux: }
++    \exp_last_unbraced:Ne \vbox_set_end:
++      {
++        \dim_set:Nn \l_@@_first_row_dim
++          { \dim_use:N \l_@@_first_row_dim }
++        \dim_set:Nn \l_@@_last_row_dim
++          { \dim_use:N \l_@@_last_row_dim }
++      }
++  }
++\cs_new_protected:Npn \@@_measure_rows_aux:
++  {
++    \box_set_to_last:N \l_@@_tmpb_box
++    \tex_unskip:D \tex_unpenalty:D
++    \hbox_set:Nn \l_@@_tmpb_box
++      {
++        \hbox_unpack_drop:N \l_@@_tmpb_box
++        \tex_unskip:D \tex_unskip:D \tex_unpenalty:D
++      }
++    \bool_if:NT \l_@@_last_row_bool
++      {
++        \dim_set:Nn \l_@@_last_row_dim { \box_wd:N \l_@@_tmpb_box }
++        \bool_set_false:N \l_@@_last_row_bool
++      }
++    \dim_set:Nn \l_@@_first_row_dim { \box_wd:N \l_@@_tmpb_box }
++  }
++\dim_new:N \l_@@_first_row_dim
++\dim_new:N \l_@@_last_row_dim
++\bool_new:N \l_@@_last_row_bool
++%    \end{macrocode}
++% \end{macro}
++%
+ % \begin{macro}{\@@_extract_max_width:N}
+ % 获取盒子中的实际最大行宽。
+ %    \begin{macrocode}
+@@ -1440,6 +1630,7 @@ Copyright and Licence
+     ratio                .fp_set:N = \l_@@_ratio_fp ,
+     bracketratio         .fp_set:N = \l_@@_bracket_ratio_fp ,
+     baselineshift       .dim_set:N = \l_@@_shift_dim ,
++    grid               .bool_set:N = \l_@@_grid_bool ,
+     lines                  .code:n = \@@_set_lines:n {#1} ,
+     shortcut               .code:n = \@@_add_shortcut:n {#1} ,
+     shortcut-              .code:n = \@@_remove_shortcuts:n {#1} ,
+@@ -1466,7 +1657,8 @@ Copyright and Licence
+     bracketratio        .initial:n = 2 ,
+     lines               .initial:n = 2 ,
+     halign              .initial:n = justified ,
+-    valign              .initial:n = middle
++    valign              .initial:n = middle ,
++    grid                .initial:n = false
+   }
+ %    \end{macrocode}
+ % \end{macro}
