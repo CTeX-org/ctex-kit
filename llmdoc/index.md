@@ -18,6 +18,7 @@
 
 ## reference
 
+- [jiazhu 双行夹注排版参考](reference/jiazhu-layout.md) — #1169 的规范来源、分行和字格检查、当前实现的限制，以及试验补丁的复现方法和适用范围。
 - #1145：`llmdoc/reference/build-and-test.md` 介绍 `zhmetrics-uptex` 的独立饮水映射、度量生成、示例校验和 CTAN 普通发行目录检查。验证方法见 `llmdoc/memory/reflections/1145-uptex-metrics.md`。
 
 - #1131：`llmdoc/reference/build-and-test.md` 说明 `ctxdoc` 如何加载本仓库的 `ctex` 和 `xeCJK`、`zhmetrics` 如何生成局部映射并校验两份 PDF，以及测试、文档、发布和 Agent 环境的字体来源。
@@ -39,6 +40,7 @@
 
 ## memory
 
+- [#1169 夹注分行和括号位置的核验](memory/reflections/1169-jiazhu-layout.md) — 为什么要同时比对逐行文字、PDF 坐标和直排渲染图。
 - [llmdoc/memory/reflections/1139-luamml-output.md](memory/reflections/1139-luamml-output.md) — 带标记 PDF 的回归测试如何正常结束并核验 MathML 单元格。
 - [llmdoc/memory/reflections/1136-luatex-setref.md](memory/reflections/1136-luatex-setref.md) — 反思：`\ctex_patch_cmd:Nnn` 重新分词对命令名的限制，以及如何按 `hyperref` 加载顺序验证引用后的间距。
 
