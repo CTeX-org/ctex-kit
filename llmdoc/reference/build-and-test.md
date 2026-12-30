@@ -221,8 +221,14 @@
 `tabular-cr01` 与 `boundary-bgroup01`、#1043 新增 `halign-amp-boundary01/02/03`、
 #1046 新增 `codedoc-meta-symmetry01`、#1047 新增 `hyperref-anchor-ecglue01`、
 #1057 新增 `fntef-nest-linebreak01`、#1091 新增 `fntef-entry-space01`、
-#1104 新增 `microtype-slot01`、#1110 新增 `hyperref-paragraph01` 与 `hyperref-paragraph02`，#1144 新增 `load-yinshui01` 至 `03`，共 130 项。完整接口契约见
+#1104 新增 `microtype-slot01`、#1110 新增 `hyperref-paragraph01` 与 `hyperref-paragraph02`，#1144 新增 `load-yinshui01` 至 `03`，当时共 130 项。完整接口契约见
 [[../memory/decisions/1010-boundary-register-public-api]]。
+
+### xeCJK 跨段链接与分组后的兼容性（#1108、#1110、#1170、#1174）
+
+- `hyperref-paragraph01` 检查链接在垂直模式结束时的处理（#1108）。
+- `hyperref-paragraph02` 保留跨段链接与直接输入的末行宽度实测值，不要求两者一律相等。检查活动栈为空、捕获和暂停深度归零；另测把 `\par` 放在链接外的替代写法，与直接输入比宽。撤回段落跟踪后，不再检查段落编号的传递次数（`carry`）。
+- `xeCJK/testfiles/` 新增四个 `.lvt`，总数从 133 项增至 137 项：`paragraph-tikz`（定宽节点）、`paragraph-beamer`（`allowframebreaks`）、`paragraph-tcolorbox`（`breakable`）和 `paragraph-aftergroup`（纯 TeX 分组与盒子结束后的记号顺序）。这些用例不依赖跨段链接，检查普通文档能否正常编译。
 
 ### 注册点的字体上下文与锚点出口的覆盖清单（`codedoc-meta-symmetry01`、`hyperref-anchor-ecglue01`，#1046／#1047）
 
