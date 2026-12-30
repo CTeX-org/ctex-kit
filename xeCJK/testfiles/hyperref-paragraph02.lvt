@@ -44,8 +44,8 @@
     \LastLineWidth {#3} \l_tmpb_dim
     \TYPE
       {
-        #1 :~ link = \dim_use:N \l_tmpa_dim ,~ direct = \dim_use:N \l_tmpb_dim
-        \dim_compare:nNnF { \l_tmpa_dim } = { \l_tmpb_dim } { ~ FAIL }
+        #1 :~ link = \dim_use:N \l_tmpa_dim ,~ direct = \dim_use:N \l_tmpb_dim ,~
+        delta = \dim_eval:n { \l_tmpa_dim - \l_tmpb_dim }
       }
   }
 \cs_new_protected:Npn \CompareBoxes #1#2#3
@@ -68,41 +68,12 @@
     \int_compare:nNnF { \g__xeCJK_boundary_suspend_depth_int } = { 0 }
       { \TYPE{FAIL:~suspend~depth} }
   }
-% 在 \begingroup 一类环境里排 #1 个段落，数分组结束时 \__xeCJK_boundary_par_carry:
-% 执行了几次。每个分组层级至多登记一次 \aftergroup，次数只取决于分组层数
-% （\group_begin: 与 \vbox_set:Nn 内部的分组），与段落数无关，1 段与 500 段
-% 结果相同；逐段登记时次数随段落数增长，排版时间按段落数平方增长（PR #1113 审查）。
-\int_new:N \g_test_carry_int
-\cs_new_protected:Npn \ManyParagraphsInGroup #1
-  {
-    \int_gzero:N \g_test_carry_int
-    \cs_set_eq:NN \test_orig_carry: \__xeCJK_boundary_par_carry:
-    \cs_gset_protected:Npn \__xeCJK_boundary_par_carry:
-      { \int_gincr:N \g_test_carry_int \test_orig_carry: }
-    \vbox_set:Nn \l_tmpa_box
-      {
-        \hsize=200pt
-        \group_begin:
-          \prg_replicate:nn {#1} { x \par }
-        \group_end:
-      }
-    \cs_gset_eq:NN \__xeCJK_boundary_par_carry: \test_orig_carry:
-    \TYPE { #1~paragraphs~in~a~group:~carry~ran~\int_use:N \g_test_carry_int \c_space_tl times }
-  }
-\cs_new_protected:Npn \ManyParagraphTests
-  {
-    \TEST{many~paragraphs~inside~a~group}
-      {
-        \ManyParagraphsInGroup { 1 }
-        \ManyParagraphsInGroup { 500 }
-      }
-  }
 \cs_new_protected:Npn \NewParTests #1
   {
     \xeCJKsetup{xCJKecglue=#1}
     \TEST{new~paragraph~after~link~body~(#1)}
       {
-        % 新段落开头不得按上一段末尾的类别补边界间距。
+        % Record the known spacing differences (#1110) separately from the workaround.
         \CompareLastLine { latin-then-cjk }
           { \href{u}{\LatinNewPar}前 } { Hello\par\leavevmode 前 }
         \CompareLastLine { cjk-then-latin }
@@ -132,14 +103,14 @@
       }
     \TEST{several~paragraphs~in~link~body~(#1)}
       {
-        % 每一段结束都要处理，不能只处理第一段。
+        % Include several paragraph boundaries in one link.
         \CompareLastLine { two-paragraphs }
           { \href{u}{\TwoPar}前 } { a\par b\par\leavevmode 前 }
         \CompareLastLine { three-paragraphs }
           { \href{u}{\ThreePar}前 } { a\par b\par c\par\leavevmode 前 }
         \CompareLastLine { two-paragraphs-cjk }
           { \href{u}{\TwoParCJK}x } { 中\par 文\par\leavevmode x }
-        % 两段之间的盒子里的段落不得认领 capture，盒子里的字符也不得留下。
+        % Include material typeset between paragraphs.
         \CompareLastLine { vbox-between-paragraphs }
           { \href{u}{\ParVbox}前 } { a\par\vbox{\hsize=3cm b\par}\leavevmode 前 }
         \CompareLastLine { vbox-then-paragraph }
@@ -151,6 +122,15 @@
           { \href{u}{\ParList}前 } { a\begin{itemize}\item b\end{itemize}\leavevmode 前 }
         \CompareLastLine { footnote-in-paragraph }
           { \href{u}{\ParFootnote}前 } { a\par b\footnote{x}\par\leavevmode 前 }
+        \AssertBalanced
+      }
+    \TEST{paragraph~break~outside~the~link~(#1)}
+      {
+        \CompareLastLine { link-then-break }
+          { \href{https://example.org}{Hello}\par 后 } { Hello\par 后 }
+        \CompareLastLine { separate-links }
+          { \href{https://example.org}{Hello}\par \href{https://example.org}{后} }
+          { Hello\par 后 }
         \AssertBalanced
       }
     \TEST{paragraphs~inside~boxes~(#1)}
@@ -172,6 +152,5 @@
 \START
 \NewParTests{false}
 \NewParTests{true}
-\ManyParagraphTests
 \END
 \end{document}

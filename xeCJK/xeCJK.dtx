@@ -2118,6 +2118,23 @@ Copyright and Licence
 % 无论是否加载 \pkg{hyperref}，\tn{ref} 前后都会自动插入
 % 适当的 CJKecglue。
 %
+% \changes{v3.11.1}{2026/12/30}{撤回跨段落的间距处理，恢复与 TikZ、Beamer 和
+%   \pkg{tcolorbox} 的兼容性（\#1170、\#1174）。说明跨段落链接的间距限制及替代写法（\#1110）。}
+% \textbf{已知限制：链接正文跨段落。}如果 \tn{href} 的正文通过宏结束一段，
+% 又开始新的一段，\pkg{xeCJK} 可能仍按上一段的字符类别插入间距。
+% 例如，加载 \pkg{hyperref} 后，下面的写法会在第二段的“后”字前多出一份中西文间距：
+% \begin{frameverb}
+%   \newcommand{\linktext}{Hello\par\leavevmode}
+%   \href{https://example.org}{\linktext}后
+% \end{frameverb}
+% 请将分段命令移到链接外。若两段文字都需要链接，请分段使用 \tn{href}，
+% 指向同一地址。普通的自动换行不需要拆分链接。
+% \begin{frameverb}
+%   \href{https://example.org}{Hello}\par 后
+%   % 若“后”也需要链接：
+%   \href{https://example.org}{Hello}\par \href{https://example.org}{后}
+% \end{frameverb}
+%
 % \textbf{已知限制：嵌套的盒子和脚注。}在 \tn{href} 或 \tn{mbox} 的正文中
 % 另排一个盒子时，\pkg{xeCJK} 可能把盒子里的字符误当作外层命令的首尾字符，
 % 于是命令两侧的间距与去掉外层命令后不同。例如，在默认设置下，
@@ -4657,12 +4674,6 @@ Copyright and Licence
 %   \@@_boundary_inline_stream_begin:nn,
 %   \@@_boundary_inline_stream_end:n,
 %   \@@_boundary_hmode_stream_end:n,
-%   \@@_boundary_par_end:,
-%   \@@_boundary_capture_reset:n,
-%   \@@_boundary_par_begin:,
-%   \@@_boundary_par_box:,
-%   \@@_boundary_par_set:n,
-%   \@@_boundary_par_carry:,
 %   \@@_boundary_hmode_transparent_begin:,
 %   \@@_boundary_hmode_transparent_end:,
 %   \@@_boundary_transparent_begin_hook:,
@@ -4842,9 +4853,6 @@ Copyright and Licence
 %    \begin{macrocode}
 \int_new:N \g_@@_boundary_capture_depth_int
 \int_new:N \g_@@_boundary_suspend_depth_int
-\int_new:N \g_@@_boundary_par_int
-\int_new:N \l_@@_boundary_par_int
-\int_new:N \l_@@_boundary_par_carry_level_int
 \seq_new:N \g_@@_boundary_active_seq
 \prop_new:N \g_@@_boundary_registered_prop
 \prop_new:N \g_@@_boundary_reserved_prop
@@ -4890,7 +4898,6 @@ Copyright and Licence
         \tl_new:c { g_@@_boundary_capture_#1_math_tail_space_skip_tl }
         \tl_new:c { g_@@_boundary_capture_#1_entry_tl }
         \tl_new:c { g_@@_boundary_capture_#1_tail_tl }
-        \tl_new:c { g_@@_boundary_capture_#1_par_tl }
       }
   }
 \@@_boundary_capture_allocate:n { 1 }
@@ -5580,134 +5587,6 @@ Copyright and Licence
       }
   }
 %    \end{macrocode}
-%
-% \changes{v3.11.0}{2026/10/05}{流式命令的正文结束一个或多个段落、又开始新段落时，
-%   新段落开头不再按之前段落里的类别补 \tn{CJKecglue} 等边界间距；正文在段落之间
-%   排有 \tn{vbox}、\env{center}、列表等内容时也是如此。
-%   这是 v3.10.0 起的回退（\#1110）。}
-%
-% 流式命令的正文结束段落之后，若又开始新段落，命令结束时已回到水平模式，
-% 但 capture 记录的入口 marker、源码空格和首尾类别都属于之前的段落：按它们
-% 重放，新段落开头就会多出边界间距（\#1110）。因此 capture 只跟随一个段落：
-% 每个段落在 |para/begin| 中取得新编号，capture 开始时记下当前编号。
-% |para/end| 结束这一段时，把跟随这一段的各层 capture 恢复到刚开始、尚未
-% 观察到任何内容的状态，并把记下的编号改为“等待这一段之后的下一段”（在编号
-% 前加 |p|）。同一层的下一段在 |para/begin| 中认领这些 capture：再重置一次，
-% 丢掉两段之间（垂直模式里）观察到的内容，例如两段之间 \tn{vbox} 里的字符；
-% 然后改记新段落的编号。这样正文结束几个段落，capture 就依次跟随几个段落，
-% 命令结束时只按最后一段里实际观察到的类别处理；什么都没观察到时没有可重放的
-% 入口 marker，也没有要放回的源码空格。
-%
-% 编号是局部变量：\tn{parbox}、\env{minipage} 等盒子内部的段落在盒子分组
-% 内取得自己的编号，盒子结束后恢复外层段落的编号，所以链接正文里的这类
-% 段落不会清空外层 capture。“同一层的下一段”靠编号判断：认领时当前编号必须
-% 正是 capture 等待的那一段。盒子会继承外层的编号，所以每个 \tn{vbox}（以及
-% \tn{vtop}、\tn{vcenter}）开始时由 \tn{everyvbox} 调用
-% \cs{@@_boundary_par_box:} 换上新编号，盒子里的第一段就不会认领外层的
-% capture。\tn{everyvbox} 原有的内容保留在前面；其他宏包之后整体改写
-% \tn{everyvbox} 时（\pkg{ulem} 在装饰正文里会这样做），盒子里的段落可能认领
-% 外层 capture，结果与只处理第一段时相同，不会报错。段落也可能在普通分组里开始（如
-% |{\leavevmode x}|），分组结束后仍在同一段落中，编号却会随分组恢复成
-% 上一段的值；盒子里的这种段落结束时就会把外层 capture 误认作同一段。
-% 因此段落在普通分组（\tn{currentgrouptype} 为 $1$ 或 $14$）中开始时，
-% 用 \tn{aftergroup} 把编号逐层带出这些分组，直到遇到盒子等其他分组为止。
-% 编号存放在按 \tn{currentgrouplevel} 索引的全局槽位
-% |g_@@_boundary_par_level_<层级>_tl| 中，分组结束时由
-% \cs{@@_boundary_par_carry:} 读取上一层的槽位。槽位按需用 \cs{tl_new:c}
-% 建立，数目只取决于出现过的分组深度；用 tl 而不用 int，避免每建一个槽位
-% 都分配一个计数器寄存器。同一分组层级至多登记一次
-% \tn{aftergroup}（\cs{l_@@_boundary_par_carry_level_int} 记下已登记的层级，
-% 随分组局部恢复），后面的段落只更新槽位：把正文整体包在 \tn{begingroup}
-% 一类环境（\pkg{setspace} 的 \env{spacing} 等）里排大量段落时，
-% \tn{aftergroup} 与槽位的数目都不随段落数增长。
-%
-% 命令结束时已经处于垂直模式的情形由
-% \cs{@@_boundary_inline_stream_end:n} 单独处理（\#1108），这里不重复。
-%    \begin{macrocode}
-\cs_new_protected:Npn \@@_boundary_par_end:
-  {
-    \int_step_inline:nn { \g_@@_boundary_capture_depth_int }
-      {
-        \str_if_eq:eeT
-          { \tl_use:c { g_@@_boundary_capture_##1_par_tl } }
-          { \int_use:N \l_@@_boundary_par_int }
-          {
-            \@@_boundary_capture_reset:n {##1}
-            \tl_gset:ce { g_@@_boundary_capture_##1_par_tl }
-              { p \int_use:N \l_@@_boundary_par_int }
-          }
-      }
-  }
-\cs_new_protected:Npn \@@_boundary_par_begin:
-  {
-    \int_gincr:N \g_@@_boundary_par_int
-    \int_step_inline:nn { \g_@@_boundary_capture_depth_int }
-      {
-        \str_if_eq:eeT
-          { \tl_use:c { g_@@_boundary_capture_##1_par_tl } }
-          { p \int_use:N \l_@@_boundary_par_int }
-          {
-            \@@_boundary_capture_reset:n {##1}
-            \tl_gset:ce { g_@@_boundary_capture_##1_par_tl }
-              { \int_use:N \g_@@_boundary_par_int }
-          }
-      }
-    \exp_args:NV \@@_boundary_par_set:n \g_@@_boundary_par_int
-  }
-\cs_new_protected:Npn \@@_boundary_par_box:
-  {
-    \int_gincr:N \g_@@_boundary_par_int
-    \int_set_eq:NN \l_@@_boundary_par_int \g_@@_boundary_par_int
-  }
-\cs_new_protected:Npn \@@_boundary_capture_reset:n #1
-  {
-    \clist_map_inline:nn
-      {
-        before , before_math_space_skip , first , last , entry , tail ,
-        math_tail_space_skip
-      }
-      { \tl_gclear:c { g_@@_boundary_capture_#1_##1_tl } }
-    \clist_map_inline:nn
-      { space_flag , math_tail_flag , math_tail_space_flag }
-      { \tl_gset:cn { g_@@_boundary_capture_#1_##1_tl } { false } }
-  }
-\cs_new_protected:Npn \@@_boundary_par_set:n #1
-  {
-    \int_set:Nn \l_@@_boundary_par_int {#1}
-    \int_case:nnT { \tex_currentgrouptype:D }
-      { { 1 } { } { 14 } { } }
-      {
-        \tl_if_exist:cF
-          { g_@@_boundary_par_level_ \int_use:N \tex_currentgrouplevel:D _tl }
-          {
-            \tl_new:c
-              { g_@@_boundary_par_level_ \int_use:N \tex_currentgrouplevel:D _tl }
-          }
-        \tl_gset:ce
-          { g_@@_boundary_par_level_ \int_use:N \tex_currentgrouplevel:D _tl }
-          {#1}
-        \int_compare:nNnF
-          { \l_@@_boundary_par_carry_level_int } = { \tex_currentgrouplevel:D }
-          {
-            \int_set:Nn \l_@@_boundary_par_carry_level_int
-              { \tex_currentgrouplevel:D }
-            \tex_aftergroup:D \@@_boundary_par_carry:
-          }
-      }
-  }
-\cs_new_protected:Npn \@@_boundary_par_carry:
-  {
-    \exp_args:Nv \@@_boundary_par_set:n
-      {
-        g_@@_boundary_par_level_
-        \int_eval:n { \tex_currentgrouplevel:D + 1 } _tl
-      }
-  }
-\AddToHook { para/begin } { \@@_boundary_par_begin: }
-\AddToHook { para/end } { \@@_boundary_par_end: }
-\tex_everyvbox:D \exp_after:wN
-  { \tex_the:D \tex_everyvbox:D \@@_boundary_par_box: }
-%    \end{macrocode}
 % \cs{@@_boundary_transparent_begin_hook:} 与 \cs{@@_boundary_transparent_end_hook:}
 % 在水平模式的 transparent 命令前后调用，默认什么都不做；\pkg{xeCJKfntef} 用它们在
 % 线型命令的正文里区分颜色等透明命令排出的 whatsit（\#1091）。
@@ -5909,12 +5788,6 @@ Copyright and Licence
         g_@@_boundary_capture_\int_use:N
         \g_@@_boundary_capture_depth_int _tail_tl
       }
-    \tl_gset:ce
-      {
-        g_@@_boundary_capture_\int_use:N
-        \g_@@_boundary_capture_depth_int _par_tl
-      }
-      { \int_use:N \l_@@_boundary_par_int }
 %    \end{macrocode}
     % 先把用户定义的 glue 实际排入临时盒并读取为 skip；后面的 e-type 只把
     % 已求值的 skip 数值序列化到本层 tl，不展开原始 \CJKglue/\CJKecglue 定义。
