@@ -1,0 +1,104 @@
+\input{regression-test}
+\documentclass{article}
+\usepackage[CheckSingle]{xeCJK}
+\setCJKmainfont{YinshuiSong-Regular.ttf}
+
+% Without the penalty the first line has room for one more character.
+\newcommand\CheckLastLine[2]{%
+  \setbox0=\vbox{%
+    \hsize=11em \parindent=0pt \rightskip=0pt plus 2em
+    一二三四五六七八九十方法#1\par
+    \setbox0=\lastbox
+    #2#1\par
+    \setbox2=\lastbox
+    \setbox4=\hbox{\unhbox0\unskip\unskip}%
+    \setbox6=\hbox{\unhbox2\unskip\unskip}%
+    \ifdim\wd4=\wd6
+      \TYPE{Last line matches #2#1}%
+    \else
+      \TYPE{Width mismatch: \the\wd4, expected \the\wd6}%
+    \fi
+  }%
+}
+
+\newenvironment{testinline}{}{}
+\begin{document}
+\setbox0=\hbox{$x$}
+\START
+
+\TEST{Keep the final two characters together}{
+  \CheckLastLine{。}{方法}
+  \CheckLastLine{。”}{方法}
+  \CheckLastLine{！”}{方法}
+  \CheckLastLine{……”}{方法}
+  \CheckLastLine{？！”}{方法}
+  \CheckLastLine{。）}{方法}
+  \xeCJKsetup{CheckSingle=false}
+  \CheckLastLine{。”}{法}
+}
+
+\ExplSyntaxOn
+\cs_new_eq:NN \test_saved_penalty: \xeCJK_widow_penalty:
+\cs_set_protected:Npn \xeCJK_widow_penalty:
+  {
+    \test_saved_penalty:
+    \int_set:Nn \l_tmpa_int { \tex_lastpenalty:D }
+    \TYPE{Widow~penalty:~\int_use:N \l_tmpa_int}
+  }
+\ExplSyntaxOff
+
+\TEST{End of paragraph and custom line breaks}{
+  \def\StopHere{\par}
+  \xeCJKsetup{WidowPenalty=456,NewLineCS+={\StopHere}}
+  方法。” \par
+  方法？！”\StopHere
+  方法。”\begin{quote}abc\end{quote}
+}
+
+\TEST{Do not treat punctuation in the middle of text as paragraph final}{
+  \def\SomeText{abc}
+  方法。”他又说\relax\par
+  方法。”\SomeText\par
+  方法。”1\par
+  方法。”“\par
+  \def\HiddenPar{\par}
+  方法。”\HiddenPar
+  方法。”{abc}\par
+  方法。 ”\par
+  \xeCJKsetup{InlineEnv+={testinline}}
+  方法。”\begin{testinline}abc\end{testinline}\par
+  \begin{tabular}{ll}方法。”&abc\end{tabular}
+  \par
+}
+
+\TEST{Spaces after punctuation with CJKspace enabled}{
+  \xeCJKsetup{CJKspace=true,CheckSingle=false}
+  \setbox0=\hbox{方法。” abc}%
+  \xeCJKsetup{CheckSingle=true}
+  \setbox2=\hbox{方法。” abc}%
+  \ifdim\wd0=\wd2 \TYPE{Same width}\else \TYPE{Width changed}\fi
+}
+
+\ExplSyntaxOn
+\cs_new_eq:NN \test_saved_right:N \xeCJK_FullRight_symbol:N
+\cs_set_protected:Npn \xeCJK_FullRight_symbol:N #1
+  { \TYPE{Punctuation:~#1} \test_saved_right:N #1 }
+\ExplSyntaxOff
+
+\TEST{Preserve the punctuation before display and inline math}{
+  \xeCJKsetup{PlainEquation=true}
+  方法。” $$1+2=3$$
+  方法……”\[x\]
+  方法。”$x$\par
+}
+
+% An outer command must occur directly in the input, not in a \TEST argument.
+\BEGINTEST{An outer command after consecutive closing punctuation}
+  \outer\def\StopHere{\par\TYPE{StopHere executed}}
+  方法。”\StopHere
+  方法？！”\StopHere
+  方法。” \StopHere
+\ENDTEST
+
+\END
+\end{document}
