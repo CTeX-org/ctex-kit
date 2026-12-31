@@ -263,10 +263,12 @@ else 分支的间距拆成两半输出：盒子内部放不可伸缩的 `kern` �
 
 1. 在入口字体与选项上下文中缓存普通词间空格、`\CJKecglue`、`\CJKglue`、`CJKspace` 与 `xCJKecglue` 状态。
 2. 保存并移除紧邻入口的源码空格和 xeCJK 写入的 marker，清空普通恢复状态。
-3. 启动一层 capture；Boundary↔CJK 的 interchar transition 会通过 `\@@_boundary_capture_class:n` 把实际 `CJK` / `default` 类别写入所有未暂停的活跃层。
-4. 首次观察记录首类别，随后更新末类别；外层 capture 因而也能观察内层命令，混合输出自然得到不同的首尾类别。
+3. 启动一层捕获。字符切换时，`\@@_boundary_capture_class:n` 上报实际类别。捕获深度为零时直接返回，否则调用 `\@@_boundary_capture_active:n`（#1180）。
+4. 暂停深度为零时，按从外到内的顺序更新所有活动层的末类别，将 `tail` 置为 `char`。每层只记录一次首类别，`stream` 和 `stream-ulem` 在此时补左边界。外层仍能观察内层命令的输出。
 
 结束路径根据入口前类别、实际首类别和左侧是否有源码空格重建左边界，排回盒子或保留原节点流，再把实际末类别写成 marker，让正常 Boundary→CJK/Default 恢复过程决定右边界。重放 Default 类 marker 时还要把源码空格检查使用的缓存同步为外层列表当前的 `\spacefactor`；盒子内部字符设置的值不会传播到外层。未观察到可见字符时，入口 marker 与源码空格原样恢复。
+
+`xeCJK/xeCJK.dtx` 在加载时按用途定义七个 `\c_@@_boundary_…_clist` 常量（#1179）：`math_space`、`cjk`、`ec_before`、`default`、`space_factor`、`simple_replay` 和 `source_space`。这些集合可以重叠，但不能互换。例如 `math` 属于左侧中西文间距判断用的 `ec_before`，不属于末字符归类用的 `default`。
 
 注册层把命令形状与恢复算法分开：
 
@@ -690,6 +692,8 @@ v3.6.0（2018/01/23）起、到 v3.10.2 的 #456 修复之前，长标点（`Lon
 | `\CJKglue` | CJK ↔ CJK | `0pt plus 0.08\baselineskip` | `\xeCJKsetup{CJKglue=...}` |
 | `\CJKecglue` | CJK ↔ 西文 | `~`（当前字体空格） | `\xeCJKsetup{CJKecglue=...}` |
 | 标点 kern | 标点 ↔ 标点/CJK | 由 PunctStyle 决定 | `\xeCJKsetkern` |
+
+#1181 只将默认 `CJKglue` 中的 `\skip_horizontal:n` 展开为 `\tex_hskip:D` 和 `\tex_glueexpr:D`。每次插入间距时仍读取当前 `\baselineskip`，不在加载时固定伸展量。局部设置的 `CJKglue` 在分组结束后恢复。
 
 ### 行内代码语义与 `\xeCJKVerbAddon`（#808）
 
