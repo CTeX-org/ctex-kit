@@ -13,7 +13,12 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / '.github/workflows'
-UPSTREAM = 'Lightspeed-Intelligence/agentic-workflow-template/.github/workflows/'
+TEMPLATE_REPO = 'Lightspeed-Intelligence/agentic-workflow-template'
+UPSTREAM = TEMPLATE_REPO + '/.github/workflows/'
+# Verify these three pins together against the upstream workflows on each upgrade.
+TEMPLATE_REF = '24b5f056266bcd59b25913d0a07787ff4cfae2b0'
+RUNTIME_REF = '71be485321d8d51c4549516e188c056ca7a89bea'
+CACHE_RESTORE = 'actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
 SETUP = '.github/scripts/agentic/setup-agent-tools.sh'
 REPO_GUARD = "github.repository == 'CTeX-org/ctex-kit'"
 SAME_REPO = 'github.event.pull_request.head.repo.full_name == github.repository'
@@ -24,7 +29,6 @@ def workflow(name):
 
 
 def test_callers():
-    refs = set()
     for name, remote, permissions in [
         ('pr-review', 'pr-review', {'contents': 'read', 'pull-requests': 'write'}),
         ('issue-dispatch', 'issue-dispatch', {'contents': 'read', 'issues': 'write'}),
@@ -33,9 +37,7 @@ def test_callers():
         caller = workflow('agentic-' + name)
         assert caller['permissions'] == {}
         job, = caller['jobs'].values()
-        path, ref = job['uses'].split('@')
-        assert path == UPSTREAM + remote + '.yml' and re.fullmatch('[a-f0-9]{40}', ref)
-        refs.add(ref)
+        assert job['uses'] == f'{UPSTREAM}{remote}.yml@{TEMPLATE_REF}', name
         assert job['permissions'] == permissions
         guard = REPO_GUARD
         inputs = {
@@ -62,7 +64,6 @@ def test_callers():
             mapping.update(PAT_TOKEN='PAT_TOKEN', FEISHU_WEBHOOK_TOKEN='FEISHU_LLMDOC_WEBHOOK_TOKEN')
         assert job['if'] == guard and job['with'] == inputs
         assert job['secrets'] == {k: '${{ secrets.' + v + ' }}' for k, v in mapping.items()}
-    assert len(refs) == 1
 
 
 def test_cache_manifest():
@@ -94,7 +95,12 @@ def test_cache_manifest():
     assert int(smoke['timeout-minutes']) > int(setup['timeout-minutes']) == 22
     assert SETUP in setup['run'] and 'run-setup-hook.sh' in setup['run']
     assert 'continue-on-error' not in setup
-    assert len([s for s in steps if s.get('uses', '').startswith('actions/cache/restore@')]) == len(manifest)
+    runtime, = [s for s in steps if s.get('with', {}).get('path') == '.trusted-policy']
+    assert runtime['uses'].startswith('actions/checkout@')
+    assert runtime['with']['repository'] == TEMPLATE_REPO
+    assert runtime['with']['ref'] == RUNTIME_REF
+    restores = [s['uses'] for s in steps if s.get('uses', '').startswith('actions/cache/restore@')]
+    assert restores == [CACHE_RESTORE] * len(manifest)
     assert not any('secrets.' in str(s) or 'actions/cache@' in str(s) for s in steps)
 
 
