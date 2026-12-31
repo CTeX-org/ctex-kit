@@ -4651,6 +4651,7 @@ Copyright and Licence
 %
 % \begin{macro}[int]{
 %   \@@_boundary_capture_class:n,
+%   \@@_boundary_capture_active:n,
 %   \@@_boundary_if_math_head:n,
 %   \@@_boundary_if_math_tail:n,
 %   \@@_boundary_if_math_tail_space:n,
@@ -4906,32 +4907,41 @@ Copyright and Licence
 \@@_boundary_capture_allocate:n { 2 }
 \@@_boundary_capture_allocate:n { 3 }
 
+%    \end{macrocode}
+% \changes{v3.11.1}{2026/12/31}{无活动命令时，减少中西文切换和西文词首
+%   检查命令边界的开销（\#1180）。}
+% 即使没有需要记录首尾类别的命令，字符切换时仍会调用
+% \cs{@@_boundary_capture_class:n}。把遍历各层记录的代码单独定义，
+% 使深度为零时的条件判断只需扫描一个短调用作为参数。
+%    \begin{macrocode}
 \cs_new_protected:Npn \@@_boundary_capture_class:n #1
   {
     \int_compare:nNnT
       { \g_@@_boundary_capture_depth_int } > \c_zero_int
+      { \@@_boundary_capture_active:n {#1} }
+  }
+\cs_new_protected:Npn \@@_boundary_capture_active:n #1
+  {
+    \int_compare:nNnT
+      { \g_@@_boundary_suspend_depth_int } = \c_zero_int
       {
-        \int_compare:nNnT
-          { \g_@@_boundary_suspend_depth_int } = \c_zero_int
+        \int_step_inline:nn { \g_@@_boundary_capture_depth_int }
           {
-            \int_step_inline:nn { \g_@@_boundary_capture_depth_int }
+            \tl_gset:cn { g_@@_boundary_capture_##1_last_tl } {#1}
+            \tl_if_empty:cT { g_@@_boundary_capture_##1_first_tl }
               {
-                \tl_gset:cn { g_@@_boundary_capture_##1_last_tl } {#1}
-                \tl_if_empty:cT { g_@@_boundary_capture_##1_first_tl }
+                \tl_gset:cn
+                  { g_@@_boundary_capture_##1_first_tl } {#1}
+                \tl_if_eq:cnTF
+                  { g_@@_boundary_capture_##1_kind_tl } { stream }
+                  { \@@_boundary_capture_emit_left:nn {##1} {#1} }
                   {
-                    \tl_gset:cn
-                      { g_@@_boundary_capture_##1_first_tl } {#1}
-                    \tl_if_eq:cnTF
-                      { g_@@_boundary_capture_##1_kind_tl } { stream }
+                    \tl_if_eq:cnT
+                      { g_@@_boundary_capture_##1_kind_tl } { stream-ulem }
                       { \@@_boundary_capture_emit_left:nn {##1} {#1} }
-                      {
-                        \tl_if_eq:cnT
-                          { g_@@_boundary_capture_##1_kind_tl } { stream-ulem }
-                          { \@@_boundary_capture_emit_left:nn {##1} {#1} }
-                      }
                   }
-                \tl_gset:cn { g_@@_boundary_capture_##1_tail_tl } { char }
               }
+            \tl_gset:cn { g_@@_boundary_capture_##1_tail_tl } { char }
           }
       }
   }
