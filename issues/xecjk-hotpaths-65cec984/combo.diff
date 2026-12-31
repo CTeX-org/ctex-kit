@@ -1,0 +1,157 @@
+--- a/xeCJK/xeCJK.dtx
++++ b/xeCJK/xeCJK.dtx
+@@ -4906,32 +4906,41 @@
+ \@@_boundary_capture_allocate:n { 2 }
+ \@@_boundary_capture_allocate:n { 3 }
+ 
++\clist_const:Nn \c_@@_bench_set_a_clist { math-space , math-space-frozen }
++\clist_const:Nn \c_@@_bench_set_b_clist { CJK , CJK-space , CJK-widow }
++\clist_const:Nn \c_@@_bench_set_c_clist { default , default-space , math }
++\clist_const:Nn \c_@@_bench_set_d_clist { default , default-space }
++\clist_const:Nn \c_@@_bench_set_e_clist { default , default-space , math , math-space , math-space-frozen , normalspace }
++\clist_const:Nn \c_@@_bench_set_f_clist { CJK , CJK-space , CJK-widow , default , math , normalspace }
++\clist_const:Nn \c_@@_bench_set_g_clist { CJK , CJK-space , CJK-widow , math , math-space , math-space-frozen }
+ \cs_new_protected:Npn \@@_boundary_capture_class:n #1
+   {
+     \int_compare:nNnT
+       { \g_@@_boundary_capture_depth_int } > \c_zero_int
+-      {
+-        \int_compare:nNnT
+-          { \g_@@_boundary_suspend_depth_int } = \c_zero_int
+-          {
+-            \int_step_inline:nn { \g_@@_boundary_capture_depth_int }
++      { \@@_boundary_capture_active:n {#1} }
++  }
++\cs_new_protected:Npn \@@_boundary_capture_active:n #1
++  {
++    \int_compare:nNnT
++      { \g_@@_boundary_suspend_depth_int } = \c_zero_int
++      {
++        \int_step_inline:nn { \g_@@_boundary_capture_depth_int }
++          {
++            \tl_gset:cn { g_@@_boundary_capture_##1_last_tl } {#1}
++            \tl_if_empty:cT { g_@@_boundary_capture_##1_first_tl }
+               {
+-                \tl_gset:cn { g_@@_boundary_capture_##1_last_tl } {#1}
+-                \tl_if_empty:cT { g_@@_boundary_capture_##1_first_tl }
++                \tl_gset:cn
++                  { g_@@_boundary_capture_##1_first_tl } {#1}
++                \tl_if_eq:cnTF
++                  { g_@@_boundary_capture_##1_kind_tl } { stream }
++                  { \@@_boundary_capture_emit_left:nn {##1} {#1} }
+                   {
+-                    \tl_gset:cn
+-                      { g_@@_boundary_capture_##1_first_tl } {#1}
+-                    \tl_if_eq:cnTF
+-                      { g_@@_boundary_capture_##1_kind_tl } { stream }
++                    \tl_if_eq:cnT
++                      { g_@@_boundary_capture_##1_kind_tl } { stream-ulem }
+                       { \@@_boundary_capture_emit_left:nn {##1} {#1} }
+-                      {
+-                        \tl_if_eq:cnT
+-                          { g_@@_boundary_capture_##1_kind_tl } { stream-ulem }
+-                          { \@@_boundary_capture_emit_left:nn {##1} {#1} }
+-                      }
+                   }
+-                \tl_gset:cn { g_@@_boundary_capture_##1_tail_tl } { char }
+               }
++            \tl_gset:cn { g_@@_boundary_capture_##1_tail_tl } { char }
+           }
+       }
+   }
+@@ -6409,8 +6418,7 @@
+             \int_use:N \g_@@_boundary_capture_depth_int _before_tl
+           }
+       }
+-    \clist_if_in:nVTF
+-      { math-space , math-space-frozen } \l_@@_boundary_node_tl
++    \clist_if_in:NVTF \c_@@_bench_set_a_clist \l_@@_boundary_node_tl
+       {
+         \tl_if_eq:NnTF \l_@@_boundary_node_tl { math-space }
+           { \@@_boundary_replay_before_math_space: }
+@@ -6472,7 +6480,7 @@
+ 
+ \cs_new_protected:Npn \@@_boundary_emit_left:nnn #1#2#3
+   {
+-    \clist_if_in:nnTF { math-space , math-space-frozen } {#2}
++    \clist_if_in:NnTF \c_@@_bench_set_a_clist {#2}
+       { \@@_boundary_emit_left_math_space:nnn {#1} {#2} {#3} }
+       { \@@_boundary_emit_left_normal:nnn {#1} {#2} {#3} }
+   }
+@@ -6507,7 +6515,7 @@
+   }
+ \cs_new_protected:Npn \@@_boundary_emit_left_normal:nnn #1#2#3
+   {
+-    \clist_if_in:nnTF { CJK , CJK-space , CJK-widow } {#2}
++    \clist_if_in:NnTF \c_@@_bench_set_b_clist {#2}
+       {
+         \str_if_eq:nnTF {#3} { math }
+           {
+@@ -6541,7 +6549,7 @@
+           }
+       }
+       {
+-        \clist_if_in:nnTF { default , default-space , math } {#2}
++        \clist_if_in:NnTF \c_@@_bench_set_c_clist {#2}
+           {
+             \str_if_eq:nnTF {#3} { CJK }
+               {
+@@ -6600,11 +6608,10 @@
+ 
+ \cs_new_protected:Npn \@@_boundary_set_last_from_node:n #1
+   {
+-    \clist_if_in:nnTF { CJK , CJK-space , CJK-widow } {#1}
++    \clist_if_in:NnTF \c_@@_bench_set_b_clist {#1}
+       { \tl_set:Nn \l_@@_boundary_last_tl { CJK } }
+       {
+-        \clist_if_in:nnT
+-          { default , default-space } {#1}
++        \clist_if_in:NnT \c_@@_bench_set_d_clist {#1}
+           { \tl_set:Nn \l_@@_boundary_last_tl { default } }
+         \str_if_eq:nnT {#1} { math }
+           { \tl_set:Nn \l_@@_boundary_last_tl { math } }
+@@ -6663,11 +6670,7 @@
+ %    \begin{macrocode}
+ \cs_new_protected:Npn \@@_boundary_replay_node:n #1
+     {
+-    \clist_if_in:nnT
+-      {
+-        default , default-space , math , math-space , math-space-frozen ,
+-        normalspace
+-      }
++    \clist_if_in:NnT \c_@@_bench_set_e_clist
+       {#1}
+       { \int_gset_eq:NN \g_@@_space_factor_int \tex_spacefactor:D }
+     \str_if_eq:nnTF {#1} { math-space }
+@@ -6689,8 +6692,7 @@
+                 \tl_gset:Nn \g_@@_last_node_tl { default }
+               }
+               {
+-                \clist_if_in:nnT
+-                  { CJK , CJK-space , CJK-widow , default , math , normalspace }
++                \clist_if_in:NnT \c_@@_bench_set_f_clist
+                   {#1}
+                   {
+                     \xeCJK_make_node:n {#1}
+@@ -6702,11 +6704,7 @@
+   }
+ \cs_new_protected:Npn \@@_boundary_enable_source_space:n #1
+   {
+-    \clist_if_in:nnT
+-      {
+-        CJK , CJK-space , CJK-widow , math , math-space ,
+-        math-space-frozen
+-      }
++    \clist_if_in:NnT \c_@@_bench_set_g_clist
+       {#1}
+       { \bool_gset_true:N \g_@@_glue_check_pending_bool }
+   }
+@@ -12574,7 +12572,7 @@
+ %    \begin{macrocode}
+ \keys_set:nn { xeCJK / options }
+   {
+-    CJKglue         = { \skip_horizontal:n { \c_zero_dim plus 0.08 \tex_baselineskip:D } } ,
++    CJKglue         = { \tex_hskip:D \tex_glueexpr:D \c_zero_dim plus 0.08 \tex_baselineskip:D \scan_stop: } ,
+     CJKecglue       = { ~ } ,
+     xCJKecglue      = false ,
+     CheckSingle     = false ,
