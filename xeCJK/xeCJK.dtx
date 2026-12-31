@@ -8902,7 +8902,8 @@ Copyright and Licence
 %
 % \changes{v3.11.1}{2026/12/31}{启用 \texttt{CheckSingle} 时，段末两个汉字后
 %  紧跟多个全角右标点（如「方法。”」）也能避免孤字成行。}
-% \begin{macro}{\@@_check_single_punct:nNNNw,\@@_check_single_punct_end:nNNw}
+% \begin{macro}{\@@_check_single_punct:nNNNw,\@@_check_single_punct_end:nNNw,
+%   \@@_check_single_punct_aux:nNNw}
 % |#2| 是待检查的文字，|#3| 是第一个右标点。仅当下一枚记号也是右标点时
 % 才读入它，将后续标点依次保存在 |#1| 中。遇到空格或其他记号就停止，
 % 交回原有的段末判断，以保留换行命令、环境和行间公式的处理。
@@ -8923,8 +8924,19 @@ Copyright and Licence
 \cs_new_protected:Npn \@@_check_single_punct_end:nNNw #1
   {
     \bool_if:NTF \l_@@_peek_ignore_spaces_bool
-      { \@@_check_single_aux:nNNw { #1 ~ } }
-      { \@@_check_single_aux:nNNw { #1 } }
+      { \@@_check_single_punct_aux:nNNw { #1 ~ } }
+      { \@@_check_single_punct_aux:nNNw { #1 } }
+  }
+%    \end{macrocode}
+% \cs{l_peek_token} 可能与 \tn{outer} 命令同义，此时不能将它作为宏参数
+% 交给 \cs{token_if_cs:NTF}。先读完暂存的文字和标点，再检查输入流中的
+% 下一枚记号。若它不能用作 |N| 型参数，原样放回文字、标点和尾随空格。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_check_single_punct_aux:nNNw #1#2#3
+  {
+    \peek_N_type:TF
+      { \@@_check_single_aux:nNNw {#1} #2 #3 }
+      { \@@_check_single_end:N #2 #3 #1 }
   }
 %    \end{macrocode}
 % \end{macro}
