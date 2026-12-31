@@ -537,21 +537,21 @@ Copyright and Licence
 % ~|\kern0pt|，也可以改用不同的自然宽度或去掉 shrink。这样检查会停在
 % 这枚 kern，不再继续向前寻找 xeCJK 写入的 marker。
 %
-% \begin{function}[updated=2013-06-26]{CheckSingle}
+% \begin{function}[updated=2026-12-31]{CheckSingle}
 %   \begin{syntax}
 %     CheckSingle = \meta{\TFF}
 %   \end{syntax}
-%   是否避免单个 CJK 文字单独占一个段落的最后一行。需要说明的是，这个选项只有在
-%   段末的最后一个字是 CJK 文字或者标点符号，并且倒数第二和第三个字都是文字才能
-%   正确处理孤字的问题。如果这倒数三个字有作为控制序列的参数的情况，那么一般
-%   来说也不能正确处理。
+%   是否避免单个 CJK 文字单独占一个段落的最后一行。当段末两个连续的 CJK 文字
+%   后面紧跟一个或多个全角右标点时，例如「方法。」和「方法。”」，仍在这两个
+%   文字之间设置 \opt{WidowPenalty}。连续的右标点之间不能有源码空格。如果段末的
+%   文字或标点是命令的参数，一般仍不能正确处理。
 % \end{function}
 %
 % \begin{function}[added=2015-04-08]{WidowPenalty}
 %   \begin{syntax}
 %     WidowPenalty = \Arg{penalty|(10000)}
 %   \end{syntax}
-%   使用 \texttt{CheckSingle} 选项后，设置段末三个汉字之间的 penalty。
+%   设置 \opt{CheckSingle} 为避免段末孤字而在文字之间插入的 penalty。
 %   初始值为 \num{10000}；也即，禁止在它们之间折行。
 % \end{function}
 %
@@ -8873,7 +8873,13 @@ Copyright and Licence
           {
             \bool_if:NTF \l_@@_peek_ignore_spaces_bool
               { \@@_check_single_space:NN }
-              { \@@_check_single_end:N }
+              {
+                \bool_lazy_and:nnTF
+                  { \@@_punct_if_right_p:N #2 }
+                  { \@@_punct_if_right_p:N \l_peek_token }
+                  { \@@_check_single_punct:nNNNw { } }
+                  { \@@_check_single_end:N }
+              }
           }
           {
             \bool_if:NTF \l_@@_peek_ignore_spaces_bool
@@ -8892,6 +8898,35 @@ Copyright and Licence
   }
 %    \end{macrocode}
 % \end{macro}
+% \end{macro}
+%
+% \changes{v3.11.1}{2026/12/31}{启用 \texttt{CheckSingle} 时，段末两个汉字后
+%  紧跟多个全角右标点（如「方法。”」）也能避免孤字成行。}
+% \begin{macro}{\@@_check_single_punct:nNNNw,\@@_check_single_punct_end:nNNw}
+% |#2| 是待检查的文字，|#3| 是第一个右标点。仅当下一枚记号也是右标点时
+% 才读入它，将后续标点依次保存在 |#1| 中。遇到空格或其他记号就停止，
+% 交回原有的段末判断，以保留换行命令、环境和行间公式的处理。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_check_single_punct:nNNNw #1#2#3#4
+  {
+    \xeCJK_peek_catcode_ignore_spaces:NTF \c_catcode_other_token
+      {
+        \bool_lazy_and:nnTF
+          { ! \l_@@_peek_ignore_spaces_bool }
+          { \@@_punct_if_right_p:N \l_peek_token }
+          { \@@_check_single_punct:nNNNw }
+          { \@@_check_single_punct_end:nNNw }
+        { #1 #4 } #2 #3
+      }
+      { \@@_check_single_punct_end:nNNw { #1 #4 } #2 #3 }
+  }
+\cs_new_protected:Npn \@@_check_single_punct_end:nNNw #1
+  {
+    \bool_if:NTF \l_@@_peek_ignore_spaces_bool
+      { \@@_check_single_aux:nNNw { #1 ~ } }
+      { \@@_check_single_aux:nNNw { #1 } }
+  }
+%    \end{macrocode}
 % \end{macro}
 %
 % \begin{macro}[int]{\xeCJK_check_single_end:NNnw}
@@ -8951,17 +8986,24 @@ Copyright and Licence
 % \end{macro}
 %
 % \begin{macro}[int]{\xeCJK_check_single_equation:NNnNw}
+% \begin{macro}{\@@_check_single_display:nNNN}
 %    \begin{macrocode}
 \cs_new_protected:Npn \xeCJK_check_single_equation:NNnNw #1#2#3#4
   {
     \peek_catcode:NTF \c_math_toggle_token
       {
-        \xeCJK_widow_penalty: \@@_check_single_end:N #1
-        \xeCJK_make_node:n { CJK-widow } #2 #4
+        \xeCJK_widow_penalty:
+        \tl_trim_spaces_apply:nN {#3} \@@_check_single_display:nNNN #1 #2 #4
       }
       { \@@_check_single_end:N #1 #2#3#4 }
   }
 %    \end{macrocode}
+% |#1| 还可能含有连续的右标点，行间公式前只去掉末尾的空格。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_check_single_display:nNNN #1#2#3#4
+  { \@@_check_single_end:N #2 \xeCJK_make_node:n { CJK-widow } #3 #1 #4 }
+%    \end{macrocode}
+% \end{macro}
 % \end{macro}
 %
 % \changes{v3.2.3}{2013/06/11}
