@@ -1168,7 +1168,7 @@ test.yml 的 weekly `schedule`（周一 UTC 12:00）触发时若 TL bypass cache
 - **运行后失败的任务**：列出任务名和结论。
 - **没有分配到机器的任务**：结论为 `cancelled`、没有任何步骤、`runner_id` 为 0。这些任务没有运行，不算测试失败。正文写明缺机器的平台，并给出 `gh run rerun <run-id> --repo CTeX-org/ctex-kit --failed`。
 
-只缺机器时也要开 Issue，但不附上游更新的排查说明。两类同时出现时都写。读取任务列表失败时，退回到只写 `test-result` 失败，仍然开 Issue。`test-result` 和各平台的 `result` 只是重复其他任务的失败，不列入清单。这些行为由 `scripts/test_ci_status.py` 用替代的 `gh` 离线运行实际脚本来验证。
+只缺机器时也要开 Issue，但不附上游更新的排查说明。两类同时出现时都写。检出仓库或读取任务列表失败时，退回到只写 `test-result` 失败，仍然开 Issue。`test-result` 和各平台的 `result` 只是重复其他任务的失败，不列入清单。这些行为由 `scripts/test_ci_status.py` 用替代的 `gh` 离线运行实际脚本来验证。
 
 权限为 `issues: write`（开 Issue／评论）、`actions: read`（读取任务列表，并用 `gh run download` 拉本次 run 的 diff artifact）、`contents: read`（检出脚本）。
 

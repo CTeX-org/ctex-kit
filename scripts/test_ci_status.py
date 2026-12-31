@@ -169,7 +169,7 @@ case "$1 $2" in
 esac
 """
 
-    def issue(self, jobs, existing='', diff=''):
+    def issue(self, jobs, existing='', diff='', checkout=True):
         with tempfile.TemporaryDirectory() as directory:
             tmp = Path(directory)
             (tmp / 'gh').write_text(self.STUB)
@@ -180,7 +180,7 @@ esac
                        EXISTING=existing, DIFF=diff, REPO=REPO, RUN_ID='7', SERVER='https://github.com',
                        GITHUB_REPOSITORY=REPO, GITHUB_RUN_ID='7', GITHUB_RUN_ATTEMPT='1')
             result = subprocess.run(['bash', '-e', '-c', job_script('test.yml', 'file-issue-on-schedule-failure')],
-                                    cwd=ROOT, env=env, capture_output=True, text=True)
+                                    cwd=ROOT if checkout else tmp, env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             return (tmp / 'issue').read_text()
 
@@ -205,10 +205,12 @@ esac
         self.assertTrue(text.startswith('issue\ncomment\n12\n'))
         self.assertIn('macOS 缺机器，建议重跑', text)
 
-    def test_unreadable_job_list_still_files_the_issue(self):
-        text = self.issue(None)
-        self.assertTrue(text.startswith('issue\ncreate\n'))
-        self.assertIn('- `test-result`（汇总）: failure', text)
+    def test_missing_information_still_files_the_issue(self):
+        self.assertIn('      - uses: actions/checkout@v7\n        continue-on-error: true\n',
+                      job_text('test.yml', 'file-issue-on-schedule-failure'))
+        for text in (self.issue(None), self.issue(self.LOST, checkout=False)):
+            self.assertTrue(text.startswith('issue\ncreate\n'))
+            self.assertIn('- `test-result`（汇总）: failure', text)
 
 
 @patch.dict(os.environ, GITHUB_REF_NAME='xeCJK-v3.11.0', GITHUB_SHA=SHA)
