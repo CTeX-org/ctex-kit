@@ -6399,6 +6399,27 @@ Copyright and Licence
 \cs_new_eq:NN \@@_boundary_transparent_box_hook: \prg_do_nothing:
 \cs_new_eq:NN \@@_boundary_last_box_begin_hook: \prg_do_nothing:
 
+%    \end{macrocode}
+% \changes{v3.11.1}{2026/12/31}{预先整理命令边界使用的固定类别列表，减少
+%   \tn{mbox} 和 \tn{href} 等命令的排版开销（\#1179）。}
+% 各列表只在加载时解析一次。左侧间距、末字符类别和重放标记所需的
+% 分类不同，例如 |math| 参与中西文间距判断，但不属于 |default| 类。
+%    \begin{macrocode}
+\clist_const:Nn \c_@@_boundary_math_space_clist
+  { math-space , math-space-frozen }
+\clist_const:Nn \c_@@_boundary_cjk_clist
+  { CJK , CJK-space , CJK-widow }
+\clist_const:Nn \c_@@_boundary_ec_before_clist
+  { default , default-space , math }
+\clist_const:Nn \c_@@_boundary_default_clist
+  { default , default-space }
+\clist_const:Nn \c_@@_boundary_space_factor_clist
+  { default , default-space , math , math-space , math-space-frozen , normalspace }
+\clist_const:Nn \c_@@_boundary_simple_replay_clist
+  { CJK , CJK-space , CJK-widow , default , math , normalspace }
+\clist_const:Nn \c_@@_boundary_source_space_clist
+  { CJK , CJK-space , CJK-widow , math , math-space , math-space-frozen }
+
 \cs_new_protected:Npn \@@_boundary_replay_before:
   {
     \tl_set:Ne \l_@@_boundary_node_tl
@@ -6409,8 +6430,8 @@ Copyright and Licence
             \int_use:N \g_@@_boundary_capture_depth_int _before_tl
           }
       }
-    \clist_if_in:nVTF
-      { math-space , math-space-frozen } \l_@@_boundary_node_tl
+    \clist_if_in:NVTF \c_@@_boundary_math_space_clist
+      \l_@@_boundary_node_tl
       {
         \tl_if_eq:NnTF \l_@@_boundary_node_tl { math-space }
           { \@@_boundary_replay_before_math_space: }
@@ -6472,7 +6493,7 @@ Copyright and Licence
 
 \cs_new_protected:Npn \@@_boundary_emit_left:nnn #1#2#3
   {
-    \clist_if_in:nnTF { math-space , math-space-frozen } {#2}
+    \clist_if_in:NnTF \c_@@_boundary_math_space_clist {#2}
       { \@@_boundary_emit_left_math_space:nnn {#1} {#2} {#3} }
       { \@@_boundary_emit_left_normal:nnn {#1} {#2} {#3} }
   }
@@ -6507,7 +6528,7 @@ Copyright and Licence
   }
 \cs_new_protected:Npn \@@_boundary_emit_left_normal:nnn #1#2#3
   {
-    \clist_if_in:nnTF { CJK , CJK-space , CJK-widow } {#2}
+    \clist_if_in:NnTF \c_@@_boundary_cjk_clist {#2}
       {
         \str_if_eq:nnTF {#3} { math }
           {
@@ -6541,7 +6562,7 @@ Copyright and Licence
           }
       }
       {
-        \clist_if_in:nnTF { default , default-space , math } {#2}
+        \clist_if_in:NnTF \c_@@_boundary_ec_before_clist {#2}
           {
             \str_if_eq:nnTF {#3} { CJK }
               {
@@ -6600,11 +6621,10 @@ Copyright and Licence
 
 \cs_new_protected:Npn \@@_boundary_set_last_from_node:n #1
   {
-    \clist_if_in:nnTF { CJK , CJK-space , CJK-widow } {#1}
+    \clist_if_in:NnTF \c_@@_boundary_cjk_clist {#1}
       { \tl_set:Nn \l_@@_boundary_last_tl { CJK } }
       {
-        \clist_if_in:nnT
-          { default , default-space } {#1}
+        \clist_if_in:NnT \c_@@_boundary_default_clist {#1}
           { \tl_set:Nn \l_@@_boundary_last_tl { default } }
         \str_if_eq:nnT {#1} { math }
           { \tl_set:Nn \l_@@_boundary_last_tl { math } }
@@ -6662,12 +6682,8 @@ Copyright and Licence
 % 错用于盒外以 1000 生成的源码空格。
 %    \begin{macrocode}
 \cs_new_protected:Npn \@@_boundary_replay_node:n #1
-    {
-    \clist_if_in:nnT
-      {
-        default , default-space , math , math-space , math-space-frozen ,
-        normalspace
-      }
+  {
+    \clist_if_in:NnT \c_@@_boundary_space_factor_clist
       {#1}
       { \int_gset_eq:NN \g_@@_space_factor_int \tex_spacefactor:D }
     \str_if_eq:nnTF {#1} { math-space }
@@ -6689,8 +6705,7 @@ Copyright and Licence
                 \tl_gset:Nn \g_@@_last_node_tl { default }
               }
               {
-                \clist_if_in:nnT
-                  { CJK , CJK-space , CJK-widow , default , math , normalspace }
+                \clist_if_in:NnT \c_@@_boundary_simple_replay_clist
                   {#1}
                   {
                     \xeCJK_make_node:n {#1}
@@ -6702,11 +6717,7 @@ Copyright and Licence
   }
 \cs_new_protected:Npn \@@_boundary_enable_source_space:n #1
   {
-    \clist_if_in:nnT
-      {
-        CJK , CJK-space , CJK-widow , math , math-space ,
-        math-space-frozen
-      }
+    \clist_if_in:NnT \c_@@_boundary_source_space_clist
       {#1}
       { \bool_gset_true:N \g_@@_glue_check_pending_bool }
   }
