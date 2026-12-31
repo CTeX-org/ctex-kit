@@ -1034,11 +1034,11 @@ GitHub Actions 工作流当前包含以下主线：
 
 #### Agent 工作流的调用与验证
 
-三条入口固定到同一上游提交。上游负责模型执行、校验、发布与备用任务，本仓库保留事件、权限、增量审查历史、TeX 环境、缓存清单和本地推送检查。详见 [运行时维护说明](../../.github/agentic-runtime.md)。
+三条入口固定到同一上游提交，优先运行 Claude Code，备用为 Codex。两者均须显式配置服务地址。上游负责模型执行、校验、发布与备用任务，本仓库保留事件、权限、增量审查历史、TeX 环境、缓存清单和本地推送检查。详见 [运行时维护说明](../../.github/agentic-runtime.md)。
 
 `.github/agentic/caches.json` 声明 TeX Live 与 xeCJK 附加字体两组只读缓存。`.github/scripts/agentic/setup-agent-tools.sh` 从可信检出的 `.github` 目录读取 `tl_packages`，饮水随 TeX Live 安装。不要用待审查分支的文件补齐安装依赖。
 
-`scripts/test-agentic-workflow-contract.py` 离线验证调用方。运行时使用的提交应从上游工作流实际的检出步骤核对，不一定与调用方引用的提交一致。三条入口和工具检查都启用严格安装。`Run repository setup script` 失败会阻止模型启动，不能靠备用模型绕过。升级时除检查调用参数，还应复验旧候选保护、同一提交补建 PR、已合入分支复用和 `BLOCKED` 通知，不能仅凭安装成功判断行为一致。
+`scripts/test-agentic-workflow-contract.py` 离线检查三个入口使用的模板提交、工具检查检出的运行时提交，以及两组缓存使用的只读恢复 Action 版本。升级时先对照目标模板中实际检出的运行时和缓存恢复步骤，再同步本地工作流与测试中的预期版本。运行时提交不一定等于模板提交。检查 `setup (restore)` 日志时要区分缓存命中与未命中后重新安装，步骤成功不等于取回了缓存。三条入口和工具检查都启用严格安装。`Run repository setup script` 失败会阻止模型启动，不能靠备用模型绕过。升级时除检查调用参数，还应复验旧候选保护、同一提交补建 PR、已合入分支复用和 `BLOCKED` 通知，不能仅凭安装成功判断行为一致。
 
 ### 测试工作流：`.github/workflows/test.yml`
 
