@@ -1,5 +1,5 @@
-# Reusable workflow: 跑单个包 × 3 OS 测试. 由 test.yml 主 workflow 的 5 个
-# caller job 各自 `uses:` 调用 (ctex / xeCJK / zhnumber / CJKpunct / zhlineskip).
+# Reusable workflow: 在一个平台上跑单个包的测试. 由 _test-platform.yml 的 7 个
+# caller job 各自 `uses:` 调用.
 #
 # 这么拆是为了消除 GitHub Actions 在 matrix.pkg 维度上的"幽灵 cancelled job"
 # (动态 name `${{ matrix.pkg }} on ...` 在 strategy expansion 前 GH 会注册一个
@@ -13,6 +13,10 @@ on:
     inputs:
       pkg:
         description: '包名: ctex / xeCJK / zhnumber / CJKpunct / zhlineskip'
+        required: true
+        type: string
+      platform:
+        description: 'JSON object with os, shell, tl-pkgs, tl-bin-platform and tlmgr-exe. Defined in test.yml.'
         required: true
         type: string
       event-name:
@@ -34,7 +38,7 @@ on:
       tl-cache-week:
         # ISO 年-周 (例 "2026-W26"), 用作 TL bypass cache key 的时间维度.
         # 周内 cache hit, 跨周翻新. 由 changes job 在 ubuntu runner 上算
-        # 一次, 透传给所有 caller × 3 OS 保证 key 一致.
+        # 一次, 透传给所有平台的 caller 保证 key 一致.
         description: 'ISO 年-周字符串 (例 2026-W26). 由 test.yml changes job 计算.'
         required: true
         type: string
@@ -77,41 +81,11 @@ on:
 
 jobs:
   run:
-    strategy:
-      # 一个 OS 失败不取消其它. 我们想看到所有 OS 的结果.
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            shell: bash
-            tl-pkgs: ""
-            tl-bin-platform: x86_64-linux
-            tlmgr-exe: tlmgr
-          - os: macos-latest
-            shell: bash
-            tl-pkgs: ""
-            tl-bin-platform: universal-darwin
-            tlmgr-exe: tlmgr
-          - os: windows-latest
-            shell: C:\msys64\usr\bin\bash.exe -e {0}
-            # for `unzip` shipped with texlive
-            tl-pkgs: wintools.windows
-            tl-bin-platform: windows
-            # Windows 上 tlmgr 实际是 tlmgr.bat. msys2 bash 不按 PATHEXT
-            # 补后缀, sanity check 直调必须显式写出. 测试阶段不影响 — l3build
-            # 调的是 latex/xelatex/luatex 这些 .exe, 走 PATH 没问题.
-            tlmgr-exe: tlmgr.bat
-
-    # workflow_call 触发时, 整个 reusable workflow 在 caller 视角显示为
-    # 一个 check, 名字 = "<caller_job_id> / <reusable_job_id> (<matrix>)".
-    # 这里 matrix only os, name 取 os.
-    name: on ${{ matrix.os }}
-
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ fromJSON(inputs.platform).os }}
 
     defaults:
       run:
-        shell: ${{ matrix.shell }}
+        shell: ${{ fromJSON(inputs.platform).shell }}
 
     steps:
     - uses: actions/checkout@v7
@@ -126,7 +100,7 @@ jobs:
       uses: actions/cache@v6
       with:
         path: ${{ runner.temp }}/setup-texlive-action/${{ inputs.tl-version }}
-        # key 含 weekly + tl_packages hash. 见 test.yml warmup-tl 同款 key 注释.
+        # key 含 weekly + tl_packages hash. 见 _test-platform.yml warmup-tl 的 key 注释.
         key: tl-bypass-${{ runner.os }}-${{ inputs.tl-version }}-${{ inputs.tl-cache-week }}-${{ hashFiles('.github/tl_packages') }}
 
     # cache hit fast path. sanity check 用 `continue-on-error: true` 兜底 cache
@@ -134,7 +108,7 @@ jobs:
     # step.outcome == 'failure', 下面所有 fallback step 的 if 都同时 OR 这个
     # outcome, 让 setup-texlive fallback 自动接管.
     #
-    # Windows: tlmgr 是 tlmgr.bat, msys2 bash 不按 PATHEXT 补后缀, 所以 matrix
+    # Windows: tlmgr 是 tlmgr.bat, msys2 bash 不按 PATHEXT 补后缀, 所以平台参数
     # 里给出显式 tlmgr-exe (windows 用 tlmgr.bat, ubuntu/macos 用 tlmgr) — 不靠
     # continue-on-error 兜 Windows, 否则 Windows 每次都假阳 fallback 退化成跟没
     # bypass cache 一样慢.
@@ -143,11 +117,11 @@ jobs:
       if: steps.bypass-cache.outputs.cache-hit == 'true'
       continue-on-error: true
       run: |
-        TL_BIN="${{ runner.temp }}/setup-texlive-action/${{ inputs.tl-version }}/bin/${{ matrix.tl-bin-platform }}"
+        TL_BIN="${{ runner.temp }}/setup-texlive-action/${{ inputs.tl-version }}/bin/${{ fromJSON(inputs.platform).tl-bin-platform }}"
         echo "$TL_BIN" >> "$GITHUB_PATH"
         echo "Added to PATH: $TL_BIN"
         # 不联网, 用 cache 内的本地 db 简单 sanity check.
-        "$TL_BIN/${{ matrix.tlmgr-exe }}" version
+        "$TL_BIN/${{ fromJSON(inputs.platform).tlmgr-exe }}" version
 
     # ────────────────────────────────────────────────────────────────────
     # 以下是 cache miss 的 fallback 路径. 触发条件: cache miss, 或 cache hit
@@ -163,7 +137,7 @@ jobs:
       with:
         version: ${{ inputs.tl-version }}
         package-file: .github/tl_packages
-        packages: ${{ matrix.tl-pkgs }}
+        packages: ${{ fromJSON(inputs.platform).tl-pkgs }}
         update-all-packages: true
         cache: false
         repository: https://ctan.math.illinois.edu/systems/texlive/tlnet
@@ -177,7 +151,7 @@ jobs:
       with:
         version: ${{ inputs.tl-version }}
         package-file: .github/tl_packages
-        packages: ${{ matrix.tl-pkgs }}
+        packages: ${{ fromJSON(inputs.platform).tl-pkgs }}
         update-all-packages: true
         cache: false
         repository: https://ftp.fau.de/ctan/systems/texlive/tlnet
@@ -190,7 +164,7 @@ jobs:
       with:
         version: ${{ inputs.tl-version }}
         package-file: .github/tl_packages
-        packages: ${{ matrix.tl-pkgs }}
+        packages: ${{ fromJSON(inputs.platform).tl-pkgs }}
         update-all-packages: true
         cache: false
         repository: https://mirror.ctan.org/systems/texlive/tlnet
