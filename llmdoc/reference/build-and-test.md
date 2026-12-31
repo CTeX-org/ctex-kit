@@ -1051,13 +1051,15 @@ GitHub Actions 工作流当前包含以下主线：
 当前稳定事实如下：
 
 - 触发条件：`pull_request`、`push`、定时 `schedule`、`workflow_dispatch`
-- 操作系统矩阵：`ubuntu-latest`、`macos-latest`、`windows-latest`
+- 运行平台：`ubuntu-latest`、`macos-latest`、`windows-latest`
 - TeX Live 安装：`TeX-Live/setup-texlive-action@v4`
 - 依赖包清单：`.github/tl_packages`
-- 当前 CI 拆为 6 个独立 caller job（`test-ctex` / `test-xeCJK` / `test-xpinyin` / `test-zhnumber` / `test-CJKpunct` / `test-zhlineskip`；`test-ctex-luatex` 是 ctex 的 luatex 专属子 job，另计），各自 `uses: ./.github/workflows/_test-package.yml` 在 3 个 OS 上并行测试；`changes` 阶段用 paths-filter 决定 PR 上跑哪些 caller。`test-xpinyin` 额外传两个输入：`configs: test/config-cjk`（串行加跑 CJKutf8/pdfTeX 那条线）与 `needs-unihan: true`（unpack 阶段要生成拼音数据库）；`test-zhnumber` 也传 `configs: test/config-cjk`（#1008 起，实际排出汉字再量盒子的那条线只跑 xetex），但不需要 `needs-unihan`
+- 每个平台是一条独立的测试链：`linux`、`windows`、`macos` 三个 job 各调用一次 `_test-platform.yml`。链内先由 `warmup-tl` 预热 TeX Live 缓存，再并行调用七次 `_test-package.yml`，最后由 `result` 给出本平台的结论。某个平台等不到机器时，其他平台照常测试并给出结论
+- 检查名依次为 `<平台> / warmup-tl`、`<平台> / test-<包> / run` 和 `<平台> / result`。`scripts/ci_status.py` 按前两类名称判定完整回归，改名时要同步修改
+- 七组包测试是 `test-ctex`、`test-ctex-luatex`（`ctex` 的 LuaTeX 部分）、`test-xeCJK`、`test-xpinyin`、`test-zhnumber`、`test-CJKpunct` 和 `test-zhlineskip`。`test-xpinyin` 额外传两个输入：`configs: test/config-cjk`（串行加跑 CJKutf8/pdfTeX 那条线）与 `needs-unihan: true`（unpack 阶段要生成拼音数据库）；`test-zhnumber` 也传 `configs: test/config-cjk`（#1008 起，实际排出汉字再量盒子的那条线只跑 xetex），但不需要 `needs-unihan`
 - 主仓自家分支的 PR 会同时触发 push 与 pull_request 两次 `test.yml` 运行。pull_request 那次按设计跳过全部包测试（见 `.github/workflows/test.yml` 里 `concurrency` 与 `changes` job 上方的注释），在 PR 页面上显示为成功。判断测试是否通过要看 push 那次运行：用 `gh run list --branch <分支> --workflow test.yml` 查看 event 列。
 
-见 `.github/workflows/test.yml`。
+见 `.github/workflows/test.yml` 和 `.github/workflows/_test-platform.yml`。
 
 #### CI 字体策略
 
@@ -1089,17 +1091,17 @@ PR #799 暴露了一个稳定信号：`xeCJK/testfiles/listings-hash01.lvt` 新�
 
 判读方法是比较两次运行各自命中的缓存 key、`actions/cache` 记录里的缓存创建时间与体积，而不是只看 job 颜色。#1050 的实证：master 侧缓存创建于 08-03 00:44、319MB；PR 侧创建于 08-04 11:59、328MB——不同的创建时间和体积就是两份不同快照的直接证据。
 
-CI 现在的结构（PR #899 后）：
+CI 现在的结构：
 
 **阶段 0 — 按提交复用完整测试与 `changes` 路径过滤（#1151）：**
 
-分支和标签推送按完整 SHA 共用 `test.yml` 的并发组。取得执行资格后，`changes` 在 TeX Live 预热之前调用 `scripts/ci_status.py push`，排除自己，检查同一提交是否已经通过完整回归。命中时把原始运行链接写入摘要，不设置包开关，跳过预热和测试矩阵。只推送标签且没有可用记录时仍会执行全量测试。不同 SHA 不会互相取消，避免新提交取消仍有标签等待的测试。
+分支和标签推送按完整 SHA 共用 `test.yml` 的并发组。取得执行资格后，`changes` 在 TeX Live 预热之前调用 `scripts/ci_status.py push`，排除自己，检查同一提交是否已经通过完整回归。命中时把原始运行链接写入摘要，`packages` 输出为空，三个平台都跳过。只推送标签且没有可用记录时仍会执行全量测试。不同 SHA 不会互相取消，避免新提交取消仍有标签等待的测试。
 
 运行来自本仓库的 `push`、`schedule` 或 `workflow_dispatch`，且 `changes`、`test-result`、三平台预热和七组调用在每个平台上的实际 `Test <包名>` 步骤全部成功，才能作为依据。PR、部分执行、仅复用和全部跳过的记录不算。调整平台、调用名或测试步骤时要同步修改脚本和 `scripts/test_ci_status.py`，在仓库根目录运行 `python3 scripts/test_ci_status.py` 验证。手动触发、定时回归和 Actions 的重新运行不走自动复用。
 
-来自 fork 的 PR 运行 `dorny/paths-filter@v4`，检测哪些包目录被改，输出 6 个 bool（ctex / xeCJK / xpinyin / zhnumber / CJKpunct / zhlineskip）。需要执行的非 PR 回归不按路径筛选。同时把 `TL_VERSION`（顶层 env，如 `'2026'`）作 `tl-version` output 透传给 caller（workflow_call inputs 不能直接引用顶层 env）。
+来自 fork 的 PR 运行 `dorny/paths-filter@v4`，检测哪些包目录被改，把命中的包名（ctex / xeCJK / xpinyin / zhnumber / CJKpunct / zhlineskip）写成 JSON 数组，作为 `packages` 输出。需要执行的非 PR 回归不按路径筛选。同时把 `TL_VERSION`（顶层 env，如 `'2026'`）作 `tl-version` output 透传给 caller（workflow_call inputs 不能直接引用顶层 env）。
 
-依赖反查：ctex 依赖 xeCJK + zhnumber，所以改 xeCJK 或 zhnumber 同样会让 ctex job 跑；xpinyin 的 XeTeX 路线以工作树里的 xeCJK 为运行时依赖（`checkdeps` + `checkinit_hook`），所以改 `xeCJK/**` 也会让 xpinyin job 跑。公共改动（`.github/workflows/test.yml`，`.github/workflows/_test-package.yml`，`scripts/check-parallel.sh`，`scripts/ci_status.py`，`scripts/test_ci_status.py`，`support/**`，`Makefile`）让所有 6 个包都跑。
+依赖反查：ctex 依赖 xeCJK + zhnumber，所以改 xeCJK 或 zhnumber 同样会让 ctex job 跑；xpinyin 的 XeTeX 路线以工作树里的 xeCJK 为运行时依赖（`checkdeps` + `checkinit_hook`），所以改 `xeCJK/**` 也会让 xpinyin job 跑。公共改动（`.github/workflows/test.yml`，`.github/workflows/_test-platform.yml`，`.github/workflows/_test-package.yml`，`scripts/check-parallel.sh`，`scripts/ci_status.py`，`scripts/test_ci_status.py`，`support/**`，`Makefile`）让所有 6 个包都跑。
 
 #### 新增被多个 workflow 共用的脚本时要一起改触发白名单
 
@@ -1112,17 +1114,21 @@ CI 现在的结构（PR #899 后）：
 
 由此得到一条判读约束：**「看 job 有没有启动」不能作为检查生效的证据。** 前一种机制下 run 缺席，后一种机制下 run 在但内容为空，两者都可能被误读成「已经跑过了」。要确认，得看 `changes` job 的 filter 输出，或直接读两个 workflow 里的路径清单。
 
-**阶段 0.5 — `warmup-tl` job（cache 预热）：**
-`needs: changes`，`matrix.os = [ubuntu, macos, windows]` 3 job 并行。每 OS 1 个 job 跑 setup-texlive-action 装 + update，把 cache 填到当前 TLnet 最新 baseline。caller 命中缓存时，这是**唯一会实际运行 install-tl** 的地方 — 收敛 mirror 请求，避免 7 个 caller job × 3 OS = 21 路并发轰炸 mirror 触发 ETIMEDOUT。
+**阶段 1 — 三条平台链（`_test-platform.yml`）：**
+
+`linux`、`windows`、`macos` 都只依赖 `changes`。runner、shell 和 `tlmgr` 文件名等平台参数只在 `test.yml` 写一次，以 JSON 传给 `_test-platform.yml`，再传给 `_test-package.yml`。
+
+**不要让一条链依赖另一条链的任务。** `needs` 会等待所依赖任务的全部矩阵实例，而 macOS 可能长时间分配不到机器。`scripts/test_ci_status.py` 会检查三条链互不依赖。
+
+重跑失败任务时，GitHub 还会重跑依赖它们的任务。因此某个平台缺机器后，只会重跑该平台没有成功的任务、该平台的 `result` 和总的 `test-result`，其他平台保留原结果。GitHub 不能重跑尚未结束的运行，所以 Linux 或 Windows 偶发失败时，仍要等 macOS 结束才能重跑。
+
+**`warmup-tl`（预热缓存）** 每个平台一个，运行 setup-texlive-action 的安装和更新，把缓存填到当前 TLnet 最新 baseline。包测试命中缓存时，这是**唯一会实际运行 install-tl** 的地方，用来减少镜像请求，避免七组测试同时在三个平台上下载而触发 ETIMEDOUT。
 
 TeX Live 安装顺序统一为 `ctan.math.illinois.edu` → `ftp.fau.de/ctan` → `mirror.ctan.org`（自动重定向）。只有前一次安装失败才换镜像，第三次仍失败则任务失败。工作流中三次安装分别限时 10、10、30 分钟。预热、各包测试、文档、发布均保留按周共享的缓存；版本校验与 CTAN 上传按原有最小依赖安装。Agent 的 `setup-agent-tools.sh` 在没有可用的 `tlmgr` 时使用相同顺序，分别限时 4、4、6 分钟，给 20 分钟内的其他初始化步骤留出时间。
 
-历史：早期尝试 `SETUP_TEXLIVE_ACTION_FORCE_UPDATE_CACHE=1` 让 warmup 把 update 后的 TL 保到 uniqueKey（= primaryKey + uuid），让 caller 跳过 update 省 70s/caller。实测**不生效** — GH actions/cache 在 restoreCache 时按 restoreKeys 数组的 primaryKey 精确匹配优先，caller 命中老的纯 primaryKey entry（无 uuid），跳过 warmup 的 uniqueKey。现在的做法是绕开 setup-texlive-action 自带的缓存：warmup-tl 用 `actions/cache@v6` 把 update 之后的整个 TEXDIR 存到自定义的 bypass key，caller 命中后只把 `bin/<platform>` 加进 PATH，不再运行 setup-texlive-action；只有未命中或缓存损坏时才回退到 setup-texlive-action（`update-all-packages: true`），这样才能与仓库 `.tlg` baseline 一致。见 `test.yml` 里 `warmup-tl` job 上方的注释。
+历史：早期尝试 `SETUP_TEXLIVE_ACTION_FORCE_UPDATE_CACHE=1` 让 warmup 把 update 后的 TL 保到 uniqueKey（= primaryKey + uuid），让 caller 跳过 update 省 70s/caller。实测**不生效** — GH actions/cache 在 restoreCache 时按 restoreKeys 数组的 primaryKey 精确匹配优先，caller 命中老的纯 primaryKey entry（无 uuid），跳过 warmup 的 uniqueKey。现在的做法是绕开 setup-texlive-action 自带的缓存：warmup-tl 用 `actions/cache@v6` 把 update 之后的整个 TEXDIR 存到自定义的 bypass key，caller 命中后只把 `bin/<platform>` 加进 PATH，不再运行 setup-texlive-action；只有未命中或缓存损坏时才回退到 setup-texlive-action（`update-all-packages: true`），这样才能与仓库 `.tlg` baseline 一致。见 `_test-platform.yml` 里 `warmup-tl` job 上方的注释。
 
-**阶段 1 — 6 个 caller job 并行（uses reusable workflow）：**
-`test-ctex` / `test-xeCJK` / `test-xpinyin` / `test-zhnumber` / `test-CJKpunct` / `test-zhlineskip` 六个 caller job，各自 `uses: ./.github/workflows/_test-package.yml`，传 `pkg` / `event-name` / `tl-version` / `tl-cache-week` 输入。各 caller `needs: [changes, warmup-tl]` + `if: needs.changes.outputs.<pkg> == 'true'` 控是否跑。`test-xpinyin` 另传 `configs: test/config-cjk` 与 `needs-unihan: true` 两个输入，分别对应 CJKutf8/pdfTeX 那条线和拼音数据库生成（见下文）；`test-zhnumber` 也传 `configs: test/config-cjk`（#1008 起），但不需要 `needs-unihan`。
-
-每个 reusable workflow 实例内部 `strategy.matrix.os = [ubuntu-latest, macos-latest, windows-latest]`，三个 OS 并行。`fail-fast: false` 一个失败不取消其它。
+**七组包测试** 各自 `uses: ./.github/workflows/_test-package.yml`，传入 `pkg`、`platform`、`event-name`、`tl-version` 和 `tl-cache-week`，在同一平台上并行。它们只依赖本平台的 `warmup-tl`，并用 `if: contains(fromJSON(inputs.packages), '<pkg>')` 决定是否运行。`test-xpinyin` 另传 `configs: test/config-cjk` 与 `needs-unihan: true` 两个输入，分别对应 CJKutf8/pdfTeX 那条线和拼音数据库生成（见下文）；`test-zhnumber` 也传 `configs: test/config-cjk`（#1008 起），但不需要 `needs-unihan`。
 
 之所以拆 caller job 而非用 `matrix.pkg` 维度，是为了消除 GH Actions 在动态 name（`${{ matrix.pkg }} on ...`）strategy expansion 前注册 placeholder check 用未渲染模板作 name 然后 cancel 的"幽灵 job"行为。
 
@@ -1131,12 +1137,14 @@ TeX Live 安装顺序统一为 `ctan.math.illinois.edu` → `ftp.fau.de/ctan` �
 -（仅 `needs-unihan: true` 的 caller，目前只有 xpinyin）缓存并下载 `support/Unihan.zip`：unpack 阶段的 `texlua xpinyin.lua` 要用它生成拼音数据库，weekly cache key 与 `_check-doc-package.yml`（xeCJK 用）完全一致，两条 workflow 互相填对方的缓存。
   - `Unihan.zip` 不固定版本：CI 每周下载最新版，本地构建也会重新下载，所以断言具体汉字数据库读音的用例会随上游数据变化（例如 Unihan 18.0 把「噷」的首选读音从 hm 改成 xin1）。要测的是规则本身而不是某个字的收录读音时，用 `\setpinyin` 固定输入（实例见 `xpinyin/testfiles/pinyin-query01.lvt` 第 5d 项的注释，以及 `llmdoc/memory/lessons-learned.md` 的「上游数据变化让被测规则失去数据载体时，用受控输入固定被测值」）。
 - 跑 `Test <pkg>`（case 分支）：
-  - `ctex`：`../scripts/check-parallel.sh`，由 caller 传入的 `ENGINES` / `CONFIGS` / `LUATEX_BUCKETS` 决定并行方式：`test-ctex` 并行跑 pdftex / xetex / uptex 三个 engine 加三个 config，`test-ctex-luatex` 把 luatex 切成 4 桶并行。两个 job 各约 3–4min（`test.yml` 注释里的实测值）。
+  - `ctex`：`../scripts/check-parallel.sh`，由 caller 传入的 `ENGINES` / `CONFIGS` / `LUATEX_BUCKETS` 决定并行方式：`test-ctex` 并行跑 pdftex / xetex / uptex 三个 engine 加三个 config，`test-ctex-luatex` 把 luatex 切成 4 桶并行。两个 job 各约 3–4min（`_test-platform.yml` 注释里的实测值）。
   - `zhlineskip`：失败时 dump `build/test/*.log` 前 80 行。
   - 其他（xeCJK / xpinyin / zhnumber / CJKpunct）：主测试使用 `l3build check -q --show-log-on-error`，失败时输出完整原始日志；若传了 `configs`，主测试结束后再逐个串行跑 `l3build check -q -c <cfg>`，额外配置调用未添加该日志选项。两类调用还会传入 `L3BUILD_EXTRA_OPTIONS`：schedule 为 `--show-saves`，其他事件为 `-H`。ctex 的配置则由 `check-parallel.sh` 并行执行。
 
+**`result`（平台结论）** 依赖本平台的预热和七组包测试。全部成功才通过，只有来自 fork 的 PR 允许跳过未改动的包。
+
 **阶段 2 — `test-result` job（汇总）：**
-`test-result` 直接依赖 `changes`、`warmup-tl` 和七组包测试。选择测试失败时不能把随后全部跳过的任务算成通过。全量运行要求预热和所有包都成功；PR、删除引用和已复用的推送允许按设计跳过。分支保护仍可只检查 `test-result`。
+`test-result` 依赖 `changes` 和三个平台，全部成功才通过。只有 PR、删除引用和已复用的推送允许按设计跳过。选择测试失败时，不能把随后全部跳过的任务算成通过。它要等三个平台都结束；只想知道某个平台的结论时，看该平台的 `result`。分支保护可以只检查 `test-result`。
 
 失败时 artifact 上传（`actions/upload-artifact@v7`）：`${{ inputs.pkg }}/build/**/*.diff` 与
 `tmp/parallel-check/**/build/**/*.diff` 两条路径都要传（#1080），artifact name 含 pkg 名 + OS
@@ -1149,17 +1157,24 @@ TeX Live 安装顺序统一为 `ctan.math.illinois.edu` → `ftp.fau.de/ctan` �
 直接打进 job 日志（每份截断 200 行并提示总行数）：下载 artifact 要多一步，而 artifact 只在
 job 失败时才生成，路径不匹配时（即上面这个问题）完全没有诊断信息。该步骤不设 `set -e`——它是
 纯诊断，任何一环失败都不该盖掉真正的测试失败；用临时列表文件而非 `< <(...)` 进程替换收集
-`.diff` 路径，避开 windows matrix（`C:\msys64\usr\bin\bash.exe -e {0}`）的 shell 差异。
+`.diff` 路径，避开 Windows（`C:\msys64\usr\bin\bash.exe -e {0}`）的 shell 差异。
 
 #### 定时失败自动开 Issue 哨兵：`file-issue-on-schedule-failure`
 
 test.yml 的 weekly `schedule`（周一 UTC 12:00）触发时若 TL bypass cache miss，会走完整 `setup-texlive`（install + update-all），引入上游最新更新——所以定时任务是上游漂移导致回归时最先撞上的地方（#1080 的 tocloft／fontspec、#1048/#1050 的 l3backend／pgf 都是经定时或缓存路径发现的）。PR／push 触发的失败已经有红叉和 PR 评论提醒维护者，不需要额外开 Issue；只有无人盯着的定时失败才需要主动开 Issue。
 
-`file-issue-on-schedule-failure` job 的三重守卫：`if: always() && github.event_name == 'schedule' && github.repository == 'CTeX-org/ctex-kit' && needs.test-result.result == 'failure'`。`github.event_name == 'schedule'` 把 PR／push 排除在外；`github.repository` 守卫与 #874/#875 的 fork 屏蔽是同一种做法——fork 上的 schedule 仍会照常跑测试，只是不会开 Issue（fork 的 Issue 区无人看，也没有本仓的 `upstream` label，agentic 分派也只在主仓运行）。`needs` 列出 `test-result`、`warmup-tl` 以及各包 caller job（`test-ctex`／`test-ctex-luatex`／`test-xeCJK`／`test-xpinyin`／`test-zhnumber`／`test-CJKpunct`／`test-zhlineskip`），用于在 Issue 正文里列出具体是哪个阶段失败。`warmup-tl` 必须纳入：`test-result` 把 TeX Live 预热失败同样计为失败，此时各包 caller 因 `needs: warmup-tl` 全部 `skipped`，若清单不含 `warmup-tl` 就只剩「未能判定」、指不出真正的失败阶段（cache miss 时 `setup-texlive` 装包失败是定时任务的常见失败模式）；清单为空时还会退回到用 `test-result` 自身状态说明失败。权限为 `issues: write`（开 Issue／评论）、`actions: read`（`gh run download` 拉本次 run 的 diff artifact）、`contents: read`。
+`file-issue-on-schedule-failure` job 的三重守卫：`if: always() && github.event_name == 'schedule' && github.repository == 'CTeX-org/ctex-kit' && needs.test-result.result == 'failure'`。`github.event_name == 'schedule'` 把 PR／push 排除在外；`github.repository` 守卫与 #874/#875 的 fork 屏蔽是同一种做法——fork 上的 schedule 仍会照常跑测试，只是不会开 Issue（fork 的 Issue 区无人看，也没有本仓的 `upstream` label，agentic 分派也只在主仓运行）。它只依赖 `test-result`，失败任务由 `python3 scripts/ci_status.py failures` 从本次运行的任务列表中读取，并分成两类：
 
-去重按周粒度：标题固定为 `weekly test failure (YYYY-Www)`（`YYYY-Www` 取自 `date -u +%G-W%V`），命中已有同标题的 open Issue 则追加评论，否则新建；label 用仓库已有的 `upstream`（注意仓库里没有 `ci` 这个 label）。这样同一周内的多次失败（`schedule` 每周一只跑一次，但对失败的 run 重跑 failed jobs 会以同一 `schedule` 事件再次进入本 job）只在同一个 Issue 下累积评论，跨周才新开。注意本 job 守卫要求 `github.event_name == 'schedule'`，手动 `workflow_dispatch` 不会进入开 Issue 路径，因此同周去重不含手动触发场景。标题**刻意不含「疑似上游漂移」之类结论**：定时那次是否真的 cache miss、是否引入了上游更新，`file-issue` job 拿不到可靠信号（预热 `warmup-tl` 是 3-OS 矩阵 job，给它加单一 cache-hit output 有「哪个矩阵实例胜出不确定」的竞态），因此 Issue 正文改为条件化表述（`若 cache miss 则…；若命中则更可能是抖动或本仓问题`），把归因交给人看失败 diff 与失败分布判断（呼应 #1080「失败集合的分布差异才是成因线索」），不由标题或正文武断下结论。
+- **运行后失败的任务**：列出任务名和结论。
+- **没有分配到机器的任务**：结论为 `cancelled`、没有任何步骤、`runner_id` 为 0。这些任务没有运行，不算测试失败。正文写明缺机器的平台，并给出 `gh run rerun <run-id> --repo CTeX-org/ctex-kit --failed`。
 
-新建 Issue 的正文尽量给够排查起点：失败包清单；`gh run download --pattern 'ctex-kit-diff-*'` 拉本次 run 的 diff artifact，把每个 `.diff` 正文（单文件截断到 120 行、总量上限 40000 字节）贴进 fenced code block——这是判断“上游漂移还是本仓回归”最直接的信号，参见 #1080 的教训；环境指纹检查表和 #1080／#1048／#1074 上游根因反思的排查入口（见下方“上游宏包版本漂移的识别与基线处置”一节）；本地复现命令；以及“刷基线前先按上游根因分类”的提醒。拉不到 diff artifact 时退化为只给这次 run 的链接。追加到已有 Issue 的评论只含这次 run 的链接。
+只缺机器时也要开 Issue，但不附上游更新的排查说明。两类同时出现时都写。检出仓库或读取任务列表失败时，退回到只写 `test-result` 失败，仍然开 Issue。`test-result` 和各平台的 `result` 只是重复其他任务的失败，不列入清单。这些行为由 `scripts/test_ci_status.py` 用替代的 `gh` 离线运行实际脚本来验证。
+
+权限为 `issues: write`（开 Issue／评论）、`actions: read`（读取任务列表，并用 `gh run download` 拉本次 run 的 diff artifact）、`contents: read`（检出脚本）。
+
+去重按周粒度：标题固定为 `weekly test failure (YYYY-Www)`（`YYYY-Www` 取自 `date -u +%G-W%V`），命中已有同标题的 open Issue 则追加评论，否则新建；label 用仓库已有的 `upstream`（注意仓库里没有 `ci` 这个 label）。这样同一周内的多次失败（`schedule` 每周一只跑一次，但对失败的 run 重跑 failed jobs 会以同一 `schedule` 事件再次进入本 job）只在同一个 Issue 下累积评论，跨周才新开。注意本 job 守卫要求 `github.event_name == 'schedule'`，手动 `workflow_dispatch` 不会进入开 Issue 路径，因此同周去重不含手动触发场景。标题**刻意不含「疑似上游漂移」之类结论**：定时那次是否真的 cache miss、是否引入了上游更新，`file-issue` job 拿不到可靠信号（三个平台各自预热，命中情况可能不同），因此 Issue 正文改为条件化表述（`若 cache miss 则…；若命中则更可能是抖动或本仓问题`），把归因交给人看失败 diff 与失败分布判断（呼应 #1080「失败集合的分布差异才是成因线索」），不由标题或正文武断下结论。
+
+有任务运行后失败时，新建 Issue 的正文尽量给够排查起点：失败任务清单；`gh run download --pattern 'ctex-kit-diff-*'` 拉本次 run 的 diff artifact，把每个 `.diff` 正文（单文件截断到 120 行、总量上限 40000 字节）贴进 fenced code block——这是判断“上游漂移还是本仓回归”最直接的信号，参见 #1080 的教训；环境指纹检查表和 #1080／#1048／#1074 上游根因反思的排查入口（见下方“上游宏包版本漂移的识别与基线处置”一节）；本地复现命令；以及“刷基线前先按上游根因分类”的提醒。拉不到 diff artifact 时退化为只给这次 run 的链接。追加到已有 Issue 的评论包含这次 run 的链接、失败任务和缺机器的说明。
 
 Issue 用默认 `GITHUB_TOKEN` 创建，因此**不会**自动触发 `agentic-issue-dispatch.yml`：GitHub 刻意不为 `GITHUB_TOKEN` 产生的 `issues.opened` 事件再启动 workflow（防止 workflow 相互递归触发）。定时失败的 Issue 只承担「主动提醒维护者 + 附带诊断」的角色，后续分析需人工进行或另行接入。让它自动进入 agentic 分析需要给 dispatch 工作流加显式触发入口并改用能产生事件的身份，会触及 agentic runtime 的稳定性约束（契约测试刻意断言 issue dispatch 无 `workflow_dispatch`／`schedule` 入口），留作独立议题。这条 `GITHUB_TOKEN` 不触发下游的限制在设计前未被识别，是 PR #1087 review 阶段才由 bot 指出的，教训见反思 [[../memory/reflections/weekly-issue-heredoc-indent]]。
 

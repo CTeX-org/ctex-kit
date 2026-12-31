@@ -134,7 +134,7 @@ def require_all(source: str, fragments: tuple[str, ...], label: str) -> None:
 
 def test_tl_mirrors() -> None:
     """Run the Agent retry chain offline, using the warmup job as reference."""
-    steps = workflow('test')['jobs']['warmup-tl']['steps']
+    steps = workflow('_test-platform')['jobs']['warmup-tl']['steps']
     mirrors = [step['with']['repository'] for step in steps
                if step.get('uses', '').startswith('TeX-Live/setup-texlive-action@')]
     assert len(mirrors) == 3

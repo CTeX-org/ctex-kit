@@ -82,4 +82,4 @@ gh api repos/CTeX-org/ctex-kit/actions/jobs/<job-id> --jq '[.conclusion, (.steps
 gh api repos/CTeX-org/ctex-kit/check-runs/<job-id>/annotations --jq '.[] | .message'
 ```
 
-步骤数为 0、注解是 “The job was not acquired by Runner of type hosted even after multiple attempts” 时，是 GitHub 的 runner（多见于 macOS）没有接走这个 job，与分支改动无关。此时 `gh run view --log-failed` 没有任何输出。用 `gh run rerun <run-id> --failed` 重跑，再运行 `make check-pr-ci 2>&1`。
+步骤数为 0、注解是 “The job was not acquired by Runner of type hosted even after multiple attempts” 时，是 GitHub 的 runner（多见于 macOS）没有接走这个 job，与分支改动无关。此时 `gh run view --log-failed` 没有任何输出。等整个运行结束后，用 `gh run rerun <run-id> --failed` 重跑，再运行 `make check-pr-ci 2>&1`。`test.yml` 的三个平台互不依赖，重跑只涉及缺机器的平台和两级汇总，其他平台保留原结果。先看 `linux / result` 和 `windows / result`，就能确认其他平台是否通过。

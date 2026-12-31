@@ -1,0 +1,298 @@
+# Reusable workflow: one platform's complete test chain. test.yml calls it once
+# each for Linux, Windows and macOS. The three calls are independent, so a
+# platform that waits for machines delays only its own tests, and re-running
+# failed jobs touches only the chain that failed.
+
+name: test platform
+
+on:
+  workflow_call:
+    inputs:
+      platform:
+        # Defined once in test.yml and passed on to _test-package.yml.
+        description: 'JSON object with os, shell, tl-pkgs, tl-bin-platform and tlmgr-exe.'
+        required: true
+        type: string
+      packages:
+        description: 'JSON array of the packages to test.'
+        required: true
+        type: string
+      event-name:
+        description: 'Event that triggered test.yml.'
+        required: true
+        type: string
+      tl-version:
+        description: 'TeX Live version, from TL_VERSION in test.yml.'
+        required: true
+        type: string
+      tl-cache-week:
+        description: 'ISO year and week for the TeX Live cache key, for example 2026-W26.'
+        required: true
+        type: string
+
+jobs:
+  # ──────────────────────────────────────────────────────────────────────
+  # 阶段 1: 预热 TeX Live 缓存 + 用 actions/cache 自定义 save 整个 TEXDIR
+  # 到 weekly bypass key. 让 caller 完全跳过 setup-texlive-action.
+  #
+  # 动机: setup-texlive-action 的 cache 设计是"同 primaryKey immutable",
+  # 一旦保存就不更新. 即便 warmup 跑了 update-all, 也无法把 update 后的
+  # 状态回写到原 primaryKey, caller restore 时永远拿到的是 update 前的
+  # baseline, 必须自己再跑 70s+ 的 tlmgr update. mirror 抖动时 update
+  # 阶段单 step 卡 10min 不奇怪 (PR #899 实测 macos test-ctex 17min).
+  #
+  # 绕开方案: warmup-tl 跑完 setup-texlive 后, 把整个 $TEXDIR (默认
+  # $RUNNER_TEMP/setup-texlive-action/2026) 用 actions/cache@v6 save 到
+  # 自定义 key (含 year-week). caller 直接 restore 这份 cache + 把
+  # $TEXDIR/bin/<platform> 加入 PATH, 完全不跑 setup-texlive-action, 不
+  # 联网, 秒过.
+  #
+  # 周一翻周后, W## 内首个 run cache miss 触发完整 install + update-all
+  # 并 save 新 cache; 周内 PR / push 享用 cache hit. cache miss (例
+  # weekly 边界 + push race / cache eviction) 时 caller fallback 到
+  # setup-texlive-action. 周一 12 UTC 的 schedule 是 fallback 哨兵 (见
+  # test.yml 顶部 on.schedule 注释), 当周完全无 push 时由它兜底刷新 cache.
+  #
+  # warmup-tl 内部 3 mirror retry 应对 install-tl ETIMEDOUT (try 1
+  # illinois 10min, try 2 fau.de 10min, try 3 mirror.ctan.org 30min 兜底).
+  # ──────────────────────────────────────────────────────────────────────
+  warmup-tl:
+    runs-on: ${{ fromJSON(inputs.platform).os }}
+    defaults:
+      run:
+        shell: ${{ fromJSON(inputs.platform).shell }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # bypass cache (我们自己管的, 与 setup-texlive 内部 cache 解耦).
+      # key 含 year-week, 同周内 cache hit; 跨周翻新.
+      # path 用 setup-texlive 默认装的 $RUNNER_TEMP/setup-texlive-action/<version>.
+      - name: TL bypass cache (warmup save)
+        id: bypass-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/setup-texlive-action/${{ inputs.tl-version }}
+          # key 含 weekly + tl_packages hash:
+          #   - weekly: 周一翻周后 W## 内首个 run cache miss 自然刷新,
+          #     周内剩余 run 享用 cache hit (schedule 是 fallback 哨兵)
+          #   - tl_packages hash: 改 tl_packages (例加新包) 立即 invalidate, 防
+          #     PR 加新包时 release / 下游 caller 用到老 cache 找不到包 fail
+          #     (实测 zhlineskip-v1.0f 加 inconsolata 后老 cache 没含, release.yml
+          #     从 cache restore 后直接 fontspec 报 Inconsolatazi4 找不到).
+          key: tl-bypass-${{ runner.os }}-${{ inputs.tl-version }}-${{ inputs.tl-cache-week }}-${{ hashFiles('.github/tl_packages') }}
+
+      # cache hit: 跳过整个 setup-texlive 流程, 只 export PATH.
+      # cache miss: 跑 setup-texlive (3 mirror retry) + verification, cache 会在
+      # job 末尾自动 save (actions/cache@v6 行为).
+      #
+      # 用 step 级 continue-on-error 而非 `|| true` — cache 真损坏时 step 标记
+      # failure annotation, warmup 日志能看到, 否则 warmup 全绿但下游 caller
+      # 全走 fallback 重装就很难定位.
+      - name: Export PATH (cache hit fast path)
+        if: steps.bypass-cache.outputs.cache-hit == 'true'
+        continue-on-error: true
+        run: |
+          TL_BIN="${{ runner.temp }}/setup-texlive-action/${{ inputs.tl-version }}/bin/${{ fromJSON(inputs.platform).tl-bin-platform }}"
+          echo "$TL_BIN" >> "$GITHUB_PATH"
+          echo "Added to PATH: $TL_BIN"
+          # 用 cache 内的 tlmgr 验证一下 (不联网, 看本地 db 是否完好)
+          # Windows: tlmgr 实际是 tlmgr.bat, msys2 bash 不补 PATHEXT, 显式带后缀.
+          "$TL_BIN/${{ fromJSON(inputs.platform).tlmgr-exe }}" version
+
+      # 同 _test-package.yml 内的 retry 三段: 应对首次冷启动时 mirror
+      # ETIMEDOUT 间歇失败. 这里是唯一会真装 install-tl 的地方 — 一旦
+      # 这里成功保住 cache, 本平台的包测试全部走 bypass cache hit.
+      #
+      # 三次 retry 换不同 mirror, 避免单一 mirror 长时间不可达时 3 次
+      # 都炸 (实测 PR #899 上 ctan.math.illinois.edu 单点不通时 3 次
+      # 同 mirror 全 ETIMEDOUT). try 2 走德国 fau.de, try 3 走 ctan.org
+      # 全球自动重定向. try 1/2 短超时 10min 让换 mirror 反应快, try 3
+      # 30min 兜底 (冷启动正常 3-5min, 留余量).
+      - name: Install TeX Live (try 1, illinois mirror)
+        if: steps.bypass-cache.outputs.cache-hit != 'true'
+        id: tl1
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: TeX-Live/setup-texlive-action@v4
+        with:
+          version: ${{ inputs.tl-version }}
+          package-file: .github/tl_packages
+          packages: ${{ fromJSON(inputs.platform).tl-pkgs }}
+          repository: https://ctan.math.illinois.edu/systems/texlive/tlnet
+          # warmup 总是 update-all, 把 cache 推到 TLnet 最新.
+          update-all-packages: true
+          # 关掉 setup-texlive 内部的 cache, 让它每次真跑 install + update.
+          # 我们自己用 actions/cache@v6 (上面的 bypass-cache) 缓存 update
+          # 后的 TEXDIR. 内部 cache 的"同 primaryKey immutable"设计正是
+          # 我们要绕开的.
+          cache: false
+
+      - name: Install TeX Live (try 2, fau.de mirror)
+        if: steps.bypass-cache.outputs.cache-hit != 'true' && steps.tl1.outcome == 'failure'
+        id: tl2
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: TeX-Live/setup-texlive-action@v4
+        with:
+          version: ${{ inputs.tl-version }}
+          package-file: .github/tl_packages
+          packages: ${{ fromJSON(inputs.platform).tl-pkgs }}
+          repository: https://ftp.fau.de/ctan/systems/texlive/tlnet
+          update-all-packages: true
+          cache: false
+
+      - name: Install TeX Live (try 3, ctan.org auto-redirect, final)
+        if: steps.bypass-cache.outputs.cache-hit != 'true' && steps.tl1.outcome == 'failure' && steps.tl2.outcome == 'failure'
+        timeout-minutes: 30
+        uses: TeX-Live/setup-texlive-action@v4
+        with:
+          version: ${{ inputs.tl-version }}
+          package-file: .github/tl_packages
+          packages: ${{ fromJSON(inputs.platform).tl-pkgs }}
+          repository: https://mirror.ctan.org/systems/texlive/tlnet
+          update-all-packages: true
+          cache: false
+
+      # 验证 cache 真的 update 到了最新 TLnet (而非 tlmgr 在 mirror 不通时
+      # silent fallback 用本地老 db). 只在 cache miss 走 setup-texlive 时
+      # 跑 — cache hit 时跑这步会引入两个问题:
+      #   1. 本不需要联网, 反而联 mirror, mirror 抖动时把 warmup fail 掉,
+      #      本平台的包测试全被 needs: warmup-tl 阻塞 (这正是 bypass cache
+      #      最想避免的)
+      #   2. cache hit 时 TL 是 warmup 上次 verify 过的, 内容稳定
+      # cache hit 路径下 cache 真损坏怎么办: caller 端 export-path step 用
+      # continue-on-error 自愈, 走 setup-texlive fallback.
+      - name: Verify TL mirror reachable (fallback path only)
+        if: steps.bypass-cache.outputs.cache-hit != 'true'
+        run: |
+          out=$(tlmgr update --self --list 2>&1) || true
+          echo "$out"
+          if echo "$out" | grep -qiE "Unable to download|not verified"; then
+            echo "::error::tlmgr 报 mirror 不可达, silent fallback 用本地老 db. cache 写入的 TL revision 偏老, 下游 caller 测试一定 fail. 重跑 (rerun --failed)."
+            exit 1
+          fi
+
+  # ──────────────────────────────────────────────────────────────────────
+  # 阶段 2: 7 个 caller job, 每个 uses _test-package.yml. 用 reusable
+  # workflow 避免 matrix.pkg 维度造成的"幽灵 cancelled job" (动态 name
+  # 模板在 strategy expansion 前 GH 注册 placeholder check 用未渲染模板
+  # 作 name, 然后 cancel — 这是 GH Actions 已知行为).
+  #
+  # 都 needs warmup-tl: cache 已被本平台的 warmup 填好, caller 内的
+  # setup-texlive-action 走 cache hit, 不再有 mirror ETIMEDOUT 风险.
+  # ──────────────────────────────────────────────────────────────────────
+  # ctex 主测拆 2 job 并行: 实测 (PR #902) luatex 单 engine ~8min 远慢于
+  # 其他 3 engine 加起来 ~3min. 同一 caller 内开 5 进程 (3 engine + luatex
+  # 切 2 桶) 会 oversubscribe 4 vCPU 反而拖慢全体. 拆 job 后:
+  #   - test-ctex: pdftex/xetex/uptex 3 engine 并行 + Phase 2 configs
+  #   - test-ctex-luatex: luatex 切 4 桶并行, 独占 runner 4 vCPU
+  # 两 job 同时跑, wall-clock = max(两者), 都 ~3-4min, 整 run 进 6min 内.
+  test-ctex:
+    needs: warmup-tl
+    if: contains(fromJSON(inputs.packages), 'ctex')
+    uses: ./.github/workflows/_test-package.yml
+    with:
+      pkg: ctex
+      platform: ${{ inputs.platform }}
+      event-name: ${{ inputs.event-name }}
+      tl-version: ${{ inputs.tl-version }}
+      tl-cache-week: ${{ inputs.tl-cache-week }}
+      engines: pdftex xetex uptex
+      configs: test/config-cmap test/config-contrib test/config-ctxdoc
+
+  test-ctex-luatex:
+    needs: warmup-tl
+    if: contains(fromJSON(inputs.packages), 'ctex')
+    uses: ./.github/workflows/_test-package.yml
+    with:
+      pkg: ctex
+      platform: ${{ inputs.platform }}
+      event-name: ${{ inputs.event-name }}
+      tl-version: ${{ inputs.tl-version }}
+      tl-cache-week: ${{ inputs.tl-cache-week }}
+      engines: luatex
+      luatex-buckets: 4
+
+  test-xeCJK:
+    needs: warmup-tl
+    if: contains(fromJSON(inputs.packages), 'xeCJK')
+    uses: ./.github/workflows/_test-package.yml
+    with:
+      pkg: xeCJK
+      platform: ${{ inputs.platform }}
+      event-name: ${{ inputs.event-name }}
+      tl-version: ${{ inputs.tl-version }}
+      tl-cache-week: ${{ inputs.tl-cache-week }}
+
+  test-xpinyin:
+    needs: warmup-tl
+    if: contains(fromJSON(inputs.packages), 'xpinyin')
+    uses: ./.github/workflows/_test-package.yml
+    with:
+      pkg: xpinyin
+      platform: ${{ inputs.platform }}
+      event-name: ${{ inputs.event-name }}
+      tl-version: ${{ inputs.tl-version }}
+      tl-cache-week: ${{ inputs.tl-cache-week }}
+      # 主 testfiles/ 走 xetex; CJKutf8 那条线在独立 config 里走 pdftex
+      # (两者引擎需求不同, 不能共用 testfiledir, 见 xpinyin/build.lua 注释).
+      configs: test/config-cjk
+      # unpack 阶段要跑 `texlua xpinyin.lua` 生成拼音数据库, 需要 Unihan.zip.
+      needs-unihan: true
+
+  test-zhnumber:
+    needs: warmup-tl
+    if: contains(fromJSON(inputs.packages), 'zhnumber')
+    uses: ./.github/workflows/_test-package.yml
+    with:
+      pkg: zhnumber
+      platform: ${{ inputs.platform }}
+      event-name: ${{ inputs.event-name }}
+      tl-version: ${{ inputs.tl-version }}
+      tl-cache-week: ${{ inputs.tl-cache-week }}
+      # 主 testfiles/ 只做数值与记号层面的断言, 所有引擎都能跑; 而 #1008 的兼容入口
+      # (\zhnumwithoptions / \zhdigwithoptions) 不可展开, 只能让它们实际排出汉字
+      # 再量盒子 —— 那需要中文字体, 所以单独用一个 xetex config.
+      # pdfTeX 下排 CJK 是硬错误并中止编译, 混在主目录会让两个引擎的基线不一致,
+      # 见 zhnumber/test/config-cjk.lua 的注释.
+      configs: test/config-cjk
+
+  test-CJKpunct:
+    needs: warmup-tl
+    if: contains(fromJSON(inputs.packages), 'CJKpunct')
+    uses: ./.github/workflows/_test-package.yml
+    with:
+      pkg: CJKpunct
+      platform: ${{ inputs.platform }}
+      event-name: ${{ inputs.event-name }}
+      tl-version: ${{ inputs.tl-version }}
+      tl-cache-week: ${{ inputs.tl-cache-week }}
+
+  test-zhlineskip:
+    needs: warmup-tl
+    if: contains(fromJSON(inputs.packages), 'zhlineskip')
+    uses: ./.github/workflows/_test-package.yml
+    with:
+      pkg: zhlineskip
+      platform: ${{ inputs.platform }}
+      event-name: ${{ inputs.event-name }}
+      tl-version: ${{ inputs.tl-version }}
+      tl-cache-week: ${{ inputs.tl-cache-week }}
+
+  # ──────────────────────────────────────────────────────────────────────
+  # Stage 3: this platform's own verdict. It does not wait for the others.
+  # ──────────────────────────────────────────────────────────────────────
+  result:
+    if: ${{ !cancelled() }}
+    needs: [warmup-tl, test-ctex, test-ctex-luatex, test-xeCJK, test-xpinyin, test-zhnumber, test-CJKpunct, test-zhlineskip]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify every job of this platform
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          # Only fork PRs select packages by path.
+          ALLOW_SKIPPED: ${{ inputs.event-name == 'pull_request' }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e --argjson skip "$ALLOW_SKIPPED" 'all(.[];
+            .result == "success" or ($skip and .result == "skipped"))' <<< "$NEEDS"

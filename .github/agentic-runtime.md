@@ -11,7 +11,7 @@
 
 ## 工具和缓存
 
-`.github/agentic/caches.json` 描述两组只读缓存（TeX Live 和 xeCJK 附加字体）。恢复时路径字符串与普通 CI 必须一致，TeX Live 还依赖年度、UTC 周和包清单。修改缓存或升级年度时，同步检查 `_check-doc-package.yml`、`test.yml`、清单和安装脚本。不要使用来自 PR head 的安装器或包清单。
+`.github/agentic/caches.json` 描述两组只读缓存（TeX Live 和 xeCJK 附加字体）。恢复时路径字符串与普通 CI 必须一致，TeX Live 还依赖年度、UTC 周和包清单。修改缓存或升级年度时，同步检查 `_check-doc-package.yml`、`test.yml`、`_test-platform.yml`、清单和安装脚本。不要使用来自 PR head 的安装器或包清单。
 
 `.github/scripts/agentic/setup-agent-tools.sh` 按脚本所在目录读取 `.github/tl_packages`。饮水、文鼎明体和原之味明体由 TeX Live 安装，另行下载 HanaMinB 和 Noto Sans Symbols 2。缓存未命中时以固定提交和 SHA-256 校验的 `setup-texlive-action` 入口安装 TeX Live，关闭其内部缓存。
 

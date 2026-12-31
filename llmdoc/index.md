@@ -19,6 +19,7 @@
 
 ## reference
 
+- [三平台测试链](reference/build-and-test.md) — 「测试工作流」一节说明 `test.yml` 如何按平台独立预热、测试和汇总，重跑会涉及哪些任务，以及周测 Issue 如何区分测试失败和缺机器。
 - #1179–#1181：[xeCJK 高频调用与默认汉字间距](reference/build-and-test.md) 说明 `cjkglue-default01` 的检查内容和性能复测方法。
 - [jiazhu 双行夹注排版参考](reference/jiazhu-layout.md) — #1169 的规范来源、分行和字格检查、当前实现的限制，以及试验补丁的复现方法和适用范围。
 - #1145：`llmdoc/reference/build-and-test.md` 介绍 `zhmetrics-uptex` 的独立饮水映射、度量生成、示例校验和 CTAN 普通发行目录检查。验证方法见 `llmdoc/memory/reflections/1145-uptex-metrics.md`。
@@ -191,6 +192,7 @@
 - `llmdoc/memory/reflections/1130-luatex-cjk-script.md` — 反思：#1130 给 LuaLaTeX 下的中文字体默认加 `Script=CJK`（PR #1132）；教训是 llmdoc 要在开 PR 之前更新并随代码一起推送（维护者更正，否则多走一轮 CI 和审查）、`\changes` 正文里的 `=` 只有 `make doc-<pkg>` 才会报错（回归测试和 CHANGELOG 生成都不经过 makeindex）、Fandol 对依赖字体特性的缺陷没有判别力（测试分“字体属性”和“装有目标字体时断言字形”两层）、测量数字要写明基准。
 - `llmdoc/memory/reflections/1144-xecjk-font-option-transition.md` — 反思：`ctex` 2.6.8 与 `xeCJK` 3.11.0 必须同步发布的原因，以及如何测试未声明字体时的默认行为。
 - `llmdoc/memory/reflections/1151-ci-sha-reuse.md` — 反思：同一提交发布多个标签时，为什么既要按提交串行测试，又要核对实际测试步骤。
+- `llmdoc/memory/reflections/ci-platform-chains.md` — 反思：某个平台缺机器时，怎样不拖住其他平台的测试和重跑；含按历史任务时间估算收益、只读验证重跑范围，以及周测缺机器时仍开 Issue 的决定。
 - `llmdoc/memory/reflections/1131-ctex-yinshui-tests.md` — 反思：#1131 将 ctex 测试字库切换到饮水，核对 `thuthesis` 的字体选项、空日志和 LuaTeX 的脚本标识。
 - `llmdoc/memory/reflections/1131-yinshui-docs-and-ci.md` — 反思：换字体后如何验证标点测试能区分新旧算法、排查缺字、核对实际字体并逐份检查 PDF。
 - `llmdoc/memory/reflections/315-xecjk-color-whatsit.md` — 反思：xeCJK #315 中颜色命令的 `\special` 插入 whatsit 节点后，只靠 `\lastkern` 检测边界标记会失效，必须保留可跨 whatsit 恢复 glue 的状态。

@@ -1,7 +1,9 @@
 """Offline tests for the decisions shared by test.yml and release.yml."""
 
+from itertools import takewhile
 import json
 from pathlib import Path
+import tempfile
 import textwrap
 import os
 import subprocess
@@ -13,6 +15,8 @@ import ci_status as ci
 
 SHA = 'a' * 40
 REPO = 'example/project'
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / '.github/workflows'
 
 
 def run(number, result='success', event='push', **fields):
@@ -23,12 +27,22 @@ def run(number, result='success', event='push', **fields):
 
 def matrix():
     jobs = [dict(name=name, conclusion='success') for name in ('changes', 'test-result')]
-    for os_name in ('ubuntu-latest', 'windows-latest', 'macos-latest'):
-        jobs.append(dict(name=f'warmup-tl on {os_name}', conclusion='success'))
+    for platform in ('linux', 'windows', 'macos'):
+        jobs.append(dict(name=f'{platform} / warmup-tl', conclusion='success'))
         for pkg in ('ctex', 'ctex-luatex', 'xeCJK', 'zhnumber', 'xpinyin', 'CJKpunct', 'zhlineskip'):
-            jobs.append(dict(name=f'test-{pkg} / on {os_name}', conclusion='success',
+            jobs.append(dict(name=f'{platform} / test-{pkg} / run', conclusion='success',
                              steps=[dict(name='Test ' + pkg.split('-')[0], conclusion='success')]))
     return jobs
+
+
+def job_text(workflow, job):
+    text = (WORKFLOWS / workflow).read_text().split(f'\n  {job}:\n', 1)[1]
+    return '\n'.join(takewhile(lambda line: not line or line.startswith('    '), text.splitlines()))
+
+
+def job_script(workflow, job):
+    lines = job_text(workflow, job).split('        run: |\n', 1)[1].splitlines()
+    return textwrap.dedent('\n'.join(takewhile(lambda line: not line or line.startswith(' ' * 10), lines)))
 
 
 class RegressionTests(unittest.TestCase):
@@ -83,28 +97,26 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(self.history(run(1), jobs=jobs)[0], 'missing')
         self.assertEqual(self.history(run(1), jobs=[])[0], 'missing')
 
-    def test_workflow_summary(self):
-        workflow = Path(__file__).resolve().parents[1] / '.github/workflows/test.yml'
-        job = workflow.read_text().split('\n  test-result:\n', 1)[1]
-        lines = job.split('        run: |\n', 1)[1].splitlines()
-        script = []
-        for line in lines:
-            if line and not line.startswith('          '):
-                break
-            script.append(line)
-        shell = textwrap.dedent('\n'.join(script))
-        for full, status, changes, expected in [
-            ('true', 'success', 'success', 0), ('true', 'skipped', 'success', 1),
-            ('false', 'skipped', 'success', 0), ('false', 'skipped', 'failure', 1),
-            ('false', 'skipped', 'skipped', 0), ('false', 'failure', 'success', 1),
-        ]:
-            with self.subTest(full=full, status=status, changes=changes):
-                env = dict.fromkeys(('R_WARMUP', 'R_CTEX', 'R_CTEX_LUATEX', 'R_XECJK',
-                                     'R_XPINYIN', 'R_ZHNUMBER', 'R_CJKPUNCT', 'R_ZHLINESKIP'), status)
-                env.update(REQUIRE_FULL=full, R_CHANGES=changes)
-                result = subprocess.run(['bash', '-eu', '-c', shell], env=env, capture_output=True)
-                self.assertEqual(result.stderr, b'')
-                self.assertEqual(result.returncode, expected)
+    def test_platforms_are_independent(self):
+        for platform in ci.PLATFORMS:
+            self.assertIn('    needs: changes\n', job_text('test.yml', platform) + '\n')
+        for suite in ci.SUITES:
+            self.assertIn('    needs: warmup-tl\n', job_text('_test-platform.yml', f'test-{suite}'))
+        self.assertIn('    - name: Test ${{ inputs.pkg }}\n', job_text('_test-package.yml', 'run'))
+
+    def test_workflow_summaries(self):
+        for workflow, job in (('test.yml', 'test-result'), ('_test-platform.yml', 'result')):
+            script = job_script(workflow, job)
+            for skip, results, expected in [
+                ('false', ['success', 'success'], 0), ('false', ['success', 'skipped'], 1),
+                ('true', ['success', 'skipped'], 0), ('true', ['skipped', 'skipped'], 0),
+                ('true', ['failure', 'skipped'], 1), ('true', ['success', 'cancelled'], 1),
+            ]:
+                with self.subTest(job=job, skip=skip, results=results):
+                    needs = {str(i): {'result': r, 'outputs': {}} for i, r in enumerate(results)}
+                    env = dict(os.environ, NEEDS=json.dumps(needs), ALLOW_SKIPPED=skip)
+                    result = subprocess.run(['bash', '-e', '-c', script], env=env, capture_output=True)
+                    self.assertEqual((result.stderr, result.returncode), (b'', expected))
 
     def test_full_manual_and_weekly_runs_count(self):
         for event in ('schedule', 'workflow_dispatch'):
@@ -134,6 +146,71 @@ class RegressionTests(unittest.TestCase):
         with patch.object(ci, 'history', return_value=('failed', None)):
             with self.assertRaisesRegex(SystemExit, 'failed'):
                 ci.check_tests(wait=True)
+
+
+class WeeklyIssueTests(unittest.TestCase):
+    """Run the real script of the weekly issue job with a stub for gh."""
+
+    LOST = [dict(name=f'macos / test-{pkg} / run', conclusion='cancelled', steps=[], runner_id=0,
+                 labels=['macos-latest']) for pkg in ('ctex', 'xeCJK')]
+    FAILED = dict(name='linux / test-ctex / run', conclusion='failure', runner_id=5,
+                  steps=[dict(name='Test ctex', conclusion='failure')], labels=['ubuntu-latest'])
+    # Summaries repeat other failures. This job itself is still running.
+    NOISE = [dict(name=name, conclusion=result, runner_id=6, labels=['ubuntu-latest'],
+                  steps=[dict(name='x', conclusion='failure')])
+             for name, result in (('macos / result', 'failure'), ('test-result', 'failure'),
+                                  ('windows / warmup-tl', 'success'), ('file-issue', None))]
+    STUB = r"""#!/bin/bash
+case "$1 $2" in
+  api*) cat "$STUB/jobs" ;;
+  'issue list') echo "$EXISTING" ;;
+  'run download') [ -n "$DIFF" ] && echo "$DIFF" > "${@: -1}/sample.diff" ;;
+  issue*) printf '%s\n' "$@" > "$STUB/issue" ;;
+esac
+"""
+
+    def issue(self, jobs, existing='', diff='', checkout=True):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            (tmp / 'gh').write_text(self.STUB)
+            (tmp / 'gh').chmod(0o700)
+            if jobs is not None:
+                (tmp / 'jobs').write_text(json.dumps([{'jobs': jobs + self.NOISE}]))
+            env = dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}", TMPDIR=directory, STUB=directory,
+                       EXISTING=existing, DIFF=diff, REPO=REPO, RUN_ID='7', SERVER='https://github.com',
+                       GITHUB_REPOSITORY=REPO, GITHUB_RUN_ID='7', GITHUB_RUN_ATTEMPT='1')
+            result = subprocess.run(['bash', '-e', '-c', job_script('test.yml', 'file-issue-on-schedule-failure')],
+                                    cwd=ROOT if checkout else tmp, env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return (tmp / 'issue').read_text()
+
+    def test_only_missing_machines(self):
+        text = self.issue(self.LOST)
+        self.assertTrue(text.startswith('issue\ncreate\n'))
+        for part in ('macOS 缺机器，建议重跑', '- `macos / test-xeCJK / run`\n',
+                     f'gh run rerun 7 --repo {REPO} --failed'):
+            self.assertIn(part, text)
+        for part in ('失败的任务', '排查入口', 'result`', 'Linux'):
+            self.assertNotIn(part, text)
+
+    def test_failures_and_missing_machines(self):
+        text = self.issue([self.FAILED, *self.LOST], diff='-old')
+        for part in ('- `linux / test-ctex / run`: failure\n', 'macOS 缺机器，建议重跑',
+                     '```diff\n-old\n', '## 排查入口'):
+            self.assertIn(part, text)
+        self.assertNotIn('缺机器', self.issue([self.FAILED]))
+
+    def test_later_failure_in_the_same_week(self):
+        text = self.issue(self.LOST, existing='12')
+        self.assertTrue(text.startswith('issue\ncomment\n12\n'))
+        self.assertIn('macOS 缺机器，建议重跑', text)
+
+    def test_missing_information_still_files_the_issue(self):
+        self.assertIn('      - uses: actions/checkout@v7\n        continue-on-error: true\n',
+                      job_text('test.yml', 'file-issue-on-schedule-failure'))
+        for text in (self.issue(None), self.issue(self.LOST, checkout=False)):
+            self.assertTrue(text.startswith('issue\ncreate\n'))
+            self.assertIn('- `test-result`（汇总）: failure', text)
 
 
 @patch.dict(os.environ, GITHUB_REF_NAME='xeCJK-v3.11.0', GITHUB_SHA=SHA)

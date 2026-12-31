@@ -1,4 +1,4 @@
-"""Decide whether a push needs tests or a tag can be published."""
+"""Decide whether a push needs tests or a tag can be published, and explain failed runs."""
 
 import json
 import os
@@ -9,7 +9,8 @@ import time
 from urllib.parse import quote
 
 
-PLATFORMS = ('ubuntu-latest', 'macos-latest', 'windows-latest')
+# Job names come from test.yml, _test-platform.yml and _test-package.yml.
+PLATFORMS = ('linux', 'windows', 'macos')
 SUITES = ('ctex', 'ctex-luatex', 'xeCJK', 'xpinyin', 'zhnumber', 'CJKpunct', 'zhlineskip')
 FULL_EVENTS = ('push', 'schedule', 'workflow_dispatch')
 
@@ -30,10 +31,10 @@ def full_matrix(jobs):
     if not {'changes', 'test-result'} <= passed.keys():
         return False
     for platform in PLATFORMS:
-        if f'warmup-tl on {platform}' not in passed:
+        if f'{platform} / warmup-tl' not in passed:
             return False
         for suite in SUITES:
-            job = passed.get(f'test-{suite} / on {platform}', {})
+            job = passed.get(f'{platform} / test-{suite} / run', {})
             step = 'Test ' + ('ctex' if suite == 'ctex-luatex' else suite)
             if not any(s['name'] == step and s['conclusion'] == 'success'
                        for s in job.get('steps', [])):
@@ -85,6 +86,38 @@ def history(sha, repo, current=None):
     if pending:
         return 'pending', None
     return ('failed' if failed else 'missing'), None
+
+
+def failures(jobs, run, repo):
+    """Describe failed jobs and jobs without a machine in Markdown."""
+    failed, waiting = [], []
+    for job in jobs:
+        if job['conclusion'] in (None, 'success', 'skipped', 'neutral'):
+            continue
+        # GitHub cancels a queued job when no machine picks it up.
+        if job['conclusion'] == 'cancelled' and not job['runner_id'] and not job['steps']:
+            waiting.append(job)
+        elif job['name'].split(' / ')[-1] not in ('result', 'test-result'):
+            failed.append(job)
+    no_machine = ''
+    if waiting:
+        names = {'ubuntu': 'Linux', 'windows': 'Windows', 'macos': 'macOS'}
+        labels = [job['labels'][0] for job in waiting]
+        systems = '、'.join(dict.fromkeys(names.get(x.split('-')[0], x) for x in labels))
+        no_machine = '\n'.join([
+            f'**{systems} 缺机器，建议重跑。** GitHub 没有给下列任务分配机器。'
+            '它们没有运行，不算测试失败；依赖它们的任务也被跳过。',
+            '',
+            *(f"- `{job['name']}`" for job in waiting),
+            '',
+            '重跑只会执行没有成功的任务和依赖它们的任务：',
+            '',
+            '```bash',
+            f'gh run rerun {run} --repo {repo} --failed',
+            '```',
+        ])
+    return {'failed': '\n'.join(f"- `{job['name']}`: {job['conclusion']}" for job in failed),
+            'no_machine': no_machine}
 
 
 def output(name, value):
@@ -158,5 +191,9 @@ if __name__ == '__main__':
         check_release(*sys.argv[2:])
     elif sys.argv[1] in ('push', 'wait'):
         check_tests(wait=sys.argv[1] == 'wait')
+    elif sys.argv[1] == 'failures':
+        run, attempt = os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_RUN_ATTEMPT']
+        jobs = pages(f'actions/runs/{run}/attempts/{attempt}/jobs?per_page=100', 'jobs')
+        print(json.dumps(failures(jobs, run, os.environ['GITHUB_REPOSITORY'])))
     else:
-        sys.exit('Expected push, wait, or release')
+        sys.exit('Expected push, wait, release, or failures')
