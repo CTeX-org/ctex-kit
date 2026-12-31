@@ -8825,20 +8825,55 @@ Copyright and Licence
 %
 % \changes{v3.4.7}{2017/03/20}{简化 \texttt{CheckSingle} 的实现，不再展开宏。}
 %
-% \begin{macro}[int]{\xeCJK_check_single:Nw}
-% \begin{macro}{\@@_check_single_end:N}
+% \changes{v3.11.1}{2026/12/31}{改进 \texttt{CheckSingle} 的效率，修复汉字或
+%  单个句号后紧跟 \tn{outer} 命令时编译出错的问题。}
+% \begin{macro}{\@@_check_single_if_catcode:NTF}
+% \cs{l_peek_token} 可能与 \tn{outer} 命令同义，不能作为宏参数传给
+% \cs{token_if_other:NTF}。直接比较类别码，不展开下一枚记号。
 %    \begin{macrocode}
+\prg_new_conditional:Npnn \@@_check_single_if_catcode:N #1 { TF }
+  {
+    \if_catcode:w \exp_not:N \l_peek_token #1
+      \prg_return_true: \else: \prg_return_false: \fi:
+  }
+%    \end{macrocode}
+% \end{macro}
+%
+% \begin{macro}[int]{\xeCJK_check_single:Nw}
+% \begin{macro}{\@@_check_single_peek_letter:TF,\@@_check_single_next:w,
+%   \@@_check_single_first:Nw,\@@_check_single_stop:N,\@@_check_single_end:N}
+% 每对相邻汉字都需要前瞻。两次前瞻都先判断是否为字母类记号，每次只需
+% 暂存一个短回调。外层的对齐保护一直保留到 \cs{@@_check_single_end:N}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_check_single_peek_letter:TF #1#2
+  {
+    \cs_set_protected:Npn \@@_check_single_next:w
+      { \@@_check_single_if_catcode:NTF \c_catcode_letter_token {#1} {#2} }
+    \peek_after:Nw \@@_check_single_next:w
+  }
 \cs_new_protected:Npn \xeCJK_check_single:Nw #1
   {
     \group_align_safe_begin:
-    \peek_catcode:NTF \c_catcode_letter_token
+    \@@_check_single_peek_letter:TF
       { \xeCJK_check_single:NNw #1 }
-      {
-        \token_if_other:NTF \l_peek_token
-          { \xeCJK_check_single:NNw }
-          { \@@_check_single_end:N }
-        #1
-      }
+      { \@@_check_single_first:Nw #1 }
+  }
+\cs_new_protected:Npn \@@_check_single_first:Nw #1
+  {
+    \@@_check_single_if_catcode:NTF \c_catcode_other_token
+      { \xeCJK_check_single:NNw }
+      { \@@_check_single_stop:N }
+    #1
+  }
+%    \end{macrocode}
+% 若下一枚记号是 \tn{outer} 命令，须在交回文字前清除它在 \cs{l_peek_token}
+% 上留下的别名。否则后续处理 CJK 边界时，即使还没有重新前瞻，扫描含有
+% \cs{l_peek_token} 的分支参数也会出错。这里不能将它作为参数传给 \cs{cs_set_eq:NN}。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_check_single_stop:N
+  {
+    \tex_let:D \l_peek_token = \scan_stop:
+    \@@_check_single_end:N
   }
 \cs_new_protected:Npn \@@_check_single_end:N
   {
@@ -8850,44 +8885,60 @@ Copyright and Licence
 % \end{macro}
 %
 % \begin{macro}[int]{\xeCJK_check_single:NNw}
-% \begin{macro}{\@@_check_single_aux:nNNw}
+% \begin{macro}{\@@_check_single_second:NNw,\@@_check_single_skip_spaces:NNw,
+%   \@@_check_single_no_space:NNw,
+%   \@@_check_single_other:NNw,\@@_check_single_aux:nNNw}
 % \changes{v3.1.1}{2012/12/04}{改进定义，减少使用 \texttt{peek} 函数的次数。}
 % \changes{v3.2.7}{2013/08/30}{与 \tn{CJKspace} 兼容。}
 % 使用 \cs{group_align_safe_begin:} 和 \cs{group_align_safe_end:} 是为了防止在表格
-% 里面报错。
+% 里面报错。只有确实遇到空格，才跳过空格并按原有规则决定是否补回。
+% 连续右标点之间不能有空格。
 %    \begin{macrocode}
 \cs_new_protected:Npn \xeCJK_check_single:NNw #1#2
   {
+    \@@_check_single_peek_letter:TF
+      { \@@_check_single_end:N #1 #2 }
+      { \@@_check_single_second:NNw #1 #2 }
+  }
+\cs_new_protected:Npn \@@_check_single_second:NNw #1#2
+  {
+    \if_meaning:w \l_peek_token \c_space_token
+      \exp_after:wN \@@_check_single_skip_spaces:NNw
+    \else:
+      \exp_after:wN \@@_check_single_no_space:NNw
+    \fi:
+    #1 #2
+  }
+\cs_new_protected:Npn \@@_check_single_skip_spaces:NNw #1#2
+  {
     \xeCJK_peek_catcode_ignore_spaces:NTF \c_catcode_letter_token
       {
-        \bool_if:NTF \l_@@_peek_ignore_spaces_bool
-          {
-            \bool_if:NTF \l_@@_reserve_space_bool
-              { \@@_check_single_end:N #1 #2 ~ }
-              { \@@_check_single_space:NN #1#2 }
-          }
-          { \@@_check_single_end:N #1 #2 }
+        \bool_if:NTF \l_@@_reserve_space_bool
+          { \@@_check_single_end:N #1 #2 ~ }
+          { \@@_check_single_space:NN #1 #2 }
       }
       {
-        \token_if_other:NTF \l_peek_token
-          {
-            \bool_if:NTF \l_@@_peek_ignore_spaces_bool
-              { \@@_check_single_space:NN }
-              {
-                \bool_lazy_and:nnTF
-                  { \@@_punct_if_right_p:N #2 }
-                  { \@@_punct_if_right_p:N \l_peek_token }
-                  { \@@_check_single_punct:nNNNw { } }
-                  { \@@_check_single_end:N }
-              }
-          }
-          {
-            \bool_if:NTF \l_@@_peek_ignore_spaces_bool
-              { \@@_check_single_aux:nNNw { ~ } }
-              { \@@_check_single_aux:nNNw { } }
-          }
+        \@@_check_single_if_catcode:NTF \c_catcode_other_token
+          { \@@_check_single_space:NN }
+          { \@@_check_single_tail:nNNw { ~ } }
         #1 #2
       }
+  }
+\cs_new_protected:Npn \@@_check_single_no_space:NNw #1#2
+  {
+    \@@_check_single_if_catcode:NTF \c_catcode_other_token
+      { \@@_check_single_other:NNw }
+      { \@@_check_single_tail:nNNw { } }
+    #1 #2
+  }
+\cs_new_protected:Npn \@@_check_single_other:NNw #1#2
+  {
+    \bool_lazy_and:nnTF
+      { \@@_punct_if_right_p:N #2 }
+      { \@@_punct_if_right_p:N \l_peek_token }
+      { \@@_check_single_punct:nNNNw { } }
+      { \@@_check_single_end:N }
+    #1 #2
   }
 \cs_new_protected:Npn \@@_check_single_aux:nNNw #1#2#3
   {
@@ -8903,7 +8954,7 @@ Copyright and Licence
 % \changes{v3.11.1}{2026/12/31}{启用 \texttt{CheckSingle} 时，段末两个汉字后
 %  紧跟多个全角右标点（如「方法。”」）也能避免孤字成行。}
 % \begin{macro}{\@@_check_single_punct:nNNNw,\@@_check_single_punct_end:nNNw,
-%   \@@_check_single_punct_aux:nNNw}
+%   \@@_check_single_tail:nNNw}
 % |#2| 是待检查的文字，|#3| 是第一个右标点。仅当下一枚记号也是右标点时
 % 才读入它，将后续标点依次保存在 |#1| 中。遇到空格或其他记号就停止，
 % 交回原有的段末判断，以保留换行命令、环境和行间公式的处理。
@@ -8924,19 +8975,24 @@ Copyright and Licence
 \cs_new_protected:Npn \@@_check_single_punct_end:nNNw #1
   {
     \bool_if:NTF \l_@@_peek_ignore_spaces_bool
-      { \@@_check_single_punct_aux:nNNw { #1 ~ } }
-      { \@@_check_single_punct_aux:nNNw { #1 } }
+      { \@@_check_single_tail:nNNw { #1 ~ } }
+      { \@@_check_single_tail:nNNw { #1 } }
   }
 %    \end{macrocode}
-% \cs{l_peek_token} 可能与 \tn{outer} 命令同义，此时不能将它作为宏参数
-% 交给 \cs{token_if_cs:NTF}。先读完暂存的文字和标点，再检查输入流中的
-% 下一枚记号。若它不能用作 |N| 型参数，原样放回文字、标点和尾随空格。
+% 先读完暂存的文字、标点和空格，再检查输入流中的下一枚记号。与内核
+% \cs{para_end:} 同义的记号可以直接作为 |N| 型参数，仍由 \texttt{NewLineCS}
+% 决定是否视为段末。其他记号用 \cs{peek_N_type:TF} 检查，若不能用作参数
+% （例如 \tn{outer} 命令），就原样放回文字、标点和尾随空格。
 %    \begin{macrocode}
-\cs_new_protected:Npn \@@_check_single_punct_aux:nNNw #1#2#3
+\cs_new_protected:Npn \@@_check_single_tail:nNNw #1#2#3
   {
-    \peek_N_type:TF
+    \if_meaning:w \l_peek_token \para_end:
+      \exp_after:wN \use_i:nn
+    \else:
+      \exp_after:wN \peek_N_type:TF
+    \fi:
       { \@@_check_single_aux:nNNw {#1} #2 #3 }
-      { \@@_check_single_end:N #2 #3 #1 }
+      { \@@_check_single_stop:N #2 #3 #1 }
   }
 %    \end{macrocode}
 % \end{macro}
