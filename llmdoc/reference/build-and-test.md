@@ -228,7 +228,13 @@
 
 - `hyperref-paragraph01` 检查链接在垂直模式结束时的处理（#1108）。
 - `hyperref-paragraph02` 保留跨段链接与直接输入的末行宽度实测值，不要求两者一律相等。检查活动栈为空、捕获和暂停深度归零；另测把 `\par` 放在链接外的替代写法，与直接输入比宽。撤回段落跟踪后，不再检查段落编号的传递次数（`carry`）。
-- `xeCJK/testfiles/` 新增四个 `.lvt`，总数从 133 项增至 137 项：`paragraph-tikz`（定宽节点）、`paragraph-beamer`（`allowframebreaks`）、`paragraph-tcolorbox`（`breakable`）和 `paragraph-aftergroup`（纯 TeX 分组与盒子结束后的记号顺序）。这些用例不依赖跨段链接，检查普通文档能否正常编译。
+- #1170 当时在 `xeCJK/testfiles/` 新增四个 `.lvt`，总数从 133 项增至 137 项：`paragraph-tikz`（定宽节点）、`paragraph-beamer`（`allowframebreaks`）、`paragraph-tcolorbox`（`breakable`）和 `paragraph-aftergroup`（纯 TeX 分组与盒子结束后的记号顺序）。这些用例不依赖跨段链接，检查普通文档能否正常编译。
+
+### xeCJK 高频调用与默认汉字间距（#1179–#1181）
+
+加入 `cjkglue-default01` 后，`xeCJK/testfiles/` 共 139 个 `.lvt`。该用例用 `\the\lastskip` 检查实际间距：将 `\baselineskip` 从 `10pt` 局部改为 `20pt` 再退出分组，默认伸展量应加倍再恢复；另在 `15pt` 行距下局部覆盖 `CJKglue`，检查宽度、伸展量、收缩量及退出分组后的默认值。
+
+复测时分开跟踪调用和计时。预热后关闭跟踪，轮换各版本的运行顺序，按相同输入比较耗时中位数。样本和测量范围见[测量与验证记录](../memory/reflections/1179-xecjk-hotpaths.md)。
 
 ### 注册点的字体上下文与锚点出口的覆盖清单（`codedoc-meta-symmetry01`、`hyperref-anchor-ecglue01`，#1046／#1047）
 
