@@ -537,21 +537,21 @@ Copyright and Licence
 % ~|\kern0pt|，也可以改用不同的自然宽度或去掉 shrink。这样检查会停在
 % 这枚 kern，不再继续向前寻找 xeCJK 写入的 marker。
 %
-% \begin{function}[updated=2013-06-26]{CheckSingle}
+% \begin{function}[updated=2026-12-31]{CheckSingle}
 %   \begin{syntax}
 %     CheckSingle = \meta{\TFF}
 %   \end{syntax}
-%   是否避免单个 CJK 文字单独占一个段落的最后一行。需要说明的是，这个选项只有在
-%   段末的最后一个字是 CJK 文字或者标点符号，并且倒数第二和第三个字都是文字才能
-%   正确处理孤字的问题。如果这倒数三个字有作为控制序列的参数的情况，那么一般
-%   来说也不能正确处理。
+%   是否避免单个 CJK 文字单独占一个段落的最后一行。当段末两个连续的 CJK 文字
+%   后面紧跟一个或多个全角右标点时，例如「方法。」和「方法。”」，仍在这两个
+%   文字之间设置 \opt{WidowPenalty}。连续的右标点之间不能有源码空格。如果段末的
+%   文字或标点是命令的参数，一般仍不能正确处理。
 % \end{function}
 %
 % \begin{function}[added=2015-04-08]{WidowPenalty}
 %   \begin{syntax}
 %     WidowPenalty = \Arg{penalty|(10000)}
 %   \end{syntax}
-%   使用 \texttt{CheckSingle} 选项后，设置段末三个汉字之间的 penalty。
+%   设置 \opt{CheckSingle} 为避免段末孤字而在文字之间插入的 penalty。
 %   初始值为 \num{10000}；也即，禁止在它们之间折行。
 % \end{function}
 %
@@ -1373,6 +1373,10 @@ Copyright and Licence
 % 白；对于居中的标点符号，则调整其左右空白，以保证其居中。对于标点符号的相关设置，
 % 只能在导言区中进行。
 %
+% \changes{v3.11.1}{2026/12/30}{修复 TikZ 定宽节点换段、Beamer 的 \texttt{allowframebreaks}
+%   和 \pkg{tcolorbox} 的 \texttt{breakable} 模式可能导致编译失败的问题（\#1170、\#1174）。
+%   撤回 v3.11.0 对跨段落链接的间距修正（\#1110），保留命令在垂直模式结束时的保护（\#1108）。
+%   建议将分段命令移到链接外，必要时分段使用 \tn{href}。}
 % \changes{v3.11.1}{2026/12/17}{说明全角左标点前水平盒子的升降限制及
 %   \tn{raisebox} 的替代用法（\#1148）。}
 % \textbf{已知限制：}用 \tn{raise} 或 \tn{lower} 移动水平盒子时，如果盒子后面
@@ -2117,6 +2121,21 @@ Copyright and Licence
 % \end{frameverb}
 % 无论是否加载 \pkg{hyperref}，\tn{ref} 前后都会自动插入
 % 适当的 CJKecglue。
+%
+% \textbf{已知限制：链接正文跨段落。}如果 \tn{href} 的正文通过宏结束一段，
+% 又开始新的一段，\pkg{xeCJK} 可能仍按上一段的字符类别插入间距。
+% 例如，加载 \pkg{hyperref} 后，下面的写法会在第二段的“后”字前多出一份中西文间距：
+% \begin{frameverb}
+%   \newcommand{\linktext}{Hello\par\leavevmode}
+%   \href{https://example.org}{\linktext}后
+% \end{frameverb}
+% 请将分段命令移到链接外。若两段文字都需要链接，请分段使用 \tn{href}，
+% 指向同一地址。普通的自动换行不需要拆分链接。
+% \begin{frameverb}
+%   \href{https://example.org}{Hello}\par 后
+%   % 若“后”也需要链接：
+%   \href{https://example.org}{Hello}\par \href{https://example.org}{后}
+% \end{frameverb}
 %
 % \textbf{已知限制：嵌套的盒子和脚注。}在 \tn{href} 或 \tn{mbox} 的正文中
 % 另排一个盒子时，\pkg{xeCJK} 可能把盒子里的字符误当作外层命令的首尾字符，
@@ -4657,12 +4676,6 @@ Copyright and Licence
 %   \@@_boundary_inline_stream_begin:nn,
 %   \@@_boundary_inline_stream_end:n,
 %   \@@_boundary_hmode_stream_end:n,
-%   \@@_boundary_par_end:,
-%   \@@_boundary_capture_reset:n,
-%   \@@_boundary_par_begin:,
-%   \@@_boundary_par_box:,
-%   \@@_boundary_par_set:n,
-%   \@@_boundary_par_carry:,
 %   \@@_boundary_hmode_transparent_begin:,
 %   \@@_boundary_hmode_transparent_end:,
 %   \@@_boundary_transparent_begin_hook:,
@@ -4842,9 +4855,6 @@ Copyright and Licence
 %    \begin{macrocode}
 \int_new:N \g_@@_boundary_capture_depth_int
 \int_new:N \g_@@_boundary_suspend_depth_int
-\int_new:N \g_@@_boundary_par_int
-\int_new:N \l_@@_boundary_par_int
-\int_new:N \l_@@_boundary_par_carry_level_int
 \seq_new:N \g_@@_boundary_active_seq
 \prop_new:N \g_@@_boundary_registered_prop
 \prop_new:N \g_@@_boundary_reserved_prop
@@ -4890,7 +4900,6 @@ Copyright and Licence
         \tl_new:c { g_@@_boundary_capture_#1_math_tail_space_skip_tl }
         \tl_new:c { g_@@_boundary_capture_#1_entry_tl }
         \tl_new:c { g_@@_boundary_capture_#1_tail_tl }
-        \tl_new:c { g_@@_boundary_capture_#1_par_tl }
       }
   }
 \@@_boundary_capture_allocate:n { 1 }
@@ -5586,128 +5595,6 @@ Copyright and Licence
 %   排有 \tn{vbox}、\env{center}、列表等内容时也是如此。
 %   这是 v3.10.0 起的回退（\#1110）。}
 %
-% 流式命令的正文结束段落之后，若又开始新段落，命令结束时已回到水平模式，
-% 但 capture 记录的入口 marker、源码空格和首尾类别都属于之前的段落：按它们
-% 重放，新段落开头就会多出边界间距（\#1110）。因此 capture 只跟随一个段落：
-% 每个段落在 |para/begin| 中取得新编号，capture 开始时记下当前编号。
-% |para/end| 结束这一段时，把跟随这一段的各层 capture 恢复到刚开始、尚未
-% 观察到任何内容的状态，并把记下的编号改为“等待这一段之后的下一段”（在编号
-% 前加 |p|）。同一层的下一段在 |para/begin| 中认领这些 capture：再重置一次，
-% 丢掉两段之间（垂直模式里）观察到的内容，例如两段之间 \tn{vbox} 里的字符；
-% 然后改记新段落的编号。这样正文结束几个段落，capture 就依次跟随几个段落，
-% 命令结束时只按最后一段里实际观察到的类别处理；什么都没观察到时没有可重放的
-% 入口 marker，也没有要放回的源码空格。
-%
-% 编号是局部变量：\tn{parbox}、\env{minipage} 等盒子内部的段落在盒子分组
-% 内取得自己的编号，盒子结束后恢复外层段落的编号，所以链接正文里的这类
-% 段落不会清空外层 capture。“同一层的下一段”靠编号判断：认领时当前编号必须
-% 正是 capture 等待的那一段。盒子会继承外层的编号，所以每个 \tn{vbox}（以及
-% \tn{vtop}、\tn{vcenter}）开始时由 \tn{everyvbox} 调用
-% \cs{@@_boundary_par_box:} 换上新编号，盒子里的第一段就不会认领外层的
-% capture。\tn{everyvbox} 原有的内容保留在前面；其他宏包之后整体改写
-% \tn{everyvbox} 时（\pkg{ulem} 在装饰正文里会这样做），盒子里的段落可能认领
-% 外层 capture，结果与只处理第一段时相同，不会报错。段落也可能在普通分组里开始（如
-% |{\leavevmode x}|），分组结束后仍在同一段落中，编号却会随分组恢复成
-% 上一段的值；盒子里的这种段落结束时就会把外层 capture 误认作同一段。
-% 因此段落在普通分组（\tn{currentgrouptype} 为 $1$ 或 $14$）中开始时，
-% 用 \tn{aftergroup} 把编号逐层带出这些分组，直到遇到盒子等其他分组为止。
-% 编号存放在按 \tn{currentgrouplevel} 索引的全局槽位
-% |g_@@_boundary_par_level_<层级>_tl| 中，分组结束时由
-% \cs{@@_boundary_par_carry:} 读取上一层的槽位。槽位按需用 \cs{tl_new:c}
-% 建立，数目只取决于出现过的分组深度；用 tl 而不用 int，避免每建一个槽位
-% 都分配一个计数器寄存器。同一分组层级至多登记一次
-% \tn{aftergroup}（\cs{l_@@_boundary_par_carry_level_int} 记下已登记的层级，
-% 随分组局部恢复），后面的段落只更新槽位：把正文整体包在 \tn{begingroup}
-% 一类环境（\pkg{setspace} 的 \env{spacing} 等）里排大量段落时，
-% \tn{aftergroup} 与槽位的数目都不随段落数增长。
-%
-% 命令结束时已经处于垂直模式的情形由
-% \cs{@@_boundary_inline_stream_end:n} 单独处理（\#1108），这里不重复。
-%    \begin{macrocode}
-\cs_new_protected:Npn \@@_boundary_par_end:
-  {
-    \int_step_inline:nn { \g_@@_boundary_capture_depth_int }
-      {
-        \str_if_eq:eeT
-          { \tl_use:c { g_@@_boundary_capture_##1_par_tl } }
-          { \int_use:N \l_@@_boundary_par_int }
-          {
-            \@@_boundary_capture_reset:n {##1}
-            \tl_gset:ce { g_@@_boundary_capture_##1_par_tl }
-              { p \int_use:N \l_@@_boundary_par_int }
-          }
-      }
-  }
-\cs_new_protected:Npn \@@_boundary_par_begin:
-  {
-    \int_gincr:N \g_@@_boundary_par_int
-    \int_step_inline:nn { \g_@@_boundary_capture_depth_int }
-      {
-        \str_if_eq:eeT
-          { \tl_use:c { g_@@_boundary_capture_##1_par_tl } }
-          { p \int_use:N \l_@@_boundary_par_int }
-          {
-            \@@_boundary_capture_reset:n {##1}
-            \tl_gset:ce { g_@@_boundary_capture_##1_par_tl }
-              { \int_use:N \g_@@_boundary_par_int }
-          }
-      }
-    \exp_args:NV \@@_boundary_par_set:n \g_@@_boundary_par_int
-  }
-\cs_new_protected:Npn \@@_boundary_par_box:
-  {
-    \int_gincr:N \g_@@_boundary_par_int
-    \int_set_eq:NN \l_@@_boundary_par_int \g_@@_boundary_par_int
-  }
-\cs_new_protected:Npn \@@_boundary_capture_reset:n #1
-  {
-    \clist_map_inline:nn
-      {
-        before , before_math_space_skip , first , last , entry , tail ,
-        math_tail_space_skip
-      }
-      { \tl_gclear:c { g_@@_boundary_capture_#1_##1_tl } }
-    \clist_map_inline:nn
-      { space_flag , math_tail_flag , math_tail_space_flag }
-      { \tl_gset:cn { g_@@_boundary_capture_#1_##1_tl } { false } }
-  }
-\cs_new_protected:Npn \@@_boundary_par_set:n #1
-  {
-    \int_set:Nn \l_@@_boundary_par_int {#1}
-    \int_case:nnT { \tex_currentgrouptype:D }
-      { { 1 } { } { 14 } { } }
-      {
-        \tl_if_exist:cF
-          { g_@@_boundary_par_level_ \int_use:N \tex_currentgrouplevel:D _tl }
-          {
-            \tl_new:c
-              { g_@@_boundary_par_level_ \int_use:N \tex_currentgrouplevel:D _tl }
-          }
-        \tl_gset:ce
-          { g_@@_boundary_par_level_ \int_use:N \tex_currentgrouplevel:D _tl }
-          {#1}
-        \int_compare:nNnF
-          { \l_@@_boundary_par_carry_level_int } = { \tex_currentgrouplevel:D }
-          {
-            \int_set:Nn \l_@@_boundary_par_carry_level_int
-              { \tex_currentgrouplevel:D }
-            \tex_aftergroup:D \@@_boundary_par_carry:
-          }
-      }
-  }
-\cs_new_protected:Npn \@@_boundary_par_carry:
-  {
-    \exp_args:Nv \@@_boundary_par_set:n
-      {
-        g_@@_boundary_par_level_
-        \int_eval:n { \tex_currentgrouplevel:D + 1 } _tl
-      }
-  }
-\AddToHook { para/begin } { \@@_boundary_par_begin: }
-\AddToHook { para/end } { \@@_boundary_par_end: }
-\tex_everyvbox:D \exp_after:wN
-  { \tex_the:D \tex_everyvbox:D \@@_boundary_par_box: }
-%    \end{macrocode}
 % \cs{@@_boundary_transparent_begin_hook:} 与 \cs{@@_boundary_transparent_end_hook:}
 % 在水平模式的 transparent 命令前后调用，默认什么都不做；\pkg{xeCJKfntef} 用它们在
 % 线型命令的正文里区分颜色等透明命令排出的 whatsit（\#1091）。
@@ -5909,12 +5796,6 @@ Copyright and Licence
         g_@@_boundary_capture_\int_use:N
         \g_@@_boundary_capture_depth_int _tail_tl
       }
-    \tl_gset:ce
-      {
-        g_@@_boundary_capture_\int_use:N
-        \g_@@_boundary_capture_depth_int _par_tl
-      }
-      { \int_use:N \l_@@_boundary_par_int }
 %    \end{macrocode}
     % 先把用户定义的 glue 实际排入临时盒并读取为 skip；后面的 e-type 只把
     % 已求值的 skip 数值序列化到本层 tl，不展开原始 \CJKglue/\CJKecglue 定义。
@@ -8992,7 +8873,13 @@ Copyright and Licence
           {
             \bool_if:NTF \l_@@_peek_ignore_spaces_bool
               { \@@_check_single_space:NN }
-              { \@@_check_single_end:N }
+              {
+                \bool_lazy_and:nnTF
+                  { \@@_punct_if_right_p:N #2 }
+                  { \@@_punct_if_right_p:N \l_peek_token }
+                  { \@@_check_single_punct:nNNNw { } }
+                  { \@@_check_single_end:N }
+              }
           }
           {
             \bool_if:NTF \l_@@_peek_ignore_spaces_bool
@@ -9011,6 +8898,47 @@ Copyright and Licence
   }
 %    \end{macrocode}
 % \end{macro}
+% \end{macro}
+%
+% \changes{v3.11.1}{2026/12/31}{启用 \texttt{CheckSingle} 时，段末两个汉字后
+%  紧跟多个全角右标点（如「方法。”」）也能避免孤字成行。}
+% \begin{macro}{\@@_check_single_punct:nNNNw,\@@_check_single_punct_end:nNNw,
+%   \@@_check_single_punct_aux:nNNw}
+% |#2| 是待检查的文字，|#3| 是第一个右标点。仅当下一枚记号也是右标点时
+% 才读入它，将后续标点依次保存在 |#1| 中。遇到空格或其他记号就停止，
+% 交回原有的段末判断，以保留换行命令、环境和行间公式的处理。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_check_single_punct:nNNNw #1#2#3#4
+  {
+    \xeCJK_peek_catcode_ignore_spaces:NTF \c_catcode_other_token
+      {
+        \bool_lazy_and:nnTF
+          { ! \l_@@_peek_ignore_spaces_bool }
+          { \@@_punct_if_right_p:N \l_peek_token }
+          { \@@_check_single_punct:nNNNw }
+          { \@@_check_single_punct_end:nNNw }
+        { #1 #4 } #2 #3
+      }
+      { \@@_check_single_punct_end:nNNw { #1 #4 } #2 #3 }
+  }
+\cs_new_protected:Npn \@@_check_single_punct_end:nNNw #1
+  {
+    \bool_if:NTF \l_@@_peek_ignore_spaces_bool
+      { \@@_check_single_punct_aux:nNNw { #1 ~ } }
+      { \@@_check_single_punct_aux:nNNw { #1 } }
+  }
+%    \end{macrocode}
+% \cs{l_peek_token} 可能与 \tn{outer} 命令同义，此时不能将它作为宏参数
+% 交给 \cs{token_if_cs:NTF}。先读完暂存的文字和标点，再检查输入流中的
+% 下一枚记号。若它不能用作 |N| 型参数，原样放回文字、标点和尾随空格。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_check_single_punct_aux:nNNw #1#2#3
+  {
+    \peek_N_type:TF
+      { \@@_check_single_aux:nNNw {#1} #2 #3 }
+      { \@@_check_single_end:N #2 #3 #1 }
+  }
+%    \end{macrocode}
 % \end{macro}
 %
 % \begin{macro}[int]{\xeCJK_check_single_end:NNnw}
@@ -9070,17 +8998,24 @@ Copyright and Licence
 % \end{macro}
 %
 % \begin{macro}[int]{\xeCJK_check_single_equation:NNnNw}
+% \begin{macro}{\@@_check_single_display:nNNN}
 %    \begin{macrocode}
 \cs_new_protected:Npn \xeCJK_check_single_equation:NNnNw #1#2#3#4
   {
     \peek_catcode:NTF \c_math_toggle_token
       {
-        \xeCJK_widow_penalty: \@@_check_single_end:N #1
-        \xeCJK_make_node:n { CJK-widow } #2 #4
+        \xeCJK_widow_penalty:
+        \tl_trim_spaces_apply:nN {#3} \@@_check_single_display:nNNN #1 #2 #4
       }
       { \@@_check_single_end:N #1 #2#3#4 }
   }
 %    \end{macrocode}
+% |#1| 还可能含有连续的右标点，行间公式前只去掉末尾的空格。
+%    \begin{macrocode}
+\cs_new_protected:Npn \@@_check_single_display:nNNN #1#2#3#4
+  { \@@_check_single_end:N #2 \xeCJK_make_node:n { CJK-widow } #3 #1 #4 }
+%    \end{macrocode}
+% \end{macro}
 % \end{macro}
 %
 % \changes{v3.2.3}{2013/06/11}

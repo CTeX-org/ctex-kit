@@ -434,15 +434,12 @@ Boundary→Default 与 Boundary→CJK 现在使用相同的检查（#996，PR #1
 - xeCJKfntef、原生 ulem 与独立 under-symbol 入口使用 `stream-ulem` / stream；旧的 saved-last-node、颜色状态隔离和直接 pending 设置由 capture suspend/replay 取代。ulem 外层 glue callback 只解决装饰与断行节点位置。
 - `\lstinline` 的分隔符和花括号扫描入口都启动 `auto` stream，并在共同 `\lst@DeInit` 结束；listings 的 parameter-token rescan 修正属于内容扫描语义，不承担边界恢复。
 
-**stream 正文跨段落（#1108、#1110）**：stream 的正文直接写进外层列表，可能经宏执行 `\par`（如 `\href{..}{\blocktext}`，`\blocktext` 定义为 `Hello\par`）。capture 记录的入口 marker、入口源码空格和首尾类别都属于命令开始时的段落，段落结束后就过期了，分两种情形处理：
+**stream 正文跨段落（#1108、#1110）**：`\href` 等命令把正文直接写进外层列表。`xeCJK/xeCJK.dtx`（`\@@_boundary_inline_stream_end:n`）按命令结束时的模式处理正在记录的边界：
 
-- 命令结束时已在垂直模式（#1108）：`\@@_boundary_inline_stream_end:n` 不调用 `\@@_boundary_hmode_stream_end:n`，只清空 `\g_@@_last_node_tl` 与 source-space pending，再关闭 capture。原来的路径会在垂直模式读取 `\spacefactor`（报 `Improper \spacefactor`），并把 marker 的 kern 写进垂直列表。
-- 正文结束一个或多个段落、命令结束时回到水平模式（#1110）：capture 只跟随一个段落。每个段落在 `para/begin` 中取得新编号 `\l_@@_boundary_par_int`（局部变量），capture 开始时把它记进本层 `par_tl`。`para/end` 结束这一段时，由 `\@@_boundary_par_end:` 把跟随这一段的各层 capture 经 `\@@_boundary_capture_reset:n` 恢复到刚开始的状态（清空 `before`、`first`、`last`、`entry`、`tail`，`space_flag` 置 false），并把 `par_tl` 改成 `p<编号>`（等待这一段之后的下一段）。同一层的下一段在 `para/begin` 中由 `\@@_boundary_par_begin:` 认领：对 `par_tl` 为 `p<当前段>` 的层再重置一次（丢掉两段之间垂直模式里观察到的内容，例如 `\vbox` 里的字符），再改记新段落编号。于是正文结束几段，capture 就依次跟随几段，命令结束时只按最后一段里实际观察到的类别处理。
-- `\parbox`、`minipage`、`\vbox` 等盒子会继承外层编号，所以每个 `\vbox`／`\vtop`／`\vcenter` 开始时由 `\everyvbox` 调用 `\@@_boundary_par_box:` 换新编号，盒子里的段落就不会认领外层 capture。段落在普通分组（`\currentgrouptype` 为 1 或 14，如 `{\leavevmode x}`、`center`）里开始时，分组结束后仍在同一段落，局部编号却会随分组恢复；`\@@_boundary_par_set:n` 用 `\aftergroup` 把编号逐层带出这些分组，直到遇到盒子等其他分组。编号存放在按 `\currentgrouplevel` 索引的全局槽位 `g_@@_boundary_par_level_<层级>_tl` 里，同一分组层级至多登记一次 `\aftergroup`（`\l_@@_boundary_par_carry_level_int` 记下已登记的层级，随分组局部恢复），后面的段落只更新槽位。PR #1113 第三版曾逐段登记 `\aftergroup` 并把编号压入全局栈，正文整体包在 `\begingroup` 一类环境（`setspace` 的 `spacing` 等）里时，排版时间按段落数平方增长（`spacing` 环境里 5000 段从 0.8s 变成 10.8s）；`hyperref-paragraph02` 的 TEST 9 用 1 段与 500 段时 `\@@_boundary_par_carry:` 的执行次数相同来固定这一点。`\everyvbox` 被其他宏包整体改写时（`ulem` 在装饰正文里会这样），盒子里的段落可能认领外层 capture，退回“只处理第一段”的结果，不会报错。
+- 已在垂直模式（保留 #1108）：清空 `\g_@@_last_node_tl` 和待检查空格的标志 `\g_@@_glue_check_pending_bool`，结束本层记录。不读 `\spacefactor`，也不向垂直列表写入间距标记。
+- 仍在水平模式或已进入下一段：调用 `\@@_boundary_hmode_stream_end:n`。边界记录不再按段落重置，上一段的入口空格和字符类别可能影响下一段的间距（#1110）。
 
-两种情形分别由 `hyperref-paragraph01`（#1108）与 `hyperref-paragraph02`（#1110）覆盖，后者以去掉 `\href` 的直接输入为比较基准，含两段、三段、段落之间排 `\vbox`／`center`／`itemize`／脚注等用例。
-
-这条处理只覆盖“正文里有段落结束”。正文里的盒子、脚注等把字符排进不属于 stream 列表的盒子，字符类别仍被报告给外层 capture，于是 `中\href{..}{\hbox{y}}文`、`中\href{..}{\parbox{3cm}{y}}文`、`x\href{..}{\footnote{y}}中` 两侧与直接输入不一致（v3.10.0／v3.10.4 起的回退，与段落无关），另见 doc-gaps 与 #1114。
+#1170、#1174 撤回了 #1110 的段落跟踪。用 `\aftergroup` 传递段落编号会改变外部宏在分组后读到的下一个记号，即使文档没有链接也可能导致编译失败。方案取舍见 [[../memory/reflections/1170-stream-rollback]]。跨段链接的替代写法和独立的盒子、脚注问题（#1114）见 [[../memory/doc-gaps]]。
 
 剩余适配器只处理第三方私有签名、扫描时机、加载时序或命令内部排版语义，均复用共享 begin/end 和 marker/glue 原语。详细决策见 [[../memory/decisions/992-command-boundary-capture-register]]；测试方法见 [[../reference/build-and-test]]。#873/#880/#910/#931/#972、#826/#830/#831 与 #991 的旧 decision/reflection 记录演进路径，不能再当作当前实现说明。
 
@@ -677,6 +674,10 @@ v3.6.0（2018/01/23）起、到 v3.10.2 的 #456 修复之前，长标点（`Lon
   **设计权衡**：使用 `\kern` 而非 `\hskip`——`\kern` 不会被 `\unskip` 移除（无需额外保护），也不构成合法断行点。但 `\kern` 只保留了原 glue 的自然宽度，丢弃了弹性分量（stretch/shrink）。对于段末最后一行，`\parfillskip` 的 `0pt plus 1fil` 拉伸量会吸收所有剩余空间，因此弹性丢失在绝大多数情况下无视觉影响。
 
   使用示例：`\xeCJKsetup{experiment/punct-measure-fix}`
+
+### 段末孤字与连续右标点
+
+启用 `CheckSingle` 时，两个连续 CJK 文字后的全角右标点可以有多个。`\@@_check_single_punct:nNNNw` 只继续读取紧邻的右标点，遇到空格、左标点或其他记号就交回原有的段末判断。原本只记录尾随空格的参数现在还保存第二个及以后的标点，因此处理 `$$` 时只能去掉尾随空格。`xeCJK/testfiles/checksingle02.lvt` 比较实际末行的自然宽度，并检查段中、表格、换行命令、环境与公式前的行为。
 
 ## 间距系统
 
